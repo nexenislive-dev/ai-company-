@@ -1,17 +1,6 @@
 name: EAS Android APK
 on:
   workflow_dispatch:
-    inputs:
-      platform:
-        description: Build target
-        required: true
-        default: android
-        type: choice
-        options:
-          - android
-          - ios
-          - all
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,10 +19,10 @@ jobs:
       - name: TypeScript check
         run: npm run typecheck
       - name: Initialize or link EAS project
-        run: npx eas-cli@latest project:init --non-interactive
+        run: npx eas-cli@latest init --account nexenislive-dev --non-interactive
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      - name: Build with EAS
-        run: npx eas-cli@latest build --platform "${{ inputs.platform }}" --profile preview --non-interactive --wait
+      - name: Build Android APK
+        run: npx eas-cli@latest build --platform android --profile preview --non-interactive --wait
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
