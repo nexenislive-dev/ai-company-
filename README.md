@@ -20,7 +20,7 @@ Private owner-operated AI company application built with Expo Router, Supabase a
 8. For the cloud module service, set `CLOUD_RUNNER_URL` and `CLOUD_RUNNER_TOKEN` after deploying `cloud-runner`.
 9. Imagen uses `AI_KEY_3`; set `IMAGEN_MODEL` if your Gemini project uses a different enabled Imagen model.
 
-## Background services
+## Blender render worker\nFrom `blender-worker/`, copy `.env.example` to `.env`, set a long random `BLENDER_WORKER_TOKEN`, then run `docker compose up -d --build`. Keep the service private. Set Edge Function secrets `BLENDER_WORKER_URL` and `BLENDER_WORKER_TOKEN`. The worker accepts only signed URLs from the configured Supabase Storage host, disables Blender auto-execution, and enforces CPU, memory, file-size and timeout limits.\n\n## Background services
 ### Task worker and automatic daily backup
 From `worker/`, copy `.env.example` to `.env`, set the Supabase URL, service-role key and AI provider secrets, then run:
 ```sh
