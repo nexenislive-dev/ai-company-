@@ -39,3 +39,15 @@ jobs:
         run: npm install --prefix worker --no-audit --no-fund
       - name: Validate worker JavaScript
         run: node --check worker/worker.mjs
+
+  sql-migration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate PostgreSQL migration syntax
+        run: |
+          pip install --disable-pip-version-check pglast
+          python -c "from pglast import parse_sql; parse_sql(open('supabase/migrations/202612160001_ai_company.sql').read()); print('Migration SQL parsed successfully')"
