@@ -19,7 +19,7 @@ jobs:
       - name: TypeScript check
         run: npm run typecheck
       - name: Initialize or link EAS project
-        run: npx eas-cli@latest init --account nexenislive-dev --non-interactive
+        run: npx eas-cli@latest init --non-interactive
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       - name: Build Android APK
