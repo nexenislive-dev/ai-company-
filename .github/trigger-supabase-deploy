@@ -1,1 +1,1 @@
-Apply approved migrations noninteractively and deploy smooth-handler.
+Retry migration after adding backward-compatible messages.room_id column.
