@@ -59,7 +59,7 @@ export default function Voice(){
     }catch(e){setTranscript(v=>v+'\n[Message parse error] '+String(e));}
    };
    ws.onerror=()=>{setStatus('Gemini Live connection error');};
-   ws.onclose=event=>{ready.current=false;setStatus('Disconnected · '+event.code);setBusy(false);};
+   ws.onclose=event=>{ready.current=false;void stop().then(()=>setStatus('Disconnected · '+event.code));};
   }catch(e){setStatus(e instanceof Error?e.message:String(e));await stop();}
  };
  return <Screen><Heading>Gemini Live Voice</Heading><Muted>Full-duplex microphone streaming with short-lived backend-issued tokens. Your long-lived Gemini key stays in Supabase secrets.</Muted><Card><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End live session':'Start live voice'}</Text></Pressable><Text style={styles.small}>PCM 16 kHz mono input · PCM 24 kHz output · live WebSocket</Text></Card><Card><Text style={styles.text}>Live transcript</Text><ScrollView style={{maxHeight:300}}><Text selectable style={styles.text}>{transcript||'Conversation transcript will appear here.'}</Text></ScrollView></Card></Screen>;
