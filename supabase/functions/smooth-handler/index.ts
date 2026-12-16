@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.89.0";
+import JSZip from "https://esm.sh/jszip@3.10.1";
 const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 const json = (body: unknown, status=200) => new Response(JSON.stringify(body), { status, headers:{...cors,"Content-Type":"application/json"} });
 const providers = [
@@ -161,6 +162,38 @@ Deno.serve(async(req)=>{
    const code=String(body.code??"");if(!code||code.length>50000)return json({ok:false,error:"Code is empty or too large"},400);
    const review=await askAI([{role:"system",content:"You are a defensive application security reviewer. Identify concrete vulnerabilities, severity, affected lines and mitigations. Explicitly state that this is AI review, not static scanning or execution."},{role:"user",content:"Review this "+String(body.language??"typescript")+" code:\n"+code}]);
    return json({ok:true,output:review.content,data:{provider:review.provider,mode:"AI review; not a sandbox/static analyzer"}});
+  }
+  if(action==="project.generate"){
+   const brief=String(body.brief??"").trim();if(!brief||brief.length>12000)return json({error:"Project brief is empty or too long"},400);
+   const generation=await askAI([{role:"system",content:"You are a senior multi-file application builder. Return ONLY valid JSON, no markdown fences, shaped as {\\"name\\":string,\\"files\\":[{\\"path\\":string,\\"content\\":string}]}. Produce a coherent small project with real source files, configuration and README. Do not include secrets, .env files, node_modules, binaries or placeholders. Include useful tests where appropriate."},{role:"user",content:brief}]);
+   const match=generation.content.match(/\\{[\\s\\S]*\\}/);if(!match)return json({error:"AI did not return a valid project JSON object",raw:generation.content.slice(0,3000)},502);
+   let project:any;try{project=JSON.parse(match[0]);}catch{return json({error:"Generated project JSON could not be parsed",raw:generation.content.slice(0,3000)},502);}
+   if(!Array.isArray(project.files)||project.files.length<1||project.files.length>50)return json({error:"Project must contain 1 to 50 files"},400);
+   const zip=new JSZip();let total=0;const paths:string[]=[];
+   for(const file of project.files){
+    const path=String(file.path??"").replace(/\\\\/g,"/");const parts=path.split("/");
+    if(!path||path.startsWith("/")||parts.some((p:string)=>!p||p===".."||p==="." )||parts.some((p:string)=>["node_modules",".git"].includes(p))||/^(.env|.*\\.pem|.*\\.key)$/i.test(path))return json({error:"Unsafe generated file path rejected: "+path},400);
+    const data=String(file.content??"");if(data.length>500000)return json({error:"A generated file exceeds 500KB: "+path},400);
+    total+=new TextEncoder().encode(data).length;if(total>5000000)return json({error:"Generated project exceeds 5MB"},400);
+    zip.file(path,data);paths.push(path);
+   }
+   const review=await askAI([{role:"system",content:"Review this generated project for security flaws, hardcoded credentials, unsafe file paths, injection risks and obvious missing tests. Return concise findings; do not claim execution."},{role:"user",content:"Project files:\\n"+paths.join("\\n")+"\\n\\n"+project.files.map((f:any)=>"FILE "+f.path+"\\n"+String(f.content).slice(0,12000)).join("\\n\\n")}]);
+   const archive=await zip.generateAsync({type:"uint8array",compression:"DEFLATE",compressionOptions:{level:6}});
+   const artifactId=crypto.randomUUID();const path=ownerId+"/projects/"+artifactId+"/source.zip";
+   const {error:uploadError}=await db.storage.from("company-files").upload(path,archive,{contentType:"application/zip",upsert:false});if(uploadError)throw uploadError;
+   const {data:record,error:recordError}=await db.from("company_artifacts").insert({id:artifactId,owner_id:ownerId,name:String(project.name??"AI Company Project")+".zip",kind:"source_zip",storage_path:path,mime_type:"application/zip",size_bytes:archive.length}).select().single();if(recordError)throw recordError;
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(path,3600);if(signedError)throw signedError;
+   return json({ok:true,artifact:record,url:signed.signedUrl,files:paths,provider:generation.provider,security_review:review.content});
+  }
+  if(action==="artifacts.list"){
+   const {data,error}=await db.from("company_artifacts").select("id,name,kind,size_bytes,created_at").eq("owner_id",ownerId).order("created_at",{ascending:false}).limit(50);if(error)throw error;
+   return json({artifacts:data??[]});
+  }
+  if(action==="artifacts.download"){
+   const id=String(body.artifact_id??"");const {data:record,error}=await db.from("company_artifacts").select("*").eq("id",id).eq("owner_id",ownerId).single();
+   if(error||!record)return json({error:"Artifact not found"},404);
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(record.storage_path,3600);if(signedError)throw signedError;
+   return json({url:signed.signedUrl,name:record.name});
   }
   if(action==="backup.create"){
    const tables=["agents","messages","tasks","agent_votes","agent_memories"];
