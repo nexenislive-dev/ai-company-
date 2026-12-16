@@ -43,12 +43,12 @@ alter table public.messages enable row level security;
 alter table public.tasks enable row level security;
 alter table public.agent_votes enable row level security;
 alter table public.agent_memories enable row level security;
-do $
+do $policy$
 declare p record;
 begin
  for p in select policyname,tablename from pg_policies where schemaname='public' and tablename in ('agents','messages','tasks','agent_votes','agent_memories','company_backups')
  loop execute format('drop policy if exists %I on public.%I',p.policyname,p.tablename); end loop;
-end $;
+end $policy$;
 drop policy if exists "service role full access agents" on public.agents;
 drop policy if exists "service role full access messages" on public.messages;
 drop policy if exists "service role full access tasks" on public.tasks;
