@@ -246,17 +246,20 @@ Deno.serve(async(req)=>{
   if(action==="media.generate"){
    const key=Deno.env.get("AI_KEY_3");if(!key)return json({error:"AI_KEY_3 Gemini secret is missing"},503);
    const prompt=String(body.prompt??"").trim();if(!prompt||prompt.length>2000)return json({error:"Image prompt is empty or too long"},400);
-   const model=Deno.env.get("IMAGEN_MODEL")??"imagen-3.0-generate-002";
-   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":predict?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({instances:[{prompt}],parameters:{sampleCount:1,aspectRatio:"1:1"}}),signal:AbortSignal.timeout(90000)});
-   if(!response.ok)return json({error:"Imagen generation failed: HTTP "+response.status,details:(await response.text()).slice(0,1000)},502);
-   const result=await response.json();const encoded=result.predictions?.[0]?.bytesBase64Encoded;
-   if(!encoded)return json({error:"Image provider returned no image data"},502);
-   const bytes=Uint8Array.from(atob(encoded),(c)=>c.charCodeAt(0));const path=ownerId+"/generated/"+crypto.randomUUID()+".png";
-   const {error:uploadError}=await db.storage.from("company-files").upload(path,bytes,{contentType:"image/png",upsert:false});
-   if(uploadError)throw uploadError;
-   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(path,3600);
-   if(signedError)throw signedError;
-   return json({ok:true,path,url:signed.signedUrl,provider:"imagen"});
+   const model=Deno.env.get("IMAGE_MODEL")??"gemini-nano-banana-3";
+   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{responseModalities:["IMAGE"]}}),signal:AbortSignal.timeout(90000)});
+   const result=await response.json();if(!response.ok)return json({error:"Gemini image generation failed",details:result.error?.message??"Provider error"},502);
+   const parts=result.candidates?.[0]?.content?.parts??[];
+   const imagePart=parts.find((p:any)=>p.inlineData?.data||p.inline_data?.data);
+   const encoded=imagePart?.inlineData?.data??imagePart?.inline_data?.data;
+   if(!encoded)return json({error:"Gemini image model returned no image",text:parts.filter((p:any)=>p.text).map((p:any)=>p.text).join("\n")},502);
+   const mime=imagePart.inlineData?.mimeType??imagePart.inline_data?.mime_type??"image/png";
+   if(!["image/png","image/jpeg","image/webp"].includes(mime))return json({error:"Unsupported generated image format: "+mime},502);
+   const bytes=Uint8Array.from(atob(encoded),(c)=>c.charCodeAt(0));if(bytes.length>15_000_000)return json({error:"Generated image exceeds 15MB"},413);
+   const ext=mime==="image/jpeg"?"jpg":mime==="image/webp"?"webp":"png";const path=ownerId+"/generated/"+crypto.randomUUID()+"."+ext;
+   const {error:uploadError}=await db.storage.from("company-files").upload(path,bytes,{contentType:mime,upsert:false});if(uploadError)throw uploadError;
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(path,3600);if(signedError)throw signedError;
+   return json({ok:true,path,url:signed.signedUrl,provider:model,mime_type:mime,size_bytes:bytes.length});
   }
   if(action==="media.analyze"){
    const key=Deno.env.get("AI_KEY_3");if(!key)return json({error:"AI_KEY_3 Gemini secret is missing"},503);
