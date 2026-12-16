@@ -270,7 +270,7 @@ Deno.serve(async(req)=>{
   }
   if(action==="repair.suggest"){
    const filePath=String(body.file_path??"").replace(/\\/g,"/"),source=String(body.source_code??""),errorLog=String(body.error_log??"");
-   if(!filePath||filePath.startsWith("/")||filePath.split("/").some((p:string)=>!p||p===".."||p===".")||source.length<1||source.length>500000||!errorLog.trim()||errorLog.length>20000)return json({ok:false,error:"Provide a safe relative file path, source code (max 500KB) and error log (max 20KB)"},400);
+   if(!filePath||filePath.startsWith("/")||/^[A-Za-z]:/.test(filePath)||filePath.split("/").some((p:string)=>!p||p===".."||p===".")||source.length<1||source.length>500000||!errorLog.trim()||errorLog.length>20000)return json({ok:false,error:"Provide a safe relative file path, source code (max 500KB) and error log (max 20KB)"},400);
    if(/(^|\/)(\.env|secrets?|credentials?)(\/|$)/i.test(filePath)||/^(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|app\.json|eas\.json)$/i.test(filePath.split("/").pop()??""))return json({ok:false,error:"Self Repair cannot modify secrets, lockfiles or deployment configuration"},403);
    const generated=await askAI([{role:"system",content:"You are Self Repair, a senior software engineer. Diagnose the supplied error and return ONLY JSON: {diagnosis:string, root_cause:string, patched_code:string, tests:string[], risks:string[]}. Return the complete corrected file content, not a diff. Preserve unrelated behavior. Never add secrets, disable authentication, remove authorization checks, weaken security controls or claim tests ran. If a safe repair cannot be inferred, say so and return patched_code equal to original source."},{role:"user",content:"File: "+filePath+"\\nError/logs:\\n"+errorLog+"\\n\\nCurrent source:\\n"+source}]);
    const match=generated.content.match(/\{[\s\S]*\}/);if(!match)return json({ok:false,error:"Repair agent returned invalid JSON",raw:generated.content.slice(0,2000)},502);
@@ -326,7 +326,7 @@ Deno.serve(async(req)=>{
    const zip=new JSZip();let total=0;const paths:string[]=[];
    for(const file of project.files){
     const path=String(file.path??"").replace(/\\/g,"/");const parts=path.split("/");
-    if(!path||path.startsWith("/")||parts.some((p:string)=>!p||p===".."||p===".")||parts.some((p:string)=>["node_modules",".git"].includes(p))||/^(.env|.*\.pem|.*\.key)$/i.test(path))return json({error:"Unsafe generated file path rejected: "+path},400);
+    if(!path||path.startsWith("/")||/^[A-Za-z]:/.test(path)||parts.some((p:string)=>!p||p===".."||p===".")||parts.some((p:string)=>["node_modules",".git"].includes(p))||/^(.env|.*\.pem|.*\.key)$/i.test(path))return json({error:"Unsafe generated file path rejected: "+path},400);
     const data=String(file.content??"");if(data.length>500000)return json({error:"A generated file exceeds 500KB: "+path},400);
     total+=new TextEncoder().encode(data).length;if(total>5000000)return json({error:"Generated project exceeds 5MB"},400);
     zip.file(path,data);paths.push(path);
