@@ -132,6 +132,13 @@ Deno.serve(async(req)=>{
    const review=await askAI([{role:"system",content:"You are a defensive application security reviewer. Identify concrete vulnerabilities, severity, affected lines and mitigations. Explicitly state that this is AI review, not static scanning or execution."},{role:"user",content:"Review this "+String(body.language??"typescript")+" code:\n"+code}]);
    return json({ok:true,output:review.content,data:{provider:review.provider,mode:"AI review; not a sandbox/static analyzer"}});
   }
+  if(action==="modules.list"||action==="modules.install"||action==="modules.delete"){
+   const runner=Deno.env.get("CLOUD_RUNNER_URL"),runnerToken=Deno.env.get("CLOUD_RUNNER_TOKEN");
+   if(!runner||!runnerToken)return json({error:"Cloud module runner is not deployed or its secrets are missing"},503);
+   const route=action==="modules.list"?"/modules/list":action==="modules.install"?"/modules/install":"/modules/delete";
+   const response=await fetch(runner.replace(/\\/$/,"")+route,{method:"POST",headers:{"Authorization":"Bearer "+runnerToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,package:String(body.package??"")}),signal:AbortSignal.timeout(100000)});
+   const data=await response.json();return json(data,response.status);
+  }
   if(action==="deploy.github_eas"){
    const repo=String(body.repository??"nexenislive-dev/ai-company-");if(repo!=="nexenislive-dev/ai-company-")return json({error:"Repository is not allowlisted"},403);
    const gh=Deno.env.get("GITHUB_TOKEN");if(!gh)return json({error:"GITHUB_TOKEN Edge Function secret is missing"},503);
