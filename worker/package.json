@@ -1,8 +1,13 @@
 {
-  "name":"ai-company-task-worker",
-  "version":"1.0.0",
-  "private":true,
-  "type":"module",
-  "scripts":{"start":"node worker.mjs"},
-  "dependencies":{"@supabase/supabase-js":"^2.89.0"}
+  "name": "ai-company-task-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node worker.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.89.0",
+    "jszip": "^3.10.1"
+  }
 }
