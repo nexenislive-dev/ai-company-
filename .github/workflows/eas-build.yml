@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - '.github/trigger-eas-build'
 jobs:
   build:
     runs-on: ubuntu-latest
