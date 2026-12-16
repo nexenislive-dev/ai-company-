@@ -1,1 +1,1 @@
-Final source validation passed. This marker triggers the final Supabase deployment attempt and EAS Android APK build.
+Run Android Metro bundle preflight and EAS APK build with persisted project ID.
