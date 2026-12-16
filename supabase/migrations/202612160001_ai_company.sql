@@ -27,6 +27,14 @@ create table if not exists public.agent_memories (
  agent_id uuid references public.agents(id) on delete cascade, content text not null,
  importance int not null default 1, created_at timestamptz not null default now()
 );
+alter table public.agents add column if not exists owner_id uuid references auth.users(id) on delete cascade;
+alter table public.agents add column if not exists is_owner boolean not null default false;
+alter table public.agents add column if not exists is_leader boolean not null default false;
+alter table public.messages add column if not exists owner_id uuid references auth.users(id) on delete cascade;
+alter table public.tasks add column if not exists owner_id uuid references auth.users(id) on delete cascade;
+alter table public.tasks add column if not exists updated_at timestamptz not null default now();
+alter table public.agent_votes add column if not exists owner_id uuid references auth.users(id) on delete cascade;
+alter table public.agent_memories add column if not exists owner_id uuid references auth.users(id) on delete cascade;
 create index if not exists messages_owner_room_created_idx on public.messages(owner_id,room_id,created_at);
 create index if not exists tasks_owner_status_created_idx on public.tasks(owner_id,status,created_at);
 create index if not exists agents_owner_score_idx on public.agents(owner_id,score desc);
