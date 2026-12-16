@@ -182,7 +182,7 @@ Deno.serve(async(req)=>{
     const reviewer=await askAI([{role:"system",content:"Review this task completion report for unsupported claims, missing requirements and security concerns. Return concise review. Do not claim tests ran."},{role:"user",content:JSON.stringify({summary:result.summary,steps:result.steps,deliverables:result.deliverables,files:(result.files??[]).map((x:any)=>x.path)})}]);
     const finalResult=JSON.stringify({summary:result.summary,steps:result.steps??[],deliverables:result.deliverables??[],artifact,review:reviewer.content,generated_by:work.provider,reviewed_by:reviewer.provider,tests_executed:false,execution_mode:"Supabase Edge Function on-demand task execution"});
     const {error:updateError}=await db.from("tasks").update({status:"completed",result:finalResult,updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);if(updateError)throw updateError;
-    await storeAgentMessage(db,ownerId,"Task Execution Agent","Completed task: "+String(task.title)+"\n"+String(result.summary??"")+"\\nDeliverables: "+(artifact?.name??"report only"));
+    await storeAgentMessage(db,ownerId,"Task Execution Agent","Completed task: "+String(task.title)+"\n"+String(result.summary??"")+"\nDeliverables: "+(artifact?.name??"report only"));
     return json({ok:true,task_id:taskId,status:"completed",result:{...result,artifact,review:reviewer.content,tests_executed:false,execution_mode:"on-demand"}});
    }catch(e){
     await db.from("tasks").update({status:"failed",result:"Task execution failed: "+(e instanceof Error?e.message:String(e)),updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);
