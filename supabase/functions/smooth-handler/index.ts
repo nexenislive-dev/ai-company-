@@ -159,9 +159,9 @@ Deno.serve(async(req)=>{
   if(action==="tools.scrape"){
    const input=String(body.url??"").trim();if(!input||input.length>2048)return json({ok:false,error:"A valid URL is required"},400);
    const isPrivate=(ip:string)=>{
-    if(ip.includes(":")){const v=ip.toLowerCase();return v==="::1"||v==="::"||v.startsWith("fc")||v.startsWith("fd")||v.startsWith("fe8")||v.startsWith("fe9")||v.startsWith("fea")||v.startsWith("feb")||v.startsWith("::ffff:127.")||v.startsWith("::ffff:10.")||v.startsWith("::ffff:192.168.");}
+    if(ip.includes(":")){const v=ip.toLowerCase();return v==="::1"||v==="::"||v.startsWith("fc")||v.startsWith("fd")||v.startsWith("fe8")||v.startsWith("fe9")||v.startsWith("fea")||v.startsWith("feb")||v.startsWith("ff")||v.startsWith("::ffff:")||v.startsWith("2001:db8")||v.startsWith("100:");}
     const n=ip.split(".").map(Number);if(n.length!==4||n.some(x=>!Number.isInteger(x)||x<0||x>255))return true;
-    return n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168)||(n[0]===100&&n[1]>=64&&n[1]<=127);
+    return n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&(n[1]===168||n[1]===0))||(n[0]===198&&(n[1]===18||n[1]===19))||(n[0]===203&&n[1]===0&&n[2]===113)||(n[0]===100&&n[1]>=64&&n[1]<=127);
    };
    const validate=async(raw:string)=>{
     const u=new URL(raw);if(u.protocol!=="https:"&&u.protocol!=="http:")throw new Error("Only HTTP and HTTPS URLs are supported");
