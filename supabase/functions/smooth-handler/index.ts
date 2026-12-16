@@ -179,6 +179,23 @@ Deno.serve(async(req)=>{
    const data=await fallback.json();const quick=(data.RelatedTopics??[]).flatMap((x:any)=>x.Topics??[x]).filter((x:any)=>x.Text).slice(0,8).map((x:any)=>({title:x.Text,url:x.FirstURL}));
    return json({ok:true,output:quick.map((x:any)=>x.title+" "+x.url).join("\\n"),data:quick,source:"DuckDuckGo Instant Answer fallback"});
   }
+  if(action==="blender.render"){
+   const storagePath=String(body.storage_path??"");const width=Number(body.width??1280),height=Number(body.height??720),frame=Number(body.frame??1);
+   if(!storagePath.startsWith(ownerId+"/blender/")||!storagePath.toLowerCase().endsWith(".blend"))return json({ok:false,error:"Only your own uploaded .blend file can be rendered"},400);
+   if(!Number.isInteger(width)||width<64||width>1920||!Number.isInteger(height)||height<64||height>1920||!Number.isInteger(frame)||frame<1||frame>10000)return json({ok:false,error:"Invalid render settings"},400);
+   const workerUrl=Deno.env.get("BLENDER_WORKER_URL"),workerToken=Deno.env.get("BLENDER_WORKER_TOKEN");
+   if(!workerUrl||!workerToken)return json({ok:false,error:"Blender worker is not deployed or configured. Set BLENDER_WORKER_URL and BLENDER_WORKER_TOKEN."},503);
+   const {data:scene,error:downloadError}=await db.storage.from("company-files").download(storagePath);if(downloadError)throw downloadError;
+   if(scene.size>25_000_000)return json({ok:false,error:"Blend file exceeds 25MB"},413);
+   const bytes=new Uint8Array(await scene.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+   const workerResponse=await fetch(workerUrl.replace(/\/$/,"")+"/render",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+workerToken},body:JSON.stringify({scene_base64:btoa(binary),filename:storagePath.split("/").pop(),width,height,frame}),signal:AbortSignal.timeout(330000)});
+   const result=await workerResponse.json();if(!workerResponse.ok)return json({ok:false,error:result.detail??"Blender render failed"},502);
+   const imageBytes=Uint8Array.from(atob(result.image_base64),(c)=>c.charCodeAt(0));const outputPath=ownerId+"/blender/renders/"+crypto.randomUUID()+".png";
+   const {error:uploadError}=await db.storage.from("company-files").upload(outputPath,imageBytes,{contentType:"image/png",upsert:false});if(uploadError)throw uploadError;
+   const {data:artifact,error:artifactError}=await db.from("company_artifacts").insert({owner_id:ownerId,name:"Blender render "+new Date().toISOString()+".png",kind:"blender_render",storage_path:outputPath,mime_type:"image/png",size_bytes:imageBytes.length}).select().single();if(artifactError)throw artifactError;
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(signedError)throw signedError;
+   return json({ok:true,artifact,url:signed.signedUrl,size_bytes:imageBytes.length,blender_log:result.blender_log});
+  }
   if(action==="media.generate"){
    const key=Deno.env.get("AI_KEY_3");if(!key)return json({error:"AI_KEY_3 Gemini secret is missing"},503);
    const prompt=String(body.prompt??"").trim();if(!prompt||prompt.length>2000)return json({error:"Image prompt is empty or too long"},400);
