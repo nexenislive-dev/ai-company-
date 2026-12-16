@@ -11,9 +11,9 @@ export default function Status(){
   ['Supabase database',checks.supabase?.ok,checks.supabase?.detail],
   ['Piston code execution',checks.piston?.ok,checks.piston?.runtimes?checks.piston.runtimes+' runtimes available':checks.piston?.error],
   ['Web scraping',checks.web_scraper?.ok,checks.web_scraper?.detail],
-  ['Task worker',checks.task_worker?.ok,checks.task_worker?.detail],
+  ['Supabase on-demand task engine',checks.supabase_task_engine?.ok,checks.supabase_task_engine?.detail],\n  ['Optional background worker',checks.task_worker?.ok,checks.task_worker?.detail],
   ['Blender worker',checks.blender?.ok,checks.blender?.detail??checks.blender?.error],
-  ['Cloud module runner',checks.cloud_runner?.ok,checks.cloud_runner?.detail??checks.cloud_runner?.error],
+  
   ['GitHub integration',checks.github?.configured,checks.github?.configured?'GITHUB_TOKEN configured':'GITHUB_TOKEN missing'],
   ['Gemini Live',checks.gemini_live?.configured,checks.gemini_live?.configured?'Gemini key configured; token not issued during health check':'AI_KEY_3 missing'],
   ...Object.entries(checks.providers??{}).map(([k,v]:any)=>[k,v.configured,v.configured?'Secret configured; provider connectivity not tested':'Secret missing'])
