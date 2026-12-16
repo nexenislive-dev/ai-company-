@@ -160,14 +160,14 @@ Deno.serve(async(req)=>{
      {role:"system",content:"You are the execution team of AI Company Ultimate. Actually complete the user's task in this response, not merely make a plan. Be explicit about what you completed and what still requires external credentials, deployment or a human action. Return ONLY valid JSON: {summary:string,steps:string[],deliverables:string[],files:[{path:string,content:string}]}. If source files are appropriate, provide complete useful files, not placeholders. If no files are appropriate, return an empty files array. Never claim code was executed, deployed or tested unless this request actually did that. Do not generate secrets, .env files, binaries, node_modules or lockfiles."},
      {role:"user",content:"Task title: "+String(task.title)+"\nTask requirements: "+String(task.description)+"\nAvailable specialists: "+JSON.stringify(specialists)}
     ]);
-    const match=work.content.match(/\\{[\\s\\S]*\\}/);if(!match)throw new Error("Task agent returned invalid JSON");
+    const match=work.content.match(/\{[\s\S]*\}/);if(!match)throw new Error("Task agent returned invalid JSON");
     let result:any;try{result=JSON.parse(match[0]);}catch{throw new Error("Task agent JSON could not be parsed");}
     if(!Array.isArray(result.files)||result.files.length>30)throw new Error("Task output files must be an array with at most 30 entries");
     let artifact:any=null;
     if(result.files.length){
      const zip=new JSZip();let total=0;const names:string[]=[];
      for(const file of result.files){
-      const path=String(file.path??"").replace(/\\\\/g,"/"),parts=path.split("/");
+      const path=String(file.path??"").replace(/\\/g,"/"),parts=path.split("/");
       if(!path||path.startsWith("/")||/^[A-Za-z]:/.test(path)||parts.some((p:string)=>!p||p===".."||p===".")||parts.some((p:string)=>["node_modules",".git"].includes(p))||/^(.env|.*\\.pem|.*\\.key)$/i.test(path))throw new Error("Unsafe task output path rejected: "+path);
       const content=String(file.content??"");if(content.length>300000)throw new Error("Task output file exceeds 300KB: "+path);
       total+=new TextEncoder().encode(content).length;if(total>3000000)throw new Error("Task source archive exceeds 3MB");
@@ -182,7 +182,7 @@ Deno.serve(async(req)=>{
     const reviewer=await askAI([{role:"system",content:"Review this task completion report for unsupported claims, missing requirements and security concerns. Return concise review. Do not claim tests ran."},{role:"user",content:JSON.stringify({summary:result.summary,steps:result.steps,deliverables:result.deliverables,files:(result.files??[]).map((x:any)=>x.path)})}]);
     const finalResult=JSON.stringify({summary:result.summary,steps:result.steps??[],deliverables:result.deliverables??[],artifact,review:reviewer.content,generated_by:work.provider,reviewed_by:reviewer.provider,tests_executed:false,execution_mode:"Supabase Edge Function on-demand task execution"});
     const {error:updateError}=await db.from("tasks").update({status:"completed",result:finalResult,updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);if(updateError)throw updateError;
-    await storeAgentMessage(db,ownerId,"Task Execution Agent","Completed task: "+String(task.title)+"\\n"+String(result.summary??"")+"\\nDeliverables: "+(artifact?.name??"report only"));
+    await storeAgentMessage(db,ownerId,"Task Execution Agent","Completed task: "+String(task.title)+"\n"+String(result.summary??"")+"\\nDeliverables: "+(artifact?.name??"report only"));
     return json({ok:true,task_id:taskId,status:"completed",result:{...result,artifact,review:reviewer.content,tests_executed:false,execution_mode:"on-demand"}});
    }catch(e){
     await db.from("tasks").update({status:"failed",result:"Task execution failed: "+(e instanceof Error?e.message:String(e)),updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);
