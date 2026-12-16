@@ -195,7 +195,7 @@ Deno.serve(async(req)=>{
    const workerUrl=Deno.env.get("BLENDER_WORKER_URL"),workerToken=Deno.env.get("BLENDER_WORKER_TOKEN");
    if(!workerUrl||!workerToken)return json({ok:false,error:"Blender worker is not deployed or configured. Set BLENDER_WORKER_URL and BLENDER_WORKER_TOKEN."},503);
    const {data:signedScene,error:signedSceneError}=await db.storage.from("company-files").createSignedUrl(storagePath,300);if(signedSceneError)throw signedSceneError;
-   const workerResponse=await fetch(workerUrl.replace(/\/$/,"")+"/render",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+workerToken},body:JSON.stringify({scene_url:signedScene.signedUrl,filename:storagePath.split("/").pop(),width,height,frame}),signal:AbortSignal.timeout(330000)});
+   const workerResponse=await fetch(workerUrl.replace(/\/$/,"")+"/render",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+workerToken},body:JSON.stringify({scene_url:signedScene.signedUrl,filename:storagePath.split("/").pop(),width,height,frame}),signal:AbortSignal.timeout(105000)});
    const result=await workerResponse.json();if(!workerResponse.ok)return json({ok:false,error:result.detail??"Blender render failed"},502);
    const imageBytes=Uint8Array.from(atob(result.image_base64),(c)=>c.charCodeAt(0));const outputPath=ownerId+"/blender/renders/"+crypto.randomUUID()+".png";
    const {error:uploadError}=await db.storage.from("company-files").upload(outputPath,imageBytes,{contentType:"image/png",upsert:false});if(uploadError)throw uploadError;
