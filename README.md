@@ -11,7 +11,7 @@ Private owner-operated Expo Router Android application with Supabase Edge Functi
 - Multi-file Project Builder, Bug Hunter (static checks + AI analysis + optional Piston test snippet), and Self Repair (original/patched source ZIP with independent review; never auto-pushes).
 - Real Piston code execution, DuckDuckGo web search and server-side HTML scraping with URL/redirect/IP checks.
 - Gemini Live voice using short-lived tokens and streamed PCM audio.
-- Gemini Vision PDF/image analysis, Imagen generation, private Storage uploads.
+- Gemini Vision PDF/image analysis, Gemini Nano Banana image generation, private Storage uploads.
 - Blender scene upload and headless render worker.
 - Cloud NPM dependency manager, backups/restore, analytics, integration health and GitHub/EAS build dispatch.
 
