@@ -93,7 +93,7 @@ Deno.serve(async(req)=>{
    return json({memories:data??[]});
   }
   if(action==="memory.add"){
-   const content=String(body.content??"").trim(),importance=Math.max(1,Math.min(5,Number(body.importance??3))),agentId=body.agent_id?String(body.agent_id):null;
+   const content=String(body.content??"").trim(),rawImportance=Number(body.importance??3),importance=Number.isFinite(rawImportance)?Math.max(1,Math.min(5,rawImportance)):3,agentId=body.agent_id?String(body.agent_id):null;
    if(!content||content.length>4000)return json({ok:false,error:"Memory text is empty or exceeds 4KB"},400);
    if(agentId){const {data,error}=await db.from("agents").select("id").eq("id",agentId).eq("owner_id",ownerId).single();if(error||!data)return json({ok:false,error:"Agent not found"},404);}
    const {data,error}=await db.from("agent_memories").insert({owner_id:ownerId,agent_id:agentId,content,importance}).select().single();if(error)throw error;
