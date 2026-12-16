@@ -132,6 +132,21 @@ Deno.serve(async(req)=>{
    const d=await r.json();const results=(d.RelatedTopics??[]).flatMap((x:any)=>x.Topics??[x]).filter((x:any)=>x.Text).slice(0,8).map((x:any)=>({title:x.Text,url:x.FirstURL}));
    return json({ok:true,output:results.map((x:any)=>x.title+" "+x.url).join("\n"),data:results,source:"DuckDuckGo Instant Answer API; not a full web search index"});
   }
+  if(action==="media.generate"){
+   const key=Deno.env.get("AI_KEY_3");if(!key)return json({error:"AI_KEY_3 Gemini secret is missing"},503);
+   const prompt=String(body.prompt??"").trim();if(!prompt||prompt.length>2000)return json({error:"Image prompt is empty or too long"},400);
+   const model=Deno.env.get("IMAGEN_MODEL")??"imagen-3.0-generate-002";
+   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":predict?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({instances:[{prompt}],parameters:{sampleCount:1,aspectRatio:"1:1"}}),signal:AbortSignal.timeout(90000)});
+   if(!response.ok)return json({error:"Imagen generation failed: HTTP "+response.status,details:(await response.text()).slice(0,1000)},502);
+   const result=await response.json();const encoded=result.predictions?.[0]?.bytesBase64Encoded;
+   if(!encoded)return json({error:"Image provider returned no image data"},502);
+   const bytes=Uint8Array.from(atob(encoded),(c)=>c.charCodeAt(0));const path=ownerId+"/generated/"+crypto.randomUUID()+".png";
+   const {error:uploadError}=await db.storage.from("company-files").upload(path,bytes,{contentType:"image/png",upsert:false});
+   if(uploadError)throw uploadError;
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(path,3600);
+   if(signedError)throw signedError;
+   return json({ok:true,path,url:signed.signedUrl,provider:"imagen"});
+  }
   if(action==="media.analyze"){
    const key=Deno.env.get("AI_KEY_3");if(!key)return json({error:"AI_KEY_3 Gemini secret is missing"},503);
    const base64=String(body.base64??"");const mime=String(body.mime_type??"application/octet-stream");
