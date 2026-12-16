@@ -179,6 +179,15 @@ Deno.serve(async(req)=>{
    const data=await fallback.json();const quick=(data.RelatedTopics??[]).flatMap((x:any)=>x.Topics??[x]).filter((x:any)=>x.Text).slice(0,8).map((x:any)=>({title:x.Text,url:x.FirstURL}));
    return json({ok:true,output:quick.map((x:any)=>x.title+" "+x.url).join("\\n"),data:quick,source:"DuckDuckGo Instant Answer fallback"});
   }
+  if(action==="voice.token"){
+   const key=Deno.env.get("AI_KEY_3");if(!key)return json({ok:false,error:"AI_KEY_3 Gemini key is missing"},503);
+   const now=Date.now(),model=Deno.env.get("GEMINI_LIVE_MODEL")??"gemini-2.5-flash-native-audio-preview-12-2025";
+   const modelName=model.startsWith("models/")?model:"models/"+model;
+   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/authTokens",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({uses:1,expireTime:new Date(now+30*60*1000).toISOString(),newSessionExpireTime:new Date(now+60*1000).toISOString(),liveConnectConstraints:{model:modelName,config:{responseModalities:["AUDIO"],inputAudioTranscription:{},outputAudioTranscription:{}}}}),signal:AbortSignal.timeout(20000)});
+   const result=await response.json();if(!response.ok)return json({ok:false,error:"Gemini Live token provisioning failed",details:result.error?.message??"Provider error"},502);
+   if(!result.name)return json({ok:false,error:"Gemini returned no ephemeral token"},502);
+   return json({ok:true,token:result.name,model:modelName,expires_at:new Date(now+30*60*1000).toISOString(),websocket_url:"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained"});
+  }
   if(action==="blender.render"){
    const storagePath=String(body.storage_path??"");const width=Number(body.width??1280),height=Number(body.height??720),frame=Number(body.frame??1);
    if(!storagePath.startsWith(ownerId+"/blender/")||!storagePath.toLowerCase().endsWith(".blend"))return json({ok:false,error:"Only your own uploaded .blend file can be rendered"},400);
