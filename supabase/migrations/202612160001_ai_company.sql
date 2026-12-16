@@ -31,6 +31,7 @@ alter table public.agents add column if not exists owner_id uuid references auth
 alter table public.agents add column if not exists is_owner boolean not null default false;
 alter table public.agents add column if not exists is_leader boolean not null default false;
 alter table public.messages add column if not exists owner_id uuid references auth.users(id) on delete cascade;
+alter table public.messages add column if not exists room_id text not null default 'company';
 alter table public.tasks add column if not exists owner_id uuid references auth.users(id) on delete cascade;
 alter table public.tasks add column if not exists updated_at timestamptz not null default now();
 alter table public.agent_votes add column if not exists owner_id uuid references auth.users(id) on delete cascade;
