@@ -1,1 +1,1 @@
-Run Android Metro bundle preflight and EAS APK build with persisted project ID.
+Rebuild Android APK after adding babel-preset-expo Metro bundler dependency.
