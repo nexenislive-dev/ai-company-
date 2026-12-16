@@ -228,6 +228,30 @@ Deno.serve(async(req)=>{
    const result=await response.json();const text=(result.candidates?.[0]?.content?.parts??[]).map((p:any)=>p.text??"").join("\\n");
    return json({ok:true,output:text,provider:"gemini-vision"});
   }
+  if(action==="bugs.hunt"){
+   const code=String(body.code??"").trim(),language=String(body.language??"python"),testCode=String(body.test_code??"");
+   if(!code||code.length>50000)return json({ok:false,error:"Source code is empty or exceeds 50KB"},400);
+   const patterns:[RegExp,string,string][]=[
+    [/(?:api[_-]?key|secret|password|token)\s*[:=]\s*["'][^"']{12,}["']/ig,"Possible hard-coded credential","high"],
+    [/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/g,"Private key embedded in source","critical"],
+    [/\beval\s*\(|new\s+Function\s*\(/g,"Dynamic code execution sink","high"],
+    [/\bchild_process\b|\bexecSync\s*\(|\bspawnSync\s*\(/g,"Operating-system process execution","medium"],
+    [/dangerouslySetInnerHTML|\.innerHTML\s*=/g,"Unsafe HTML injection sink","high"],
+    [/SELECT[\s\S]{0,100}\+\s*[a-zA-Z_$][\w$]*/ig,"Possible SQL string concatenation","medium"],
+    [/(\.\.\/|%2e%2e%2f)/ig,"Possible path traversal sequence","high"],
+    [/fetch\s*\(\s*[^"' ]{1,100}/g,"Review dynamic outbound URL for SSRF controls","medium"]
+   ];
+   const findings=patterns.flatMap(([pattern,title,severity])=>{const matches=[...code.matchAll(pattern)];return matches.slice(0,10).map(m=>({title,severity,offset:m.index??0,snippet:code.slice(Math.max(0,(m.index??0)-50),(m.index??0)+Math.max(80,m[0].length)).slice(0,180)}));});
+   const review=await askAI([{role:"system",content:"You are Bug Hunter, a defensive software debugging specialist. Identify reproducible logic bugs, edge cases, race conditions, type errors and security defects. Distinguish confirmed findings from hypotheses. Do not claim the code was executed."},{role:"user",content:"Language: "+language+"\\nStatic findings: "+JSON.stringify(findings)+"\\nSource code:\\n"+code}]);
+   let testResult:any=null;
+   if(testCode.trim()){
+    if(testCode.length>20000)return json({ok:false,error:"Test code exceeds 20KB"},400);
+    const allowed=new Set(["python","javascript","typescript","java","c","cpp","go","rust","ruby","php","bash","sql"]);if(!allowed.has(language))return json({ok:false,error:"Unsupported test language"},400);
+    const response=await fetch("https://emkc.org/api/v2/piston/execute",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({language,version:"*",files:[{content:testCode}],stdin:String(body.stdin??"")}),signal:AbortSignal.timeout(25000)});
+    const data=await response.json();testResult={http_ok:response.ok,output:data.run?.output??"",stderr:data.run?.stderr??"",exit_code:data.run?.code??null,error:data.message??null};
+   }
+   return json({ok:true,findings,analysis:review.content,provider:review.provider,test_result:testResult,execution:"Only the separate test snippet is sent to Piston; the source file is analyzed, not executed."});
+  }
   if(action==="security.audit"){
    const code=String(body.code??"");if(!code||code.length>50000)return json({ok:false,error:"Code is empty or too large"},400);
    const review=await askAI([{role:"system",content:"You are a defensive application security reviewer. Identify concrete vulnerabilities, severity, affected lines and mitigations. Explicitly state that this is AI review, not static scanning or execution."},{role:"user",content:"Review this "+String(body.language??"typescript")+" code:\n"+code}]);
