@@ -162,6 +162,26 @@ Deno.serve(async(req)=>{
    const review=await askAI([{role:"system",content:"You are a defensive application security reviewer. Identify concrete vulnerabilities, severity, affected lines and mitigations. Explicitly state that this is AI review, not static scanning or execution."},{role:"user",content:"Review this "+String(body.language??"typescript")+" code:\n"+code}]);
    return json({ok:true,output:review.content,data:{provider:review.provider,mode:"AI review; not a sandbox/static analyzer"}});
   }
+  if(action==="backup.create"){
+   const tables=["agents","messages","tasks","agent_votes","agent_memories"];
+   const snapshot:Record<string,unknown>={schema_version:1,created_at:new Date().toISOString()};
+   for(const table of tables){const {data,error}=await db.from(table).select("*").eq("owner_id",ownerId);if(error)throw error;snapshot[table]=data??[];}
+   const encoded=new TextEncoder().encode(JSON.stringify(snapshot));const path=ownerId+"/backups/"+Date.now()+"-"+crypto.randomUUID()+".json";
+   const {error:uploadError}=await db.storage.from("company-files").upload(path,encoded,{contentType:"application/json",upsert:false});if(uploadError)throw uploadError;
+   const {data:record,error:recordError}=await db.from("company_backups").insert({owner_id:ownerId,storage_path:path,size_bytes:encoded.length}).select().single();if(recordError)throw recordError;
+   return json({ok:true,backup:record});
+  }
+  if(action==="backup.list"){
+   const {data,error}=await db.from("company_backups").select("id,storage_path,size_bytes,created_at").eq("owner_id",ownerId).order("created_at",{ascending:false}).limit(30);if(error)throw error;
+   return json({backups:data??[]});
+  }
+  if(action==="backup.restore"){
+   const backupId=String(body.backup_id??"");const {data:record,error}=await db.from("company_backups").select("*").eq("id",backupId).eq("owner_id",ownerId).single();
+   if(error||!record)return json({error:"Backup not found for this owner"},404);
+   const {data:file,error:downloadError}=await db.storage.from("company-files").download(record.storage_path);if(downloadError)throw downloadError;
+   const snapshot=JSON.parse(await file.text());const {error:restoreError}=await db.rpc("restore_owner_snapshot",{p_owner_id:ownerId,p_snapshot:snapshot});if(restoreError)throw restoreError;
+   return json({ok:true,restored_backup_id:backupId,restored_at:new Date().toISOString()});
+  }
   if(action==="modules.list"||action==="modules.install"||action==="modules.delete"){
    const runner=Deno.env.get("CLOUD_RUNNER_URL"),runnerToken=Deno.env.get("CLOUD_RUNNER_TOKEN");
    if(!runner||!runnerToken)return json({error:"Cloud module runner is not deployed or its secrets are missing"},503);
