@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - '.github/trigger-final-deploy'
+      - '.github/trigger-supabase-deploy'
 jobs:
   deploy:
     runs-on: ubuntu-latest
