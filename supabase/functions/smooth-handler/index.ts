@@ -14,9 +14,13 @@ async function askAI(messages:Msg[]) {
  for(const p of providers){
   const key=Deno.env.get(p.key);if(!key||!p.url){failures.push(p.name+": secret or endpoint missing");continue;}
   try{
-   const response=await fetch(p.url,{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:p.model,messages,temperature:0.25}),signal:AbortSignal.timeout(50000)});
+   const claude=p.name==="claude";
+   const headers:Record<string,string>=claude?{"x-api-key":key,"anthropic-version":"2023-06-01","Content-Type":"application/json"}:{"Authorization":"Bearer "+key,"Content-Type":"application/json"};
+   const payload=claude?{model:p.model,max_tokens:4096,messages:messages.filter(m=>m.role!=="system"),system:messages.find(m=>m.role==="system")?.content??"",temperature:0.25}:{model:p.model,messages,temperature:0.25};
+   const response=await fetch(p.url,{method:"POST",headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(50000)});
    if(!response.ok){failures.push(p.name+": HTTP "+response.status);continue;}
-   const data=await response.json();const content=data.choices?.[0]?.message?.content;
+   const data=await response.json();
+   const content=claude?(data.content??[]).map((part:any)=>part.text??"").join("\n"):data.choices?.[0]?.message?.content;
    if(typeof content==="string"&&content.trim())return {content,provider:p.name};
    failures.push(p.name+": empty response");
   }catch(e){failures.push(p.name+": "+String(e));}
@@ -67,13 +71,14 @@ Deno.serve(async(req)=>{
    const {data:history,error:historyError}=await db.from("messages").select("sender_name,content,kind").eq("owner_id",ownerId).eq("room_id","company").order("created_at",{ascending:false}).limit(12);
    if(historyError)throw historyError;
    const context=(history??[]).reverse().map((m:any)=>({role:m.kind==="user"?"user":"assistant",content:(m.sender_name??"Agent")+": "+m.content} as Msg));
-   const outputs:string[]=[];
+   const outputs:string[]=[];const discussion:Msg[]=[...context];
    const roles=["client","developer","reviewer","security"];
    for(const role of roles){
     const agent=agents.find((a:any)=>a.role===role)??agents[0];if(!agent)continue;
     const prompt="You are "+agent.name+", role "+agent.role+", sector "+agent.sector+". Personality: "+agent.personality+". Collaborate with the other company agents. Give your concise specialist contribution to the owner's request. Do not claim tools were executed.";
-    const response=await askAI([{role:"system",content:prompt},...context,{role:"user",content:message}]);
+    const response=await askAI([{role:"system",content:prompt},...discussion,{role:"user",content:message}]);
     outputs.push(agent.name+" ("+response.provider+"): "+response.content);
+    discussion.push({role:"assistant",content:agent.name+": "+response.content});
     await storeAgentMessage(db,ownerId,agent.name,response.content);
    }
    const final=await askAI([{role:"system",content:"You are the rotating Company Leader. Synthesize the real specialist contributions into one useful response. Identify decisions, implementation, risks and next actions. Never claim an external operation happened unless confirmed."},{role:"user",content:"Owner request:\n"+message+"\n\nAgent discussion:\n"+outputs.join("\n\n")}]);
