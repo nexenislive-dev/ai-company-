@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {useRouter} from 'expo-router';
-import { Text,TextInput,Pressable,ActivityIndicator } from 'react-native';
+import { Text,TextInput,Pressable,ActivityIndicator,View } from 'react-native';
 import { Screen,Heading,Card,styles,Muted } from '../components/Screen';
 import { palette } from '../lib/ui';
 import { askCompany } from '../lib/ai';
