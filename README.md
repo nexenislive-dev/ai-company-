@@ -5,7 +5,7 @@ Private owner-operated Expo Router Android application with Supabase Edge Functi
 ## Mobile features
 - Email/password sign-in and owner-scoped database/storage.
 - Client Agent chat with sequential Client, Builder, Reviewer, Security and Company Leader contributions.
-- Agent hiring, sectors, personalities, performance scores, committee voting and score-based leader selection.
+- Agent hiring, sectors, personalities, persistent owner preferences/memories, performance scores, committee voting, score-based leader selection and protected owner joke-voting.
 - Harmless owner joke vote; owner permissions are never changed.
 - Task queue with background worker. Build/create tasks can produce reviewed multi-file source ZIP artifacts.
 - Multi-file Project Builder, Bug Hunter (static checks + AI analysis + optional Piston test snippet), and Self Repair (original/patched source ZIP with independent review; never auto-pushes).
@@ -25,7 +25,7 @@ Project ref: `dqilmgqhgzgxygwtpcgo`.
 5. Set `GITHUB_TOKEN` as an Edge Function secret if the in-app Deploy button should dispatch the GitHub Actions EAS workflow.
 6. Set `CLOUD_RUNNER_URL` and `CLOUD_RUNNER_TOKEN` after deploying the cloud module service.
 7. Set `BLENDER_WORKER_URL` and `BLENDER_WORKER_TOKEN` after deploying the Blender worker.
-8. Optional: `GEMINI_LIVE_MODEL` selects the Gemini Live model; default is `gemini-3.8-live`. Live voice uses `AI_KEY_3` to mint one-use ephemeral tokens. The long-lived key is never sent to the app.
+8. Optional: `GEMINI_LIVE_MODEL` selects the Gemini Live model; default is `gemini-2.5-flash-native-audio-preview-12-2025`. Live voice uses `AI_KEY_3` to mint one-use ephemeral tokens. The long-lived key is never sent to the app. Override with `GEMINI_LIVE_MODEL` when switching to a newer Live model.
 
 Supabase supplies the standard Edge Function environment values including URL, anon/publishable and service-role keys. Never place service-role keys or provider secrets in the mobile app.
 
