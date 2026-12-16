@@ -246,7 +246,7 @@ Deno.serve(async(req)=>{
   if(action==="media.generate"){
    const key=Deno.env.get("AI_KEY_3");if(!key)return json({error:"AI_KEY_3 Gemini secret is missing"},503);
    const prompt=String(body.prompt??"").trim();if(!prompt||prompt.length>2000)return json({error:"Image prompt is empty or too long"},400);
-   const model=Deno.env.get("IMAGE_MODEL")??"gemini-nano-banana-3";
+   const model=(Deno.env.get("IMAGE_MODEL")??"gemini-nano-banana-3").replace(/^models\//,"");
    const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{responseModalities:["IMAGE"]}}),signal:AbortSignal.timeout(90000)});
    const result=await response.json();if(!response.ok)return json({error:"Gemini image generation failed",details:result.error?.message??"Provider error"},502);
    const parts=result.candidates?.[0]?.content?.parts??[];
