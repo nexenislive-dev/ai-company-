@@ -42,8 +42,8 @@ def render(req:RenderRequest,authorization:str=Header(default="")):
    "s.render.image_settings.color_mode='RGBA'; s.render.filepath=r'"+str(output_prefix)+"'; "
    "s.render.use_file_extension=True; s.render.threads_mode='FIXED'; s.render.threads=2")
   command=["blender","--background","--disable-autoexec",str(scene),"--threads","2","--python-expr",expr,"-f",str(req.frame)]
-  try: result=subprocess.run(command,capture_output=True,text=True,timeout=300,env={**os.environ,"HOME":"/tmp","OMP_NUM_THREADS":"2"})
-  except subprocess.TimeoutExpired: raise HTTPException(status_code=504,detail="Blender render exceeded 5 minute limit")
+  try: result=subprocess.run(command,capture_output=True,text=True,timeout=90,env={**os.environ,"HOME":"/tmp","OMP_NUM_THREADS":"2"})
+  except subprocess.TimeoutExpired: raise HTTPException(status_code=504,detail="Blender render exceeded 90 second limit")
   outputs=list(root.glob("render_*.png"))
   if result.returncode!=0 or not outputs:
    detail=(result.stderr or result.stdout or "No rendered PNG produced")[-5000:]
