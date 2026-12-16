@@ -1,0 +1,3 @@
+project_id = "dqilmgqhgzgxygwtpcgo"
+[functions.smooth-handler]
+verify_jwt = false
