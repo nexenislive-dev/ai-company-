@@ -15,7 +15,7 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: TypeScript check
         run: npm run typecheck
       - name: Initialize or link EAS project
@@ -26,3 +26,15 @@ jobs:
         run: npx eas-cli@latest build --platform android --profile preview --non-interactive --wait
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      - name: Download APK
+        run: |
+          mkdir -p artifacts
+          npx eas-cli@latest build:download --latest --platform android --path artifacts/AI-Company-Ultimate.apk
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Company-Ultimate-APK
+          path: artifacts/AI-Company-Ultimate.apk
+          if-no-files-found: error
