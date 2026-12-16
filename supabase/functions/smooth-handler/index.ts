@@ -114,7 +114,7 @@ Deno.serve(async(req)=>{
    const ballots=await askAI([{role:"system",content:"You are the AI company agents in a harmless comedy skit. Give each listed agent a playful vote to jokingly fire the owner. Return ONLY JSON array of {agent_id, vote:'fire'|'retain', reason}. Keep reasons light and non-abusive. This is a joke only; never modify owner permissions or account status."},{role:"user",content:JSON.stringify(agents.map((a:any)=>({id:a.id,name:a.name,role:a.role,personality:a.personality})))}]);
    const match=ballots.content.match(/\[[\s\S]*\]/);if(!match)return json({ok:false,error:"Joke committee returned invalid ballots"},502);
    let votes:any[];try{votes=JSON.parse(match[0]);}catch{return json({ok:false,error:"Joke ballots could not be parsed"},502);}
-   const allowed=new Map(agents.map((a:any)=>[a.id,a]));
+   const allowed=new Map<string,any>();for(const a of agents)allowed.set(a.id,a);
    const safe=votes.filter(v=>allowed.has(v.agent_id)).map(v=>({owner_id:ownerId,target_agent:null,voter_agent:v.agent_id,vote:v.vote==="fire"?"fire":"retain",reason:String(v.reason??"Comedy committee vote").slice(0,300)}));
    await db.from("agent_votes").delete().eq("owner_id",ownerId).is("target_agent",null);
    if(safe.length){const {error}=await db.from("agent_votes").insert(safe);if(error)throw error;}
