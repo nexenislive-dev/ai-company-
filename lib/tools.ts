@@ -12,3 +12,8 @@ export async function auditCode(code: string, language = 'typescript'): Promise<
   try { return await invokeBrain<ToolResult>('security.audit', { code, language }); }
   catch (e) { return { ok:false, error: e instanceof Error ? e.message : String(e) }; }
 }
+
+export async function scrapeWeb(url: string): Promise<ToolResult> {
+  try { return await invokeBrain<ToolResult>('tools.scrape', { url }); }
+  catch (e) { return { ok:false, error: e instanceof Error ? e.message : String(e) }; }
+}
