@@ -30,6 +30,8 @@ jobs:
         run: npx eas-cli@latest init --force --non-interactive
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      - name: Include EAS project ID in source ZIP
+        run: zip -u artifacts/AI-Company-Ultimate-Source.zip app.json
       - name: Build Android APK
         run: npx eas-cli@latest build --platform android --profile preview --non-interactive --wait
         env:
