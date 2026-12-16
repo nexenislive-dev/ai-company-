@@ -1,0 +1,23 @@
+services:
+  cloud-module-runner:
+    build: .
+    restart: unless-stopped
+    environment:
+      PORT: 8787
+      WORKSPACE_ROOT: /data/workspaces
+      CLOUD_RUNNER_TOKEN: ${CLOUD_RUNNER_TOKEN}
+    volumes:
+      - module_workspaces:/data/workspaces
+    ports:
+      - "127.0.0.1:8787:8787"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 1.0
+volumes:
+  module_workspaces:
