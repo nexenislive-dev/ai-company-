@@ -122,3 +122,11 @@ create index if not exists company_artifacts_owner_created_idx on public.company
 alter table public.company_artifacts enable row level security;
 drop policy if exists "owner reads artifacts" on public.company_artifacts;
 create policy "owner reads artifacts" on public.company_artifacts for select to authenticated using(auth.uid()=owner_id);
+
+create table if not exists public.company_worker_heartbeats (
+ worker_name text primary key,
+ last_seen timestamptz not null default now(),
+ status text not null default 'online',
+ details jsonb not null default '{}'::jsonb
+);
+alter table public.company_worker_heartbeats enable row level security;
