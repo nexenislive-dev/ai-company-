@@ -11,7 +11,8 @@ export default function Status(){
   ['Supabase database',checks.supabase?.ok,checks.supabase?.detail],
   ['Piston code execution',checks.piston?.ok,checks.piston?.runtimes?checks.piston.runtimes+' runtimes available':checks.piston?.error],
   ['Web scraping',checks.web_scraper?.ok,checks.web_scraper?.detail],
-  ['Supabase on-demand task engine',checks.supabase_task_engine?.ok,checks.supabase_task_engine?.detail],\n  ['Optional background worker',checks.task_worker?.ok,checks.task_worker?.detail],
+  ['Supabase on-demand task engine',checks.supabase_task_engine?.ok,checks.supabase_task_engine?.detail],
+  ['Optional background worker',checks.task_worker?.ok,checks.task_worker?.detail],
   ['Blender worker',checks.blender?.ok,checks.blender?.detail??checks.blender?.error],
   
   ['GitHub integration',checks.github?.configured,checks.github?.configured?'GITHUB_TOKEN configured':'GITHUB_TOKEN missing'],
