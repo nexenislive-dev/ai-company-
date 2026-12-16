@@ -7,3 +7,5 @@ resolve-eas-config-before-downloading
 fetch-signed-gradle-log
 
 print-gradle-log-tail
+
+limit-signed-log-download
