@@ -59,7 +59,7 @@ async function backupDueOwners(){
 let stopping=false,lastBackupCheck=0;process.on('SIGTERM',()=>stopping=true);process.on('SIGINT',()=>stopping=true);
 process.stdout.write('AI Company task worker started\n');
 while(!stopping){
- try{const {data,error}=await db.from('tasks').select('*').eq('status','queued').order('created_at',{ascending:true}).limit(1);if(error)throw error;if(data?.[0])await processTask(data[0]);else await new Promise(r=>setTimeout(r,5000));}
+ try{if(Date.now()-lastBackupCheck>60000){lastBackupCheck=Date.now();await backupDueOwners();}const {data,error}=await db.from('tasks').select('*').eq('status','queued').order('created_at',{ascending:true}).limit(1);if(error)throw error;if(data?.[0])await processTask(data[0]);else await new Promise(r=>setTimeout(r,5000));}
  catch(e){process.stderr.write('Worker loop: '+String(e)+'\n');await new Promise(r=>setTimeout(r,10000));}
 }
 process.stdout.write('AI Company task worker stopped\n');
