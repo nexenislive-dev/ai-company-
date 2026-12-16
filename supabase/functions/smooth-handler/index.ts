@@ -5,8 +5,8 @@ const providers = [
  {name:"groq",key:"AI_KEY_1",url:"https://api.groq.com/openai/v1/chat/completions",model:Deno.env.get("GROQ_MODEL")??"llama-3.3-70b-versatile"},
  {name:"openrouter",key:"AI_KEY_2",url:"https://openrouter.ai/api/v1/chat/completions",model:Deno.env.get("OPENROUTER_MODEL")??"openai/gpt-4o-mini"},
  {name:"gemini",key:"AI_KEY_3",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:Deno.env.get("GEMINI_MODEL")??"gemini-2.0-flash"},
- {name:"provider4",key:"AI_KEY_4",url:Deno.env.get("AI_PROVIDER_4_URL")??"",model:Deno.env.get("AI_PROVIDER_4_MODEL")??"default"},
- {name:"provider5",key:"AI_KEY_5",url:Deno.env.get("AI_PROVIDER_5_URL")??"",model:Deno.env.get("AI_PROVIDER_5_MODEL")??"default"}
+ {name:"claude",key:"AI_KEY_4",url:Deno.env.get("AI_PROVIDER_4_URL")??"https://api.anthropic.com/v1/messages",model:Deno.env.get("AI_PROVIDER_4_MODEL")??"claude-3-5-sonnet-latest"},
+ {name:"provider5",key:"AI_KEY_5",url:Deno.env.get("AI_PROVIDER_5_URL")??"https://api.deepseek.com/chat/completions",model:Deno.env.get("AI_PROVIDER_5_MODEL")??"deepseek-chat"}
 ];
 type Msg={role:"system"|"user"|"assistant";content:string};
 async function askAI(messages:Msg[]) {
@@ -102,7 +102,7 @@ Deno.serve(async(req)=>{
    }
    const {count:fireCount}=await db.from("agent_votes").select("*",{count:"exact",head:true}).eq("owner_id",ownerId).eq("target_agent",target).eq("vote","fire");
    const {count:retainCount}=await db.from("agent_votes").select("*",{count:"exact",head:true}).eq("owner_id",ownerId).eq("target_agent",target).eq("vote","retain");
-   const total=(fireCount??0)+(retainCount??0);const fired=(fireCount??0)>=(retainCount??0)&&total>=2;
+   const total=(fireCount??0)+(retainCount??0);const fired=(fireCount??0)>(retainCount??0)&&total>=2;
    await db.from("agents").update({status:fired?"fired":"active",score:Math.max(0,Math.min(100,Number(targetAgent.score)+(fired?-10:5)))}).eq("id",target).eq("owner_id",ownerId);
    await ensureAgents(db,ownerId);
    return json({ok:true,fire_votes:fireCount??0,retain_votes:retainCount??0,status:fired?"fired":"retained"});
