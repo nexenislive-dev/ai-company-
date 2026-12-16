@@ -23,17 +23,16 @@ jobs:
           mkdir -p eas-diagnostics
           cd eas-diagnostics
           npx --yes eas-cli@latest build:view "$BUILD_ID" --json > build-info.json
-          set +e
-          timeout 300s npx --yes eas-cli@latest build:download --build-id "$BUILD_ID" --all-artifacts --non-interactive > download.log 2>&1
-          STATUS=$?
-          set -e
-          echo "download_exit_code=$STATUS"
-          cat build-info.json
-          cat download.log
+          LOG_URL="$(node -e 'const x=JSON.parse(require("fs").readFileSync("build-info.json","utf8")); process.stdout.write(x.logFileUrls?.[0]||"")')"
+          if [ -n "$LOG_URL" ]; then
+            curl -fsSL "$LOG_URL" -o gradle-build.log
+          else
+            echo "No EAS log URL returned" > gradle-build.log
+          fi
           echo "## Diagnostic files" >> "$GITHUB_STEP_SUMMARY"
           find . -type f -maxdepth 5 -print >> "$GITHUB_STEP_SUMMARY"
           echo "## Gradle failure excerpts" >> "$GITHUB_STEP_SUMMARY"
-          grep -RniE -C 5 'FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:' . || true
+          grep -niE -C 6 'FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:|failed' gradle-build.log | tail -n 180 || true
           echo "## Build metadata" >> "$GITHUB_STEP_SUMMARY"
           cat build-info.json >> "$GITHUB_STEP_SUMMARY" || true
           exit 0
