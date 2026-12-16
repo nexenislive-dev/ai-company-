@@ -20,6 +20,8 @@ export default function Chat(){
  <Card><Text style={styles.text}>Status: {busy?'Processing request':'Ready'}</Text><Text style={styles.small}>Backend: Supabase Edge Function · Provider secrets remain server-side</Text>
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
   <Pressable onPress={()=>router.push('/builder' as any)}><Text style={{color:palette.accent}}>Project Builder</Text></Pressable>
+  <Pressable onPress={()=>router.push('/blender' as any)}><Text style={{color:palette.accent}}>Blender</Text></Pressable>
+  <Pressable onPress={()=>router.push('/scraper' as any)}><Text style={{color:palette.accent}}>Web Scraper</Text></Pressable>
   <Pressable onPress={()=>router.push('/media' as any)}><Text style={{color:palette.accent}}>Media</Text></Pressable>
   <Pressable onPress={()=>router.push('/modules' as any)}><Text style={{color:palette.accent}}>Cloud modules</Text></Pressable>
   <Pressable onPress={()=>router.push('/audit' as any)}><Text style={{color:palette.accent}}>Security audit</Text></Pressable>
