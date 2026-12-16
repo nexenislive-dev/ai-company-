@@ -165,19 +165,19 @@ Deno.serve(async(req)=>{
   }
   if(action==="project.generate"){
    const brief=String(body.brief??"").trim();if(!brief||brief.length>12000)return json({error:"Project brief is empty or too long"},400);
-   const generation=await askAI([{role:"system",content:"You are a senior multi-file application builder. Return ONLY valid JSON, no markdown fences, shaped as {\\"name\\":string,\\"files\\":[{\\"path\\":string,\\"content\\":string}]}. Produce a coherent small project with real source files, configuration and README. Do not include secrets, .env files, node_modules, binaries or placeholders. Include useful tests where appropriate."},{role:"user",content:brief}]);
-   const match=generation.content.match(/\\{[\\s\\S]*\\}/);if(!match)return json({error:"AI did not return a valid project JSON object",raw:generation.content.slice(0,3000)},502);
+   const generation=await askAI([{role:"system",content:"You are a senior multi-file application builder. Return ONLY valid JSON with top-level name (string) and files (array of objects containing path and content strings). No markdown fences. Produce a coherent small project with real source files, configuration and README. Do not include secrets, .env files, node_modules, binaries or placeholders. Include useful tests where appropriate."},{role:"user",content:brief}]);
+   const match=generation.content.match(/\{[\s\S]*\}/);if(!match)return json({error:"AI did not return a valid project JSON object",raw:generation.content.slice(0,3000)},502);
    let project:any;try{project=JSON.parse(match[0]);}catch{return json({error:"Generated project JSON could not be parsed",raw:generation.content.slice(0,3000)},502);}
    if(!Array.isArray(project.files)||project.files.length<1||project.files.length>50)return json({error:"Project must contain 1 to 50 files"},400);
    const zip=new JSZip();let total=0;const paths:string[]=[];
    for(const file of project.files){
-    const path=String(file.path??"").replace(/\\\\/g,"/");const parts=path.split("/");
-    if(!path||path.startsWith("/")||parts.some((p:string)=>!p||p===".."||p==="." )||parts.some((p:string)=>["node_modules",".git"].includes(p))||/^(.env|.*\\.pem|.*\\.key)$/i.test(path))return json({error:"Unsafe generated file path rejected: "+path},400);
+    const path=String(file.path??"").replace(/\\/g,"/");const parts=path.split("/");
+    if(!path||path.startsWith("/")||parts.some((p:string)=>!p||p===".."||p===".")||parts.some((p:string)=>["node_modules",".git"].includes(p))||/^(.env|.*\.pem|.*\.key)$/i.test(path))return json({error:"Unsafe generated file path rejected: "+path},400);
     const data=String(file.content??"");if(data.length>500000)return json({error:"A generated file exceeds 500KB: "+path},400);
     total+=new TextEncoder().encode(data).length;if(total>5000000)return json({error:"Generated project exceeds 5MB"},400);
     zip.file(path,data);paths.push(path);
    }
-   const review=await askAI([{role:"system",content:"Review this generated project for security flaws, hardcoded credentials, unsafe file paths, injection risks and obvious missing tests. Return concise findings; do not claim execution."},{role:"user",content:"Project files:\\n"+paths.join("\\n")+"\\n\\n"+project.files.map((f:any)=>"FILE "+f.path+"\\n"+String(f.content).slice(0,12000)).join("\\n\\n")}]);
+   const review=await askAI([{role:"system",content:"Review this generated project for security flaws, hardcoded credentials, unsafe file paths, injection risks and obvious missing tests. Return concise findings; do not claim execution."},{role:"user",content:"Project files:\n"+paths.join("\n")+"\n\n"+project.files.map((f:any)=>"FILE "+f.path+"\n"+String(f.content).slice(0,12000)).join("\n\n")}]);
    const archive=await zip.generateAsync({type:"uint8array",compression:"DEFLATE",compressionOptions:{level:6}});
    const artifactId=crypto.randomUUID();const path=ownerId+"/projects/"+artifactId+"/source.zip";
    const {error:uploadError}=await db.storage.from("company-files").upload(path,archive,{contentType:"application/zip",upsert:false});if(uploadError)throw uploadError;
