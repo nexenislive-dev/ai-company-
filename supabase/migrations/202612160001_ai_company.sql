@@ -3,7 +3,7 @@ create table if not exists public.agents (
  id uuid primary key default gen_random_uuid(), owner_id uuid references auth.users(id) on delete cascade,
  name text not null, role text not null, sector text not null default 'general',
  personality text not null default '', status text not null default 'idle' check(status in ('active','idle','busy','fired')),
- score numeric not null default 50, is_owner boolean not null default false, created_at timestamptz not null default now()
+ score numeric not null default 50, is_owner boolean not null default false, is_leader boolean not null default false, created_at timestamptz not null default now()
 );
 create table if not exists public.messages (
  id uuid primary key default gen_random_uuid(), owner_id uuid references auth.users(id) on delete cascade,
@@ -59,3 +59,6 @@ do $$ begin
   alter publication supabase_realtime add table public.messages;
 exception when duplicate_object then null; when undefined_object then null;
 end $$;
+
+alter table public.agents add column if not exists is_leader boolean not null default false;
+create unique index if not exists agent_votes_one_per_voter_idx on public.agent_votes(owner_id,target_agent,voter_agent);
