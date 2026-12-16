@@ -143,6 +143,52 @@ Deno.serve(async(req)=>{
    return json({ok:true,fire_votes:fireCount??0,retain_votes:retainCount??0,status:fired?"fired":"retained"});
   }
   if(action==="tasks.list"){const {data,error}=await db.from("tasks").select("*").eq("owner_id",ownerId).order("created_at",{ascending:false}).limit(100);if(error)throw error;return json({tasks:data??[]});}
+  if(action==="task.run"){
+   const taskId=String(body.task_id??"");
+   if(!taskId)return json({ok:false,error:"task_id is required"},400);
+   const {data:task,error:taskError}=await db.from("tasks").select("*").eq("id",taskId).eq("owner_id",ownerId).single();
+   if(taskError||!task)return json({ok:false,error:"Task not found"},404);
+   if(task.status==="running")return json({ok:false,error:"Task is already running"},409);
+   if(task.status==="completed")return json({ok:false,error:"Task is already completed"},409);
+   const {data:claimed,error:claimError}=await db.from("tasks").update({status:"running",updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId).neq("status","running").select().maybeSingle();
+   if(claimError)throw claimError;
+   if(!claimed)return json({ok:false,error:"Task could not be claimed; refresh its status"},409);
+   try{
+    const agents=await ensureAgents(db,ownerId);
+    const specialists=(agents??[]).filter((a:any)=>a.status==="active"&&!a.is_owner).map((a:any)=>({name:a.name,role:a.role,sector:a.sector,personality:a.personality}));
+    const work=await askAI([
+     {role:"system",content:"You are the execution team of AI Company Ultimate. Actually complete the user's task in this response, not merely make a plan. Be explicit about what you completed and what still requires external credentials, deployment or a human action. Return ONLY valid JSON: {summary:string,steps:string[],deliverables:string[],files:[{path:string,content:string}]}. If source files are appropriate, provide complete useful files, not placeholders. If no files are appropriate, return an empty files array. Never claim code was executed, deployed or tested unless this request actually did that. Do not generate secrets, .env files, binaries, node_modules or lockfiles."},
+     {role:"user",content:"Task title: "+String(task.title)+"\nTask requirements: "+String(task.description)+"\nAvailable specialists: "+JSON.stringify(specialists)}
+    ]);
+    const match=work.content.match(/\\{[\\s\\S]*\\}/);if(!match)throw new Error("Task agent returned invalid JSON");
+    let result:any;try{result=JSON.parse(match[0]);}catch{throw new Error("Task agent JSON could not be parsed");}
+    if(!Array.isArray(result.files)||result.files.length>30)throw new Error("Task output files must be an array with at most 30 entries");
+    let artifact:any=null;
+    if(result.files.length){
+     const zip=new JSZip();let total=0;const names:string[]=[];
+     for(const file of result.files){
+      const path=String(file.path??"").replace(/\\\\/g,"/"),parts=path.split("/");
+      if(!path||path.startsWith("/")||/^[A-Za-z]:/.test(path)||parts.some((p:string)=>!p||p===".."||p===".")||parts.some((p:string)=>["node_modules",".git"].includes(p))||/^(.env|.*\\.pem|.*\\.key)$/i.test(path))throw new Error("Unsafe task output path rejected: "+path);
+      const content=String(file.content??"");if(content.length>300000)throw new Error("Task output file exceeds 300KB: "+path);
+      total+=new TextEncoder().encode(content).length;if(total>3000000)throw new Error("Task source archive exceeds 3MB");
+      zip.file(path,content);names.push(path);
+     }
+     const archive=await zip.generateAsync({type:"uint8array",compression:"DEFLATE",compressionOptions:{level:6}});
+     const artifactId=crypto.randomUUID(),storagePath=ownerId+"/tasks/"+taskId+"/"+artifactId+".zip";
+     const {error:uploadError}=await db.storage.from("company-files").upload(storagePath,archive,{contentType:"application/zip",upsert:false});if(uploadError)throw uploadError;
+     const {data:record,error:recordError}=await db.from("company_artifacts").insert({id:artifactId,owner_id:ownerId,task_id:taskId,name:String(task.title).slice(0,80)+"-deliverables.zip",kind:"task_source_zip",storage_path:storagePath,mime_type:"application/zip",size_bytes:archive.length}).select().single();if(recordError)throw recordError;
+     artifact={id:record.id,name:record.name,size_bytes:record.size_bytes,files:names};
+    }
+    const reviewer=await askAI([{role:"system",content:"Review this task completion report for unsupported claims, missing requirements and security concerns. Return concise review. Do not claim tests ran."},{role:"user",content:JSON.stringify({summary:result.summary,steps:result.steps,deliverables:result.deliverables,files:(result.files??[]).map((x:any)=>x.path)})}]);
+    const finalResult=JSON.stringify({summary:result.summary,steps:result.steps??[],deliverables:result.deliverables??[],artifact,review:reviewer.content,generated_by:work.provider,reviewed_by:reviewer.provider,tests_executed:false,execution_mode:"Supabase Edge Function on-demand task execution"});
+    const {error:updateError}=await db.from("tasks").update({status:"completed",result:finalResult,updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);if(updateError)throw updateError;
+    await storeAgentMessage(db,ownerId,"Task Execution Agent","Completed task: "+String(task.title)+"\\n"+String(result.summary??"")+"\\nDeliverables: "+(artifact?.name??"report only"));
+    return json({ok:true,task_id:taskId,status:"completed",result:{...result,artifact,review:reviewer.content,tests_executed:false,execution_mode:"on-demand"}});
+   }catch(e){
+    await db.from("tasks").update({status:"failed",result:"Task execution failed: "+(e instanceof Error?e.message:String(e)),updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);
+    throw e;
+   }
+  }
   if(action==="task.create_and_orchestrate"){
    const title=String(body.title??"Untitled task").trim(),description=String(body.description??"");
    const {data:task,error}=await db.from("tasks").insert({owner_id:ownerId,title,description,status:"blocked"}).select().single();if(error)throw error;
