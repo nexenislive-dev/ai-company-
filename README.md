@@ -1,35 +1,54 @@
 # AI Company Ultimate
 
-Private Expo Router application for an owner-operated AI company workspace.
+Private owner-operated AI company application built with Expo Router, Supabase and isolated cloud services.
 
-## App setup
-1. Create the Supabase project and enable Email/Password authentication.
-2. Configure build variables `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-3. Apply `supabase/migrations/202612160001_ai_company.sql`.
-4. Deploy the Edge Function with `supabase functions deploy smooth-handler`.
-5. Set Edge Function secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `AI_KEY_1` through `AI_KEY_5`. For provider 4 and 5, set compatible `AI_PROVIDER_4_URL` / `AI_PROVIDER_5_URL` and model names.
-6. Set GitHub Edge Function secret `GITHUB_TOKEN` with Actions workflow dispatch permission for `nexenislive-dev/ai-company-`.
-7. Run `npm install`, `npm run typecheck`, then `npx expo start`.
+## Mobile app
+- Email/password Supabase Auth sign-in.
+- Chat with Client, Builder, Reviewer and Security agents. Each specialist sees the previous agent's contribution before the Company Leader synthesizes the answer.
+- Agent hiring, owner-protected voting committee and score-based active leader rotation.
+- Task board, remote Piston execution, AI security review, cloud files, Gemini Vision PDF/image analysis and Imagen image generation.
+- Analytics, GitHub/EAS deployment request and private backup history/restore.
 
-## APK build
-Add GitHub Actions secret `EXPO_TOKEN`. In GitHub, open Actions → EAS Android APK → Run workflow. The workflow initializes/links EAS and builds the preview profile (APK), then uploads the APK as an Actions artifact. A real EAS account and project must be accessible to the token.
+## Supabase setup
+1. Supabase project: `dqilmgqhgzgxygwtpcgo`.
+2. The public publishable key and project URL are configured as app fallbacks in `lib/supabase.ts`; RLS policies still protect owner data.
+3. Enable Email/Password in Supabase Auth.
+4. Apply `supabase/migrations/202612160001_ai_company.sql`.
+5. Deploy `supabase/functions/smooth-handler` with `supabase functions deploy smooth-handler`.
+6. Edge Function secrets required: `AI_KEY_1` through `AI_KEY_5`. The defaults map to Groq, OpenRouter, Gemini, Claude and DeepSeek. If provider 4 or 5 is different, set `AI_PROVIDER_4_URL` / `AI_PROVIDER_5_URL` and model variables. Supabase supplies its standard URL, anon and service-role environment variables.
+7. For GitHub/EAS build requests from the app, set Edge Function secret `GITHUB_TOKEN` with Actions workflow-dispatch permission for this repository.
+8. For the cloud module service, set `CLOUD_RUNNER_URL` and `CLOUD_RUNNER_TOKEN` after deploying `cloud-runner`.
+9. Imagen uses `AI_KEY_3`; set `IMAGEN_MODEL` if your Gemini project uses a different enabled Imagen model.
 
-## Implemented in source
-- Private email/password sign-in and owner-scoped row/storage policies.
-- Expo Router screens for chat, team, tasks, terminal, files, analytics and deployment.
-- Edge Function authentication and server-side provider failover across AI_KEY_1..AI_KEY_5 when endpoints are configured.
-- Multi-role AI discussion for Client, Builder, Reviewer and Security agents.
-- Piston remote code execution endpoint, DuckDuckGo Instant Answer lookup, AI-assisted code review.
-- Task planning records, agent hiring, voting endpoint, GitHub workflow dispatch endpoint.
-- Supabase migration for owner data, agent memories, votes, tasks, messages and private file storage.
+## Background services
+### Task worker and automatic daily backup
+From `worker/`, copy `.env.example` to `.env`, set the Supabase URL, service-role key and AI provider secrets, then run:
+```sh
+docker compose up -d --build
+```
+The worker claims queued tasks, uses provider failover to produce a deliverable, and writes task status/results. It also creates daily owner-scoped snapshots in private Storage. It does not execute arbitrary code or build APKs.
 
-## Not yet production-complete (do not treat these as enabled)
-- Continuous autonomous task worker / resumable execution DAG.
-- Agent-generated votes and automatic score-based leadership rotation.
-- Full web search (the current endpoint is DuckDuckGo Instant Answer, not full search).
-- Gemini Live WebSocket voice, cloud NPM module sandbox, media generation and Gemini Vision.
-- Automated database backup/time-machine rollback.
-- Supabase project migration/function deployment has not been executed from this repository.
-- APK has not been built or device-tested until the Actions workflow succeeds and artifact is downloaded.
+### Cloud NPM module manager
+From `cloud-runner/`, copy `.env.example` to `.env`, set a long random `CLOUD_RUNNER_TOKEN`, then run:
+```sh
+docker compose up -d --build
+```
+It installs/removes only allowlisted packages, disables npm install scripts, stores per-owner workspaces in a persistent volume, and runs with resource/security limits. Keep it on a private network and configure its URL/token as Supabase Edge Function secrets.
 
-Provider API secrets and Supabase service-role key must never be placed in the mobile app or committed to Git.
+## Deploying Supabase
+GitHub Actions → **Deploy Supabase Backend** → Run workflow. Required GitHub secrets:
+- `SUPABASE_ACCESS_TOKEN`
+- `SUPABASE_DB_PASSWORD`
+
+## Building the Android APK
+GitHub Actions → **EAS Android APK** → Run workflow. Required GitHub secret:
+- `EXPO_TOKEN`
+
+The preview EAS profile builds an APK and uploads it as the `AI-Company-Ultimate-APK` workflow artifact. A successful source commit does not itself prove an APK exists; download only after the workflow passes.
+
+## Implemented vs remaining
+Implemented in source: authenticated owner-scoped DB/storage, multi-role sequential AI discussion, provider failover adapters, agent committee voting and score-based leader selection, task queue worker, Piston execution endpoint, DuckDuckGo Instant Answer lookup, AI security review, Gemini Vision, Imagen, cloud module manager, backup/restore, GitHub dispatch and EAS APK workflow.
+
+Not yet verified or fully implemented: Supabase migration/function deployment has not been run from this repo; worker and cloud-runner are source-only until deployed; Gemini Live real-time voice WebSocket is not connected; DuckDuckGo endpoint is Instant Answer rather than full search; worker produces AI task deliverables but does not autonomously edit arbitrary Git repositories; cloud modules are dependency management only and do not execute arbitrary module code; EAS build and on-device testing are pending.
+
+Never commit service-role keys, provider secrets, runner tokens, or `.env` files.
