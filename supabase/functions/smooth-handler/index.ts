@@ -127,6 +127,40 @@ Deno.serve(async(req)=>{
    const r=await fetch("https://emkc.org/api/v2/piston/execute",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({language,version:"*",files:[{content:code}],stdin:String(body.stdin??"")}),signal:AbortSignal.timeout(25000)});
    const out=await r.json();return json({ok:r.ok,output:out.run?.output??"",error:out.message??out.run?.stderr??null,data:out});
   }
+  if(action==="tools.scrape"){
+   const input=String(body.url??"").trim();if(!input||input.length>2048)return json({ok:false,error:"A valid URL is required"},400);
+   const isPrivate=(ip:string)=>{
+    if(ip.includes(":")){const v=ip.toLowerCase();return v==="::1"||v==="::"||v.startsWith("fc")||v.startsWith("fd")||v.startsWith("fe8")||v.startsWith("fe9")||v.startsWith("fea")||v.startsWith("feb")||v.startsWith("::ffff:127.")||v.startsWith("::ffff:10.")||v.startsWith("::ffff:192.168.");}
+    const n=ip.split(".").map(Number);if(n.length!==4||n.some(x=>!Number.isInteger(x)||x<0||x>255))return true;
+    return n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&n[1]===168)||(n[0]===100&&n[1]>=64&&n[1]<=127);
+   };
+   const validate=async(raw:string)=>{
+    const u=new URL(raw);if(u.protocol!=="https:"&&u.protocol!=="http:")throw new Error("Only HTTP and HTTPS URLs are supported");
+    if(u.username||u.password)throw new Error("URLs containing credentials are rejected");
+    const host=u.hostname.toLowerCase();if(host==="localhost"||host.endsWith(".localhost")||host.endsWith(".local")||host.endsWith(".internal"))throw new Error("Local and internal hosts are blocked");
+    if(/^\d+\.\d+\.\d+\.\d+$/.test(host)){if(isPrivate(host))throw new Error("Private IP addresses are blocked");}
+    else {const [a,aaaa]=await Promise.all([Deno.resolveDns(host,"A").catch(()=>[]),Deno.resolveDns(host,"AAAA").catch(()=>[])]);const ips=[...a,...aaaa];if(!ips.length)throw new Error("Host did not resolve to a public IP");if(ips.some(isPrivate))throw new Error("Host resolves to a private or reserved IP");}
+    return u;
+   };
+   let current=input,response:Response|undefined;
+   for(let hop=0;hop<4;hop++){
+    const u=await validate(current);response=await fetch(u,{redirect:"manual",headers:{"User-Agent":"Mozilla/5.0 (compatible; AICompanyResearch/1.0)","Accept":"text/html,application/xhtml+xml,text/plain;q=0.9"},signal:AbortSignal.timeout(20000)});
+    if([301,302,303,307,308].includes(response.status)){const location=response.headers.get("location");if(!location)throw new Error("Redirect response has no Location header");current=new URL(location,u).toString();continue;}break;
+   }
+   if(!response)throw new Error("No response from target");
+   if(response.status>=300&&response.status<400)return json({ok:false,error:"Too many redirects"},502);
+   if(!response.ok)return json({ok:false,error:"Target returned HTTP "+response.status},502);
+   const type=response.headers.get("content-type")??"";if(!/text\/html|application\/xhtml\+xml|text\/plain/i.test(type))return json({ok:false,error:"Only HTML and plain-text pages can be scraped",content_type:type},415);
+   const reader=response.body?.getReader();if(!reader)throw new Error("Empty response body");
+   const chunks:Uint8Array[]=[];let size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2_000_000){await reader.cancel();throw new Error("Page exceeds 2MB scraping limit");}chunks.push(value);}
+   const bytes=new Uint8Array(size);let offset=0;for(const part of chunks){bytes.set(part,offset);offset+=part.length;}
+   const html=new TextDecoder().decode(bytes);
+   const decode=(s:string)=>s.replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16)));
+   const title=decode((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]??"").replace(/<[^>]*>/g," ")).trim();
+   const textContent=decode(html.replace(/<(script|style|noscript|svg)[^>]*>[\s\S]*?<\/\1>/gi," ").replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr)[^>]*>/gi,"\n").replace(/<[^>]+>/g," ").replace(/[ \t\r]+/g," ").replace(/\n\s+/g,"\n").trim()).slice(0,30000);
+   const links=[...html.matchAll(/<a[^>]+href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)].slice(0,50).map(m=>({url:(()=>{try{return new URL(decode(m[1]),current).toString();}catch{return "";}})(),text:decode(m[2].replace(/<[^>]*>/g," ")).trim()})).filter(x=>x.url.startsWith("http")&&x.text).slice(0,25);
+   return json({ok:true,url:current,status:response.status,title,content:textContent,links,content_type:type,bytes:size,source:"server-side HTML scraper"});
+  }
   if(action==="tools.search"){
    const q=String(body.query??"").trim();if(!q||q.length>500)return json({ok:false,error:"query is empty or too long"},400);
    const response=await fetch("https://html.duckduckgo.com/html/?q="+encodeURIComponent(q),{headers:{"User-Agent":"Mozilla/5.0 AICompanyUltimate/1.0","Accept":"text/html"},signal:AbortSignal.timeout(20000)});
