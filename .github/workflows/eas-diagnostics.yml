@@ -25,7 +25,7 @@ jobs:
           npx --yes eas-cli@latest build:view "$BUILD_ID" --json > build-info.json
           LOG_URL="$(node -e 'const x=JSON.parse(require("fs").readFileSync("build-info.json","utf8")); process.stdout.write(x.logFileUrls?.[0]||"")')"
           if [ -n "$LOG_URL" ]; then
-            curl -fsSL "$LOG_URL" -o gradle-build.log
+            curl --connect-timeout 10 --max-time 90 -fsSL "$LOG_URL" -o gradle-build.log || echo "EAS log download failed or timed out" > gradle-build.log
           else
             echo "No EAS log URL returned" > gradle-build.log
           fi
