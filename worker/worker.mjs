@@ -36,7 +36,27 @@ async function processTask(task){
   process.stdout.write('Completed task '+claimed.id+'\n');
  }catch(e){await db.from('tasks').update({status:'failed',result:'Worker error: '+String(e),updated_at:new Date().toISOString()}).eq('id',claimed.id);process.stderr.write('Task '+claimed.id+' failed: '+String(e)+'\n');}
 }
-let stopping=false;process.on('SIGTERM',()=>stopping=true);process.on('SIGINT',()=>stopping=true);
+async function backupDueOwners(){
+ const ownerSet=new Set();
+ for(const table of ['agents','tasks','messages']){
+  const {data,error}=await db.from(table).select('owner_id').not('owner_id','is',null).limit(10000);
+  if(error)throw error;for(const row of data??[])if(row.owner_id)ownerSet.add(row.owner_id);
+ }
+ for(const owner of ownerSet){
+  const {data:latest,error:latestError}=await db.from('company_backups').select('created_at').eq('owner_id',owner).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(latestError)throw latestError;
+  if(latest&&Date.now()-new Date(latest.created_at).getTime()<24*60*60*1000)continue;
+  const snapshot={schema_version:1,created_at:new Date().toISOString()};
+  for(const table of ['agents','messages','tasks','agent_votes','agent_memories']){
+   const {data,error}=await db.from(table).select('*').eq('owner_id',owner);if(error)throw error;snapshot[table]=data??[];
+  }
+  const bytes=Buffer.from(JSON.stringify(snapshot));const path=owner+'/backups/auto-'+Date.now()+'.json';
+  const {error:uploadError}=await db.storage.from('company-files').upload(path,bytes,{contentType:'application/json',upsert:false});if(uploadError)throw uploadError;
+  const {error:recordError}=await db.from('company_backups').insert({owner_id:owner,storage_path:path,size_bytes:bytes.length});if(recordError)throw recordError;
+  process.stdout.write('Created daily backup for owner '+owner+'\\n');
+ }
+}
+let stopping=false,lastBackupCheck=0;process.on('SIGTERM',()=>stopping=true);process.on('SIGINT',()=>stopping=true);
 process.stdout.write('AI Company task worker started\n');
 while(!stopping){
  try{const {data,error}=await db.from('tasks').select('*').eq('status','queued').order('created_at',{ascending:true}).limit(1);if(error)throw error;if(data?.[0])await processTask(data[0]);else await new Promise(r=>setTimeout(r,5000));}
