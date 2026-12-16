@@ -228,6 +228,26 @@ Deno.serve(async(req)=>{
    const result=await response.json();const text=(result.candidates?.[0]?.content?.parts??[]).map((p:any)=>p.text??"").join("\\n");
    return json({ok:true,output:text,provider:"gemini-vision"});
   }
+  if(action==="repair.suggest"){
+   const filePath=String(body.file_path??"").replace(/\\/g,"/"),source=String(body.source_code??""),errorLog=String(body.error_log??"");
+   if(!filePath||filePath.startsWith("/")||filePath.split("/").some((p:string)=>!p||p===".."||p===".")||source.length<1||source.length>500000||!errorLog.trim()||errorLog.length>20000)return json({ok:false,error:"Provide a safe relative file path, source code (max 500KB) and error log (max 20KB)"},400);
+   if(/(^|\/)(\.env|secrets?|credentials?)(\/|$)/i.test(filePath)||/^(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|app\.json|eas\.json)$/i.test(filePath.split("/").pop()??""))return json({ok:false,error:"Self Repair cannot modify secrets, lockfiles or deployment configuration"},403);
+   const generated=await askAI([{role:"system",content:"You are Self Repair, a senior software engineer. Diagnose the supplied error and return ONLY JSON: {diagnosis:string, root_cause:string, patched_code:string, tests:string[], risks:string[]}. Return the complete corrected file content, not a diff. Preserve unrelated behavior. Never add secrets, disable authentication, remove authorization checks, weaken security controls or claim tests ran. If a safe repair cannot be inferred, say so and return patched_code equal to original source."},{role:"user",content:"File: "+filePath+"\\nError/logs:\\n"+errorLog+"\\n\\nCurrent source:\\n"+source}]);
+   const match=generated.content.match(/\{[\s\S]*\}/);if(!match)return json({ok:false,error:"Repair agent returned invalid JSON",raw:generated.content.slice(0,2000)},502);
+   let repair:any;try{repair=JSON.parse(match[0]);}catch{return json({ok:false,error:"Repair result could not be parsed"},502);}
+   if(typeof repair.patched_code!=="string"||repair.patched_code.length>500000)return json({ok:false,error:"Repair output is missing or exceeds 500KB"},502);
+   if(/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|(?:api[_-]?key|secret|password|token)\s*[:=]\s*["'][A-Za-z0-9_\-]{24,}["']/i.test(repair.patched_code))return json({ok:false,error:"Potential secret detected in repair output; artifact blocked"},422);
+   const reviewer=await askAI([{role:"system",content:"Independently review this proposed code repair. Look for weakened authentication/authorization, data leaks, unsafe execution, regressions and incomplete error handling. Return findings and a verdict. Do not claim tests were run."},{role:"user",content:"File: "+filePath+"\\nOriginal:\\n"+source.slice(0,15000)+"\\n\\nPatched:\\n"+repair.patched_code.slice(0,15000)}]);
+   const zip=new JSZip();zip.file("original/"+filePath,source);zip.file("patched/"+filePath,repair.patched_code);
+   zip.file("repair-report.json",JSON.stringify({file_path:filePath,diagnosis:repair.diagnosis,root_cause:repair.root_cause,tests:repair.tests??[],risks:repair.risks??[],review:reviewer.content,generated_by:generated.provider,reviewed_by:reviewer.provider,tests_executed:false,approval_required:true},null,2));
+   zip.file("README.txt","Safe Self Repair package. Compare original/ and patched/ before applying. The app does not push or execute this patch. Run the listed tests in your own CI before merging.\\n");
+   const archive=await zip.generateAsync({type:"uint8array",compression:"DEFLATE",compressionOptions:{level:6}});
+   const id=crypto.randomUUID(),path=ownerId+"/repairs/"+id+"/self-repair.zip";
+   const {error:uploadError}=await db.storage.from("company-files").upload(path,archive,{contentType:"application/zip",upsert:false});if(uploadError)throw uploadError;
+   const {data:record,error:recordError}=await db.from("company_artifacts").insert({id,owner_id:ownerId,name:"Self Repair "+filePath+".zip",kind:"self_repair",storage_path:path,mime_type:"application/zip",size_bytes:archive.length}).select().single();if(recordError)throw recordError;
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(path,3600);if(signedError)throw signedError;
+   return json({ok:true,artifact:record,url:signed.signedUrl,diagnosis:repair.diagnosis,root_cause:repair.root_cause,tests:repair.tests??[],risks:repair.risks??[],review:reviewer.content,approval_required:true,tests_executed:false});
+  }
   if(action==="bugs.hunt"){
    const code=String(body.code??"").trim(),language=String(body.language??"python"),testCode=String(body.test_code??"");
    if(!code||code.length>50000)return json({ok:false,error:"Source code is empty or exceeds 50KB"},400);
