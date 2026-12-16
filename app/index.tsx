@@ -19,6 +19,7 @@ export default function Chat(){
  return <Screen><Heading>Company Command Center</Heading><Muted>Client Agent is your first point of contact. Send a goal; specialist agents collaborate through the secured backend.</Muted>
  <Card><Text style={styles.text}>Status: {busy?'Processing request':'Ready'}</Text><Text style={styles.small}>Backend: Supabase Edge Function · Provider secrets remain server-side</Text>
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+  <Pressable onPress={()=>router.push('/builder' as any)}><Text style={{color:palette.accent}}>Project Builder</Text></Pressable>
   <Pressable onPress={()=>router.push('/media' as any)}><Text style={{color:palette.accent}}>Media</Text></Pressable>
   <Pressable onPress={()=>router.push('/modules' as any)}><Text style={{color:palette.accent}}>Cloud modules</Text></Pressable>
   <Pressable onPress={()=>router.push('/audit' as any)}><Text style={{color:palette.accent}}>Security audit</Text></Pressable>
