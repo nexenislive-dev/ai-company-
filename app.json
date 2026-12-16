@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "AI Company Ultimate",
+    "slug": "ai-company-ultimate",
+    "scheme": "aicompanyultimate",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "plugins": ["expo-router", "expo-document-picker"],
+    "android": {
+      "package": "com.nexenislive.aicompanyultimate",
+      "versionCode": 1,
+      "permissions": ["INTERNET", "RECORD_AUDIO"]
+    },
+    "extra": {
+      "router": {},
+      "eas": { "projectId": "SET_EAS_PROJECT_ID_AFTER_EAS_INIT" }
+    }
+  }
+}
