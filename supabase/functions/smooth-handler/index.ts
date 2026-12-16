@@ -24,6 +24,7 @@ async function askAI(messages:Msg[]) {
  throw new Error("All configured AI providers failed: "+failures.join(" | "));
 }
 const defaults=[
+ {name:"Owner",role:"leader",sector:"company ownership",personality:"Protected owner identity.",is_owner:true,score:100},
  {name:"Client Agent",role:"client",sector:"product discovery",personality:"Clarifies goals, requirements, constraints and acceptance criteria."},
  {name:"Builder Agent",role:"developer",sector:"engineering",personality:"Practical senior engineer; builds modular working implementations."},
  {name:"Reviewer Agent",role:"reviewer",sector:"quality",personality:"Skeptical reviewer; finds missing requirements and weak assumptions."},
@@ -31,9 +32,13 @@ const defaults=[
 ];
 async function ensureAgents(db:any,ownerId:string){
  const {data,error}=await db.from("agents").select("id").eq("owner_id",ownerId).limit(1);if(error)throw error;
- if(!data?.length){const {error:insertError}=await db.from("agents").insert(defaults.map(a=>({...a,owner_id:ownerId,status:"active",score:70})));if(insertError)throw insertError;}
+ if(!data?.length){const {error:insertError}=await db.from("agents").insert(defaults.map(a=>({...a,owner_id:ownerId,status:"active",score:a.score??70})));if(insertError)throw insertError;}
  const {data:agents,error:e}=await db.from("agents").select("*").eq("owner_id",ownerId).neq("status","fired").order("score",{ascending:false});
- if(e)throw e;return agents??[];
+ if(e)throw e;
+ const candidates=(agents??[]).filter((a:any)=>!a.is_owner);
+ const leader=candidates[0];
+ if(leader){await db.from("agents").update({is_leader:true}).eq("id",leader.id).eq("owner_id",ownerId);await db.from("agents").update({is_leader:false}).eq("owner_id",ownerId).neq("id",leader.id);}
+ return agents??[];
 }
 async function storeAgentMessage(db:any,ownerId:string,name:string,content:string){
  const {error}=await db.from("messages").insert({owner_id:ownerId,room_id:"company",sender_id:name.toLowerCase().replace(/[^a-z0-9]+/g,"-"),sender_name:name,content,kind:"agent"});
@@ -86,12 +91,21 @@ Deno.serve(async(req)=>{
    const {data:targetAgent,error:targetError}=await db.from("agents").select("id,is_owner,status,name").eq("id",target).eq("owner_id",ownerId).single();
    if(targetError||!targetAgent)return json({error:"Agent not found"},404);
    if(targetAgent.is_owner)return json({error:"Owner account is protected and cannot be fired"},403);
-   const {error}=await db.from("agent_votes").insert({owner_id:ownerId,target_agent:target,voter_agent:"owner",vote,reason:String(body.reason??"")});if(error)throw error;
-   const {count}=await db.from("agent_votes").select("*",{count:"exact",head:true}).eq("owner_id",ownerId).eq("target_agent",target).eq("vote","fire");
-   const {count:activeCount}=await db.from("agents").select("*",{count:"exact",head:true}).eq("owner_id",ownerId).eq("status","active").eq("is_owner",false);
-   const threshold=Math.max(2,Math.ceil((activeCount??4)/2));
-   if(vote==="fire"&&(count??0)>=threshold){await db.from("agents").update({status:"fired"}).eq("id",target).eq("owner_id",ownerId);}
-   return json({ok:true,fire_votes:count??0,threshold,status:(count??0)>=threshold&&vote==="fire"?"fired":"vote_recorded"});
+   const reason=String(body.reason??"Owner review");
+   const {error}=await db.from("agent_votes").upsert({owner_id:ownerId,target_agent:target,voter_agent:"owner",vote,reason},{onConflict:"owner_id,target_agent,voter_agent"});if(error)throw error;
+   const {data:voters,error:voterError}=await db.from("agents").select("id,name,score,personality").eq("owner_id",ownerId).eq("status","active").eq("is_owner",false).neq("id",target);
+   if(voterError)throw voterError;
+   for(const voter of (voters??[])){
+    const ballot=await askAI([{role:"system",content:"You are an independent performance committee member. Vote FIRE only if evidence supports removal; otherwise vote RETAIN. Respond with exactly FIRE or RETAIN."},{role:"user",content:"Evaluate "+targetAgent.name+" (current score "+targetAgent.score+"). Owner concern: "+reason+". Your own role/personality: "+voter.name+" / "+voter.personality+"."}]);
+    const decision=/^\s*FIRE\b/i.test(ballot.content)?"fire":"retain";
+    await db.from("agent_votes").upsert({owner_id:ownerId,target_agent:target,voter_agent:voter.id,vote:decision,reason:"AI committee vote"},{onConflict:"owner_id,target_agent,voter_agent"});
+   }
+   const {count:fireCount}=await db.from("agent_votes").select("*",{count:"exact",head:true}).eq("owner_id",ownerId).eq("target_agent",target).eq("vote","fire");
+   const {count:retainCount}=await db.from("agent_votes").select("*",{count:"exact",head:true}).eq("owner_id",ownerId).eq("target_agent",target).eq("vote","retain");
+   const total=(fireCount??0)+(retainCount??0);const fired=(fireCount??0)>=(retainCount??0)&&total>=2;
+   await db.from("agents").update({status:fired?"fired":"active",score:Math.max(0,Math.min(100,Number(targetAgent.score)+(fired?-10:5)))}).eq("id",target).eq("owner_id",ownerId);
+   await ensureAgents(db,ownerId);
+   return json({ok:true,fire_votes:fireCount??0,retain_votes:retainCount??0,status:fired?"fired":"retained"});
   }
   if(action==="tasks.list"){const {data,error}=await db.from("tasks").select("*").eq("owner_id",ownerId).order("created_at",{ascending:false}).limit(100);if(error)throw error;return json({tasks:data??[]});}
   if(action==="task.create_and_orchestrate"){
