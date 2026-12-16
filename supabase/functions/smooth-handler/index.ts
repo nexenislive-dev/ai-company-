@@ -71,12 +71,14 @@ Deno.serve(async(req)=>{
    const agents=await ensureAgents(db,ownerId);
    const {data:history,error:historyError}=await db.from("messages").select("sender_name,content,kind").eq("owner_id",ownerId).eq("room_id","company").order("created_at",{ascending:false}).limit(12);
    if(historyError)throw historyError;
+   const {data:memories,error:memoryError}=await db.from("agent_memories").select("content,importance").eq("owner_id",ownerId).order("importance",{ascending:false}).limit(20);if(memoryError)throw memoryError;
+   const memoryContext=(memories??[]).map((m:any)=>"- "+m.content+" (importance "+m.importance+")").join("\n");
    const context=(history??[]).reverse().map((m:any)=>({role:m.kind==="user"?"user":"assistant",content:(m.sender_name??"Agent")+": "+m.content} as Msg));
    const outputs:string[]=[];const discussion:Msg[]=[...context];
    const roles=["client","developer","reviewer","security"];
    for(const role of roles){
     const agent=agents.find((a:any)=>a.role===role)??agents[0];if(!agent)continue;
-    const prompt="You are "+agent.name+", role "+agent.role+", sector "+agent.sector+". Personality: "+agent.personality+". Collaborate with the other company agents. Give your concise specialist contribution to the owner's request. Do not claim tools were executed.";
+    const prompt="You are "+agent.name+", role "+agent.role+", sector "+agent.sector+". Personality: "+agent.personality+". Saved owner preferences and project decisions: "+memoryContext+". Collaborate with the other company agents. Give your concise specialist contribution to the owner's request. Do not claim tools were executed.";
     const response=await askAI([{role:"system",content:prompt},...discussion,{role:"user",content:message}]);
     outputs.push(agent.name+" ("+response.provider+"): "+response.content);
     discussion.push({role:"assistant",content:agent.name+": "+response.content});
@@ -85,6 +87,20 @@ Deno.serve(async(req)=>{
    const final=await askAI([{role:"system",content:"You are the rotating Company Leader. Synthesize the real specialist contributions into one useful response. Identify decisions, implementation, risks and next actions. Never claim an external operation happened unless confirmed."},{role:"user",content:"Owner request:\n"+message+"\n\nAgent discussion:\n"+outputs.join("\n\n")}]);
    await storeAgentMessage(db,ownerId,"Company Leader",final.content);
    return json({reply:final.content,provider:final.provider,agents:outputs.length,discussion:outputs});
+  }
+  if(action==="memory.list"){
+   const {data,error}=await db.from("agent_memories").select("id,agent_id,content,importance,created_at").eq("owner_id",ownerId).order("importance",{ascending:false}).order("created_at",{ascending:false}).limit(100);if(error)throw error;
+   return json({memories:data??[]});
+  }
+  if(action==="memory.add"){
+   const content=String(body.content??"").trim(),importance=Math.max(1,Math.min(5,Number(body.importance??3))),agentId=body.agent_id?String(body.agent_id):null;
+   if(!content||content.length>4000)return json({ok:false,error:"Memory text is empty or exceeds 4KB"},400);
+   if(agentId){const {data,error}=await db.from("agents").select("id").eq("id",agentId).eq("owner_id",ownerId).single();if(error||!data)return json({ok:false,error:"Agent not found"},404);}
+   const {data,error}=await db.from("agent_memories").insert({owner_id:ownerId,agent_id:agentId,content,importance}).select().single();if(error)throw error;
+   return json({ok:true,memory:data});
+  }
+  if(action==="memory.delete"){
+   const id=String(body.id??"");const {error}=await db.from("agent_memories").delete().eq("id",id).eq("owner_id",ownerId);if(error)throw error;return json({ok:true});
   }
   if(action==="agents.list"){const agents=await ensureAgents(db,ownerId);return json({agents});}
   if(action==="agents.create"){
