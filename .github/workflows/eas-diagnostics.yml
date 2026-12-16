@@ -29,14 +29,19 @@ jobs:
           else
             echo "No EAS log URL returned" > gradle-build.log
           fi
+          if gzip -t gradle-build.log 2>/dev/null; then
+            gzip -dc gradle-build.log > gradle-build.txt
+          else
+            cp gradle-build.log gradle-build.txt
+          fi
           echo "## Diagnostic files" >> "$GITHUB_STEP_SUMMARY"
           find . -type f -maxdepth 5 -print >> "$GITHUB_STEP_SUMMARY"
           echo "## Gradle log size" >> "$GITHUB_STEP_SUMMARY"
-          wc -c gradle-build.log | tee -a "$GITHUB_STEP_SUMMARY"
+          wc -c gradle-build.txt | tee -a "$GITHUB_STEP_SUMMARY"
           echo "## Gradle failure excerpts" >> "$GITHUB_STEP_SUMMARY"
-          grep -niE -C 6 'FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:|failed' gradle-build.log | tail -n 180 || true
+          grep -niE -C 6 'FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:|failed' gradle-build.txt | tail -n 180 || true
           echo "## Last 250 log lines" >> "$GITHUB_STEP_SUMMARY"
-          tail -n 250 gradle-build.log
+          tail -n 250 gradle-build.txt
           echo "## Build metadata" >> "$GITHUB_STEP_SUMMARY"
           cat build-info.json >> "$GITHUB_STEP_SUMMARY" || true
           exit 0
