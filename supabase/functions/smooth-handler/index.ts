@@ -289,7 +289,7 @@ Deno.serve(async(req)=>{
    const runner=Deno.env.get("CLOUD_RUNNER_URL"),runnerToken=Deno.env.get("CLOUD_RUNNER_TOKEN");
    if(!runner||!runnerToken)return json({error:"Cloud module runner is not deployed or its secrets are missing"},503);
    const route=action==="modules.list"?"/modules/list":action==="modules.install"?"/modules/install":"/modules/delete";
-   const response=await fetch(runner.replace(/\\/$/,"")+route,{method:"POST",headers:{"Authorization":"Bearer "+runnerToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,package:String(body.package??"")}),signal:AbortSignal.timeout(100000)});
+   const response=await fetch(runner.replace(/\/+$/,"")+route,{method:"POST",headers:{"Authorization":"Bearer "+runnerToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,package:String(body.package??"")}),signal:AbortSignal.timeout(100000)});
    const data=await response.json();return json(data,response.status);
   }
   if(action==="deploy.github_eas"){
