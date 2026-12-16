@@ -1,4 +1,12 @@
-import React from 'react';
-import { Text } from 'react-native';
-import { Screen,Heading,Card,Muted,styles } from '../components/Screen';
-export default function Modules(){return <Screen><Heading>Cloud Modules</Heading><Card><Text style={styles.text}>Cloud-only module management</Text><Muted>Package installation/removal is intentionally disabled until the isolated cloud-runner service, allowlist, resource quotas and audit log are deployed. The mobile app never installs NPM packages locally.</Muted></Card></Screen>;}
+import React,{useEffect,useState} from 'react';
+import {Text,TextInput,Pressable,View} from 'react-native';
+import {Screen,Heading,Card,Muted,styles} from '../components/Screen';
+import {runCompanyAction} from '../lib/ai';
+import {palette} from '../lib/ui';
+export default function Modules(){
+ const [name,setName]=useState('dayjs'),[modules,setModules]=useState<Record<string,string>>({}),[status,setStatus]=useState('Loading cloud module workspace...');
+ const refresh=async()=>{try{const r:any=await runCompanyAction('modules.list');setModules(r.modules??{});setStatus('Cloud workspace connected');}catch(e){setStatus(e instanceof Error?e.message:String(e));}};
+ useEffect(()=>{refresh();},[]);
+ const act=async(action:'modules.install'|'modules.delete')=>{setStatus(action==='modules.install'?'Installing in cloud...':'Removing from cloud...');try{const r:any=await runCompanyAction(action,{package:name});setStatus(r.log??r.error??'Action completed');await refresh();}catch(e){setStatus(e instanceof Error?e.message:String(e));}};
+ return <Screen><Heading>Cloud Modules</Heading><Muted>Modules install into the isolated cloud workspace, never into phone storage. Allowlisted packages only; install scripts are disabled.</Muted><Card><Text style={styles.text}>NPM package</Text><TextInput value={name} onChangeText={setName} autoCapitalize="none" style={styles.input} placeholder="dayjs" placeholderTextColor={palette.muted}/><View style={styles.row}><Pressable style={[styles.button,{flex:1}]} onPress={()=>act('modules.install')}><Text style={styles.buttonText}>Install</Text></Pressable><Pressable style={[styles.button,{flex:1,backgroundColor:palette.red}]} onPress={()=>act('modules.delete')}><Text style={styles.buttonText}>Delete</Text></Pressable></View><Pressable onPress={refresh}><Text style={{color:palette.accent}}>Refresh modules</Text></Pressable><Text style={styles.text}>{status}</Text></Card><Card><Text style={styles.text}>Installed cloud packages</Text>{Object.entries(modules).map(([pkg,version])=><Text key={pkg} style={styles.text}>{pkg}: {version}</Text>)}</Card><Muted>Allowlist: lodash, dayjs, zod, uuid, date-fns, nanoid, marked, yaml. Cloud runner must be deployed and reachable by the Supabase Edge Function.</Muted></Screen>;
+}
