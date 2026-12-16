@@ -106,3 +106,19 @@ begin
 end $$;
 revoke all on function public.restore_owner_snapshot(uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.restore_owner_snapshot(uuid,jsonb) to service_role;
+
+create table if not exists public.company_artifacts (
+ id uuid primary key default gen_random_uuid(),
+ owner_id uuid not null references auth.users(id) on delete cascade,
+ task_id uuid references public.tasks(id) on delete set null,
+ name text not null,
+ kind text not null default 'file',
+ storage_path text not null,
+ mime_type text not null default 'application/octet-stream',
+ size_bytes bigint not null default 0,
+ created_at timestamptz not null default now()
+);
+create index if not exists company_artifacts_owner_created_idx on public.company_artifacts(owner_id,created_at desc);
+alter table public.company_artifacts enable row level security;
+drop policy if exists "owner reads artifacts" on public.company_artifacts;
+create policy "owner reads artifacts" on public.company_artifacts for select to authenticated using(auth.uid()=owner_id);
