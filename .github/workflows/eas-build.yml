@@ -26,6 +26,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: TypeScript check
         run: npm run typecheck
+      - name: Android Metro bundle preflight
+        run: npx expo export --platform android --output-dir artifacts/metro-export
       - name: Initialize or link EAS project
         run: npx eas-cli@latest init --force --non-interactive
         env:
