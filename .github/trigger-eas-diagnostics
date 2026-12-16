@@ -5,3 +5,5 @@ retry-with-correct-eas-download
 resolve-eas-config-before-downloading
 
 fetch-signed-gradle-log
+
+print-gradle-log-tail
