@@ -1,54 +1,82 @@
 # AI Company Ultimate
 
-Private owner-operated AI company application built with Expo Router, Supabase and isolated cloud services.
+Private owner-operated Expo Router Android application with Supabase Edge Functions and isolated cloud workers.
 
-## Mobile app
-- Email/password Supabase Auth sign-in.
-- Autonomous multi-file project builder that produces a reviewed source ZIP in private Storage.\n- Chat with Client, Builder, Reviewer and Security agents. Each specialist sees the previous agent's contribution before the Company Leader synthesizes the answer.
-- Agent hiring, owner-protected voting committee and score-based active leader rotation.
-- Task board, remote Piston execution, AI security review, cloud files, Gemini Vision PDF/image analysis and Imagen image generation.
-- Analytics, GitHub/EAS deployment request and private backup history/restore.
+## Mobile features
+- Email/password sign-in and owner-scoped database/storage.
+- Client Agent chat with sequential Client, Builder, Reviewer, Security and Company Leader contributions.
+- Agent hiring, sectors, personalities, performance scores, committee voting and score-based leader selection.
+- Harmless owner joke vote; owner permissions are never changed.
+- Task queue with background worker. Build/create tasks can produce reviewed multi-file source ZIP artifacts.
+- Multi-file Project Builder, Bug Hunter (static checks + AI analysis + optional Piston test snippet), and Self Repair (original/patched source ZIP with independent review; never auto-pushes).
+- Real Piston code execution, DuckDuckGo web search and server-side HTML scraping with URL/redirect/IP checks.
+- Gemini Live voice using short-lived tokens and streamed PCM audio.
+- Gemini Vision PDF/image analysis, Imagen generation, private Storage uploads.
+- Blender scene upload and headless render worker.
+- Cloud NPM dependency manager, backups/restore, analytics, integration health and GitHub/EAS build dispatch.
 
 ## Supabase setup
-1. Supabase project: `dqilmgqhgzgxygwtpcgo`.
-2. The public publishable key and project URL are configured as app fallbacks in `lib/supabase.ts`; RLS policies still protect owner data.
-3. Enable Email/Password in Supabase Auth.
-4. Apply `supabase/migrations/202612160001_ai_company.sql`.
-5. Deploy `supabase/functions/smooth-handler` with `supabase functions deploy smooth-handler`.
-6. Edge Function secrets required: `AI_KEY_1` through `AI_KEY_5`. The defaults map to Groq, OpenRouter, Gemini, Claude and DeepSeek. If provider 4 or 5 is different, set `AI_PROVIDER_4_URL` / `AI_PROVIDER_5_URL` and model variables. Supabase supplies its standard URL, anon and service-role environment variables.
-7. For GitHub/EAS build requests from the app, set Edge Function secret `GITHUB_TOKEN` with Actions workflow-dispatch permission for this repository.
-8. For the cloud module service, set `CLOUD_RUNNER_URL` and `CLOUD_RUNNER_TOKEN` after deploying `cloud-runner`.
-9. Imagen uses `AI_KEY_3`; set `IMAGEN_MODEL` if your Gemini project uses a different enabled Imagen model.
+Project ref: `dqilmgqhgzgxygwtpcgo`.
 
-## Blender render worker\nFrom `blender-worker/`, copy `.env.example` to `.env`, set a long random `BLENDER_WORKER_TOKEN`, then run `docker compose up -d --build`. Keep the service private. Set Edge Function secrets `BLENDER_WORKER_URL` and `BLENDER_WORKER_TOKEN`. The worker accepts only signed URLs from the configured Supabase Storage host, disables Blender auto-execution, and enforces CPU, memory, file-size and timeout limits.\n\n## Background services
-### Task worker and automatic daily backup
-From `worker/`, copy `.env.example` to `.env`, set the Supabase URL, service-role key and AI provider secrets, then run:
+1. Enable Email/Password in Supabase Auth.
+2. Apply `supabase/migrations/202612160001_ai_company.sql`.
+3. Deploy `supabase/functions/smooth-handler`.
+4. Keep provider keys only in Supabase Edge Function secrets: `AI_KEY_1` through `AI_KEY_5`. Defaults: Groq, OpenRouter, Gemini, Claude, DeepSeek. Optional provider overrides: `AI_PROVIDER_4_URL`, `AI_PROVIDER_4_MODEL`, `AI_PROVIDER_5_URL`, `AI_PROVIDER_5_MODEL`.
+5. Set `GITHUB_TOKEN` as an Edge Function secret if the in-app Deploy button should dispatch the GitHub Actions EAS workflow.
+6. Set `CLOUD_RUNNER_URL` and `CLOUD_RUNNER_TOKEN` after deploying the cloud module service.
+7. Set `BLENDER_WORKER_URL` and `BLENDER_WORKER_TOKEN` after deploying the Blender worker.
+8. Optional: `GEMINI_LIVE_MODEL` selects the Gemini Live model; default is `gemini-3.8-live`. Live voice uses `AI_KEY_3` to mint one-use ephemeral tokens. The long-lived key is never sent to the app.
+
+Supabase supplies the standard Edge Function environment values including URL, anon/publishable and service-role keys. Never place service-role keys or provider secrets in the mobile app.
+
+## Blender render worker
+From `blender-worker/`, copy `.env.example` to `.env`, set a long random `BLENDER_WORKER_TOKEN`, and set `SUPABASE_STORAGE_HOST=dqilmgqhgzgxygwtpcgo.supabase.co`. Run:
+
 ```sh
 docker compose up -d --build
 ```
-The worker claims queued tasks, uses provider failover to produce a deliverable, and writes task status/results. It also creates daily owner-scoped snapshots in private Storage. It does not execute arbitrary code or build APKs.
 
-### Cloud NPM module manager
+Keep port 8788 private and expose it only through an authenticated reverse proxy/tunnel reachable by the Supabase Edge Function. The worker downloads a short-lived signed Storage URL, accepts only the configured Supabase host, disables Blender auto-execution, runs as non-root with resource caps, limits scenes to 25MB, outputs to 20MB, and enforces a 90-second render timeout. This is a headless render service, not a hosted Blender UI.
+
+## Background task worker and daily backups
+From `worker/`, copy `.env.example` to `.env`, set Supabase URL, service-role key and provider keys, then run:
+
+```sh
+docker compose up -d --build
+```
+
+The worker claims queued tasks, uses provider failover, independently reviews deliverables, creates source ZIPs for build/create tasks, stores artifacts in private Storage and creates daily owner-scoped backups. It does not compile generated projects, run arbitrary generated scripts, or edit/push arbitrary Git repositories.
+
+## Cloud NPM module manager
 From `cloud-runner/`, copy `.env.example` to `.env`, set a long random `CLOUD_RUNNER_TOKEN`, then run:
+
 ```sh
 docker compose up -d --build
 ```
-It installs/removes only allowlisted packages, disables npm install scripts, stores per-owner workspaces in a persistent volume, and runs with resource/security limits. Keep it on a private network and configure its URL/token as Supabase Edge Function secrets.
+
+It installs/removes only allowlisted packages, disables npm install scripts and stores per-owner workspaces. It does not execute arbitrary installed modules.
 
 ## Deploying Supabase
-GitHub Actions → **Deploy Supabase Backend** → Run workflow. Required GitHub secrets:
+GitHub Actions → **Deploy Supabase Backend** → Run workflow. Required GitHub Actions secrets:
 - `SUPABASE_ACCESS_TOKEN`
 - `SUPABASE_DB_PASSWORD`
 
-## Building the Android APK
-GitHub Actions → **EAS Android APK** → Run workflow. Required GitHub secret:
+## Building and downloading the Android APK/source ZIP
+GitHub Actions → **EAS Android APK** → Run workflow. Required GitHub Actions secret:
 - `EXPO_TOKEN`
 
-The preview EAS profile builds an APK and uploads it as the `AI-Company-Ultimate-APK` workflow artifact. A successful source commit does not itself prove an APK exists; download only after the workflow passes.
+The workflow creates/links the EAS project, builds an APK using the preview profile, then publishes the source ZIP and (if the build succeeds) APK as GitHub Release assets. The in-app Deploy button additionally requires the Supabase Edge Function secret `GITHUB_TOKEN`.
 
-## Implemented vs remaining
-Implemented in source: authenticated owner-scoped DB/storage, multi-role sequential AI discussion, provider failover adapters, agent committee voting and score-based leader selection, task queue worker, Piston execution endpoint, DuckDuckGo Instant Answer lookup, AI security review, Gemini Vision, Imagen, cloud module manager, backup/restore, GitHub dispatch and EAS APK workflow.
+## Verification status — read before calling this production-ready
+Source code exists for all features listed above. CI checks the Expo TypeScript project, Edge Function types, task worker syntax/dependencies and Blender worker container build.
 
-Not yet verified or fully implemented: Supabase migration/function deployment has not been run from this repo; worker and cloud-runner are source-only until deployed; Gemini Live real-time voice WebSocket is not connected; worker produces AI task deliverables but does not autonomously edit arbitrary Git repositories; cloud modules are dependency management only and do not execute arbitrary module code; generated project ZIPs receive AI review but are not compiled or executed in a test sandbox; EAS build and on-device testing are pending.
+Not verified as live yet until deployed and exercised against the user's services:
+- Supabase migration and Edge Function deployment.
+- Blender worker hosting and a real .blend render.
+- Cloud NPM runner and background task worker hosting.
+- Gemini Live session on a physical Android device with microphone/speaker.
+- Web scraping against real target websites; some sites block automated requests or require JavaScript rendering.
+- APK cloud build and install/on-device testing.
+- Generated source ZIPs are reviewed but not compiled/tested automatically. Self Repair requires owner review and manual application.
 
-Never commit service-role keys, provider secrets, runner tokens, or `.env` files.
+Do not treat a source commit or a green static CI run as proof that a cloud service is deployed or that an APK exists.
