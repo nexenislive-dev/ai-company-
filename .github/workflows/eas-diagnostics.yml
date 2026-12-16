@@ -13,6 +13,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install project dependencies for Expo config resolution
+        run: npm install --no-audit --no-fund
       - name: Download failed EAS build logs and artifacts
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
