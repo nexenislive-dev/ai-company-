@@ -2,7 +2,7 @@ export type AgentStatus = 'active' | 'idle' | 'busy' | 'fired';
 export type AgentRole = 'client' | 'leader' | 'developer' | 'reviewer' | 'security' | 'researcher' | 'tester' | 'designer' | 'ops';
 export type Agent = {
   id: string; name: string; role: AgentRole; sector: string; personality: string;
-  status: AgentStatus; score: number; is_owner?: boolean; created_at?: string;
+  status: AgentStatus; score: number; is_owner?: boolean; is_leader?: boolean; created_at?: string;
 };
 export type Message = {
   id: string; room_id: string; sender_id: string; sender_name?: string;
