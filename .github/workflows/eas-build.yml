@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - '.github/trigger-eas-build'
+      - '.github/trigger-final-deploy'
 jobs:
   build:
     runs-on: ubuntu-latest
