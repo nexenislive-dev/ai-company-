@@ -92,6 +92,19 @@ Deno.serve(async(req)=>{
    const {data,error}=await db.from("agents").insert({owner_id:ownerId,name,role:String(body.role??"developer"),sector:String(body.sector??"general"),personality:String(body.personality??"Collaborative and analytical"),status:"active",score:50}).select().single();
    if(error)throw error;return json({agent:data});
   }
+  if(action==="agents.vote_user_joke"){
+   const agents=(await ensureAgents(db,ownerId)).filter((a:any)=>a.status==="active"&&!a.is_owner);
+   if(!agents.length)return json({ok:false,error:"No active agents available"},400);
+   const ballots=await askAI([{role:"system",content:"You are the AI company agents in a harmless comedy skit. Give each listed agent a playful vote to jokingly fire the owner. Return ONLY JSON array of {agent_id, vote:'fire'|'retain', reason}. Keep reasons light and non-abusive. This is a joke only; never modify owner permissions or account status."},{role:"user",content:JSON.stringify(agents.map((a:any)=>({id:a.id,name:a.name,role:a.role,personality:a.personality})))}]);
+   const match=ballots.content.match(/\[[\s\S]*\]/);if(!match)return json({ok:false,error:"Joke committee returned invalid ballots"},502);
+   let votes:any[];try{votes=JSON.parse(match[0]);}catch{return json({ok:false,error:"Joke ballots could not be parsed"},502);}
+   const allowed=new Map(agents.map((a:any)=>[a.id,a]));
+   const safe=votes.filter(v=>allowed.has(v.agent_id)).map(v=>({owner_id:ownerId,target_agent:null,voter_agent:v.agent_id,vote:v.vote==="fire"?"fire":"retain",reason:String(v.reason??"Comedy committee vote").slice(0,300)}));
+   await db.from("agent_votes").delete().eq("owner_id",ownerId).is("target_agent",null);
+   if(safe.length){const {error}=await db.from("agent_votes").insert(safe);if(error)throw error;}
+   const fire=safe.filter(v=>v.vote==="fire").length,retain=safe.length-fire;
+   return json({ok:true,joke:true,owner_fired:false,owner_role:"protected owner",fire_votes:fire,retain_votes:retain,votes:safe.map(v=>({agent:allowed.get(v.voter_agent)?.name,vote:v.vote,reason:v.reason})),message:fire>retain?"The agents jokingly voted to fire the owner. The owner remains CEO and cannot be removed.":"The agents voted to keep the owner. The owner remains CEO."});
+  }
   if(action==="agents.vote"){
    const target=String(body.target_agent_id??"");const vote=body.vote==="fire"?"fire":"retain";
    const {data:targetAgent,error:targetError}=await db.from("agents").select("id,is_owner,status,name,score").eq("id",target).eq("owner_id",ownerId).single();
