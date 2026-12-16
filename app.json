@@ -13,9 +13,6 @@
       "versionCode": 1,
       "permissions": ["INTERNET", "RECORD_AUDIO"]
     },
-    "extra": {
-      "router": {},
-      "eas": { "projectId": "SET_EAS_PROJECT_ID_AFTER_EAS_INIT" }
-    }
+    "extra": { "router": {} }
   }
 }
