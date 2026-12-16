@@ -1,4 +1,5 @@
 import {createClient} from '@supabase/supabase-js';
+import JSZip from 'jszip';
 const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
 if(!url||!key)throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required');
 const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -22,6 +23,32 @@ async function ask(messages){
  }
  throw new Error('Provider failover exhausted: '+errors.join(' | '));
 }
+async function packageTaskProject(ownerId,task){
+ const generated=await ask([
+  {role:'system',content:'You are an autonomous multi-file software builder. Return ONLY JSON with name and files:[{path,content}]. Generate a coherent small project with real implementation, README and tests when relevant. No markdown, secrets, env files, binaries, node_modules, .git or placeholders. Max 30 files.'},
+  {role:'user',content:'Build the deliverable for this task. Title: '+task.title+'\nRequirements: '+task.description+'\nCreate the actual source project, not just a plan.'}
+ ]);
+ const match=generated.output.match(/\{[\s\S]*\}/);if(!match)throw new Error('Project generator did not return JSON');
+ const project=JSON.parse(match[0]);if(!Array.isArray(project.files)||project.files.length<1||project.files.length>30)throw new Error('Generated project must contain 1-30 files');
+ const zip=new JSZip(),paths=[];let total=0;
+ for(const file of project.files){
+  const path=String(file.path??'').replace(/\\/g,'/'),parts=path.split('/');
+  if(!path||path.startsWith('/')||parts.some(p=>!p||p==='.'||p==='..')||parts.some(p=>['.git','node_modules'].includes(p))||/^(.env|.*\.pem|.*\.key)$/i.test(path))throw new Error('Unsafe generated path rejected: '+path);
+  const content=String(file.content??'');if(content.length>300000)throw new Error('Generated file exceeds 300KB: '+path);
+  total+=Buffer.byteLength(content);if(total>3000000)throw new Error('Generated project exceeds 3MB');
+  zip.file(path,content);paths.push(path);
+ }
+ const review=await ask([
+  {role:'system',content:'You are the independent security reviewer. Review generated source for hardcoded secrets, unsafe file paths, injection, missing auth and test gaps. Do not claim execution or compilation.'},
+  {role:'user',content:'Task: '+task.title+'\nFiles: '+paths.join('\n')+'\n'+project.files.map(f=>'FILE '+f.path+'\n'+String(f.content).slice(0,8000)).join('\n\n')}
+ ]);
+ zip.file('AI-COMPANY-REVIEW.txt','Provider: '+generated.provider+'\nIndependent reviewer: '+review.provider+'\n\n'+review.output+'\n\nThis source package was not compiled or executed by the task worker.\n');
+ const archive=await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:6}});
+ const id=crypto.randomUUID(),storagePath=ownerId+'/tasks/'+task.id+'/'+id+'.zip';
+ const {error:uploadError}=await db.storage.from('company-files').upload(storagePath,archive,{contentType:'application/zip',upsert:false});if(uploadError)throw uploadError;
+ const {data:record,error:recordError}=await db.from('company_artifacts').insert({id,owner_id:ownerId,task_id:task.id,name:String(project.name||task.title)+'.zip',kind:'task_source_zip',storage_path:storagePath,mime_type:'application/zip',size_bytes:archive.length}).select().single();if(recordError)throw recordError;
+ return {artifact:record,files:paths,provider:generated.provider,review:review.output};
+}
 async function processTask(task){
  const {data:claimed,error}=await db.from('tasks').update({status:'running',updated_at:new Date().toISOString()}).eq('id',task.id).eq('status','queued').select().maybeSingle();
  if(error)throw error;if(!claimed)return;
@@ -34,7 +61,11 @@ async function processTask(task){
    {role:'system',content:'You are the independent Security and Quality Reviewer. Review the proposed deliverable for security flaws, missing requirements, false claims and test gaps. Return actionable findings. Do not approve unsafe assumptions.'},
    {role:'user',content:'Task: '+claimed.title+'\\nProposed deliverable:\\n'+result.output}
   ]);
-  const final='Completed by background worker using '+result.provider+'.\\n\\n'+result.output+'\\n\\nIndependent review ('+review.provider+'):\\n'+review.output;
+  let projectResult=null;
+  if(/\\b(build|create|generate|develop|implement|make)\\b.*\\b(app|website|project|code|script|tool|api|bot|software)\\b/i.test(claimed.title+' '+claimed.description)){
+   projectResult=await packageTaskProject(claimed.owner_id,claimed);
+  }
+  const final='Completed by background worker using '+result.provider+'.\\n\\n'+result.output+'\\n\\nIndependent review ('+review.provider+'):\\n'+review.output+(projectResult?'\\n\\nSource ZIP artifact: '+projectResult.artifact.id+'\\nFiles: '+projectResult.files.join(', ')+'\\nProject provider: '+projectResult.provider+'\\nProject review: '+projectResult.review:'');
   const {error:updateError}=await db.from('tasks').update({status:'completed',result:final,updated_at:new Date().toISOString()}).eq('id',claimed.id);
   if(updateError)throw updateError;
   process.stdout.write('Completed task '+claimed.id+'\n');
