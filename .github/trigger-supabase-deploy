@@ -1,1 +1,1 @@
-Retry Supabase remote migration push after correcting CLI remote flag.
+Apply approved migrations noninteractively and deploy smooth-handler.
