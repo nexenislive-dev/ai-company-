@@ -33,7 +33,7 @@ async function packageTaskProject(ownerId,task){
  const zip=new JSZip(),paths=[];let total=0;
  for(const file of project.files){
   const path=String(file.path??'').replace(/\\/g,'/'),parts=path.split('/');
-  if(!path||path.startsWith('/')||parts.some(p=>!p||p==='.'||p==='..')||parts.some(p=>['.git','node_modules'].includes(p))||/^(.env|.*\.pem|.*\.key)$/i.test(path))throw new Error('Unsafe generated path rejected: '+path);
+  if(!path||path.startsWith('/')||/^[A-Za-z]:/.test(path)||parts.some(p=>!p||p==='.'||p==='..')||parts.some(p=>['.git','node_modules'].includes(p))||/^(.env|.*\.pem|.*\.key)$/i.test(path))throw new Error('Unsafe generated path rejected: '+path);
   const content=String(file.content??'');if(content.length>300000)throw new Error('Generated file exceeds 300KB: '+path);
   total+=Buffer.byteLength(content);if(total>3000000)throw new Error('Generated project exceeds 3MB');
   zip.file(path,content);paths.push(path);
