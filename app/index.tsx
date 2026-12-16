@@ -21,6 +21,7 @@ export default function Chat(){
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
   <Pressable onPress={()=>router.push('/builder' as any)}><Text style={{color:palette.accent}}>Project Builder</Text></Pressable>
   <Pressable onPress={()=>router.push('/bug-hunter' as any)}><Text style={{color:palette.accent}}>Bug Hunter</Text></Pressable>
+  <Pressable onPress={()=>router.push('/self-repair' as any)}><Text style={{color:palette.accent}}>Self Repair</Text></Pressable>
   <Pressable onPress={()=>router.push('/blender' as any)}><Text style={{color:palette.accent}}>Blender</Text></Pressable>
   <Pressable onPress={()=>router.push('/scraper' as any)}><Text style={{color:palette.accent}}>Web Scraper</Text></Pressable>
   <Pressable onPress={()=>router.push('/media' as any)}><Text style={{color:palette.accent}}>Media</Text></Pressable>
