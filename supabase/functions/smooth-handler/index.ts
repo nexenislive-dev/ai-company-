@@ -128,10 +128,22 @@ Deno.serve(async(req)=>{
    const out=await r.json();return json({ok:r.ok,output:out.run?.output??"",error:out.message??out.run?.stderr??null,data:out});
   }
   if(action==="tools.search"){
-   const q=String(body.query??"").trim();if(!q)return json({ok:false,error:"query required"},400);
-   const r=await fetch("https://api.duckduckgo.com/?q="+encodeURIComponent(q)+"&format=json&no_html=1&skip_disambig=1",{signal:AbortSignal.timeout(15000)});
-   const d=await r.json();const results=(d.RelatedTopics??[]).flatMap((x:any)=>x.Topics??[x]).filter((x:any)=>x.Text).slice(0,8).map((x:any)=>({title:x.Text,url:x.FirstURL}));
-   return json({ok:true,output:results.map((x:any)=>x.title+" "+x.url).join("\n"),data:results,source:"DuckDuckGo Instant Answer API; not a full web search index"});
+   const q=String(body.query??"").trim();if(!q||q.length>500)return json({ok:false,error:"query is empty or too long"},400);
+   const response=await fetch("https://html.duckduckgo.com/html/?q="+encodeURIComponent(q),{headers:{"User-Agent":"Mozilla/5.0 AICompanyUltimate/1.0","Accept":"text/html"},signal:AbortSignal.timeout(20000)});
+   if(!response.ok)return json({ok:false,error:"DuckDuckGo search failed: HTTP "+response.status},502);
+   const html=await response.text();
+   const decode=(value:string)=>value.replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#x27;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/<[^>]*>/g,"").trim();
+   const anchors=[...html.matchAll(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
+   const results=anchors.slice(0,10).map((match)=>{
+    let url=decode(match[1]);try{const parsed=new URL(url.startsWith("//")?"https:"+url:url);const redirected=parsed.searchParams.get("uddg");if(redirected)url=redirected;}catch{}
+    const after=html.slice((match.index??0)+match[0].length,(match.index??0)+match[0].length+1800);
+    const snippetMatch=after.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/(?:a|td|div)>/);
+    return {title:decode(match[2]),url,snippet:snippetMatch?decode(snippetMatch[1]):""};
+   }).filter(x=>x.title&&x.url.startsWith("http"));
+   if(results.length)return json({ok:true,output:results.map(x=>x.title+"\\n"+x.url+"\\n"+x.snippet).join("\\n\\n"),data:results,source:"DuckDuckGo HTML web results"});
+   const fallback=await fetch("https://api.duckduckgo.com/?q="+encodeURIComponent(q)+"&format=json&no_html=1&skip_disambig=1",{signal:AbortSignal.timeout(12000)});
+   const data=await fallback.json();const quick=(data.RelatedTopics??[]).flatMap((x:any)=>x.Topics??[x]).filter((x:any)=>x.Text).slice(0,8).map((x:any)=>({title:x.Text,url:x.FirstURL}));
+   return json({ok:true,output:quick.map((x:any)=>x.title+" "+x.url).join("\\n"),data:quick,source:"DuckDuckGo Instant Answer fallback"});
   }
   if(action==="media.generate"){
    const key=Deno.env.get("AI_KEY_3");if(!key)return json({error:"AI_KEY_3 Gemini secret is missing"},503);
