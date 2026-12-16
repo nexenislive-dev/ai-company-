@@ -132,6 +132,16 @@ Deno.serve(async(req)=>{
    const d=await r.json();const results=(d.RelatedTopics??[]).flatMap((x:any)=>x.Topics??[x]).filter((x:any)=>x.Text).slice(0,8).map((x:any)=>({title:x.Text,url:x.FirstURL}));
    return json({ok:true,output:results.map((x:any)=>x.title+" "+x.url).join("\n"),data:results,source:"DuckDuckGo Instant Answer API; not a full web search index"});
   }
+  if(action==="media.analyze"){
+   const key=Deno.env.get("AI_KEY_3");if(!key)return json({error:"AI_KEY_3 Gemini secret is missing"},503);
+   const base64=String(body.base64??"");const mime=String(body.mime_type??"application/octet-stream");
+   if(!base64||base64.length>14000000)return json({error:"File data is empty or exceeds the 10MB limit"},400);
+   if(!["image/png","image/jpeg","image/webp","image/heic","application/pdf"].includes(mime))return json({error:"Only PDF, PNG, JPEG, WEBP and HEIC are supported"},415);
+   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:"Analyze this user-provided file. Summarize its contents, extract important facts and tables, identify uncertainty, and answer in structured plain text."},{inline_data:{mime_type:mime,data:base64}}]}],generationConfig:{temperature:0.2}}),signal:AbortSignal.timeout(60000)});
+   if(!response.ok)return json({error:"Gemini Vision request failed: HTTP "+response.status,details:(await response.text()).slice(0,1000)},502);
+   const result=await response.json();const text=(result.candidates?.[0]?.content?.parts??[]).map((p:any)=>p.text??"").join("\\n");
+   return json({ok:true,output:text,provider:"gemini-vision"});
+  }
   if(action==="security.audit"){
    const code=String(body.code??"");if(!code||code.length>50000)return json({ok:false,error:"Code is empty or too large"},400);
    const review=await askAI([{role:"system",content:"You are a defensive application security reviewer. Identify concrete vulnerabilities, severity, affected lines and mitigations. Explicitly state that this is AI review, not static scanning or execution."},{role:"user",content:"Review this "+String(body.language??"typescript")+" code:\n"+code}]);
