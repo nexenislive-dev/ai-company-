@@ -19,21 +19,19 @@ jobs:
           BUILD_ID: 7657891e-ea60-498e-8f67-5f74cb5a50b7
         run: |
           mkdir -p eas-diagnostics
+          cd eas-diagnostics
+          npx --yes eas-cli@latest build:view "$BUILD_ID" --json > build-info.json
           set +e
-          npx --yes eas-cli@latest build:download --build-id "$BUILD_ID" --all-artifacts --non-interactive --output eas-diagnostics > eas-diagnostics/download.log 2>&1
+          timeout 300s npx --yes eas-cli@latest build:download --build-id "$BUILD_ID" --all-artifacts --non-interactive > download.log 2>&1
           STATUS=$?
           set -e
-          echo "download_exit_code=$STATUS" >> "$GITHUB_STEP_SUMMARY"
-          cat eas-diagnostics/download.log
+          echo "download_exit_code=$STATUS"
+          cat build-info.json
+          cat download.log
           echo "## Diagnostic files" >> "$GITHUB_STEP_SUMMARY"
-          find eas-diagnostics -type f -maxdepth 5 -print >> "$GITHUB_STEP_SUMMARY"
+          find . -type f -maxdepth 5 -print >> "$GITHUB_STEP_SUMMARY"
           echo "## Gradle failure excerpts" >> "$GITHUB_STEP_SUMMARY"
-          grep -RniE -C 4 'FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:' eas-diagnostics || true
+          grep -RniE -C 5 'FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:' . || true
+          echo "## Build metadata" >> "$GITHUB_STEP_SUMMARY"
+          cat build-info.json >> "$GITHUB_STEP_SUMMARY" || true
           exit 0
-      - name: Upload diagnostic bundle
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: eas-android-build-diagnostics
-          path: eas-diagnostics/
-          if-no-files-found: warn
