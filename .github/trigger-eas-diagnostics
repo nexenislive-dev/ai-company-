@@ -1,3 +1,5 @@
 collect failed EAS build logs
 
 retry-with-correct-eas-download
+
+resolve-eas-config-before-downloading
