@@ -2,76 +2,129 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.89.0";
 const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 const json = (body: unknown, status=200) => new Response(JSON.stringify(body), { status, headers:{...cors,"Content-Type":"application/json"} });
 const providers = [
-  { name:"groq", key:"AI_KEY_1", url:"https://api.groq.com/openai/v1/chat/completions", model:Deno.env.get("GROQ_MODEL") ?? "llama-3.3-70b-versatile" },
-  { name:"openrouter", key:"AI_KEY_2", url:"https://openrouter.ai/api/v1/chat/completions", model:Deno.env.get("OPENROUTER_MODEL") ?? "openai/gpt-4o-mini" },
-  { name:"gemini", key:"AI_KEY_3", url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model:Deno.env.get("GEMINI_MODEL") ?? "gemini-2.0-flash" },
-  { name:"provider4", key:"AI_KEY_4", url:Deno.env.get("AI_PROVIDER_4_URL") ?? "", model:Deno.env.get("AI_PROVIDER_4_MODEL") ?? "default" },
-  { name:"provider5", key:"AI_KEY_5", url:Deno.env.get("AI_PROVIDER_5_URL") ?? "", model:Deno.env.get("AI_PROVIDER_5_MODEL") ?? "default" }
+ {name:"groq",key:"AI_KEY_1",url:"https://api.groq.com/openai/v1/chat/completions",model:Deno.env.get("GROQ_MODEL")??"llama-3.3-70b-versatile"},
+ {name:"openrouter",key:"AI_KEY_2",url:"https://openrouter.ai/api/v1/chat/completions",model:Deno.env.get("OPENROUTER_MODEL")??"openai/gpt-4o-mini"},
+ {name:"gemini",key:"AI_KEY_3",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:Deno.env.get("GEMINI_MODEL")??"gemini-2.0-flash"},
+ {name:"provider4",key:"AI_KEY_4",url:Deno.env.get("AI_PROVIDER_4_URL")??"",model:Deno.env.get("AI_PROVIDER_4_MODEL")??"default"},
+ {name:"provider5",key:"AI_KEY_5",url:Deno.env.get("AI_PROVIDER_5_URL")??"",model:Deno.env.get("AI_PROVIDER_5_MODEL")??"default"}
 ];
-async function ai(messages: unknown[]) {
-  const failures: string[] = [];
-  for (const p of providers) {
-    const key = Deno.env.get(p.key);
-    if (!key || !p.url) { failures.push(p.name+": secret/url missing"); continue; }
-    try {
-      const res = await fetch(p.url, { method:"POST", headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"}, body:JSON.stringify({model:p.model,messages,temperature:0.3}) , signal:AbortSignal.timeout(55000) });
-      if (!res.ok) { failures.push(p.name+": HTTP "+res.status); continue; }
-      const body = await res.json();
-      const reply = body.choices?.[0]?.message?.content;
-      if (typeof reply === "string" && reply.trim()) return { reply, provider:p.name };
-      failures.push(p.name+": empty response");
-    } catch (e) { failures.push(p.name+": "+String(e)); }
-  }
-  throw new Error("All configured AI providers failed: "+failures.join("; "));
+type Msg={role:"system"|"user"|"assistant";content:string};
+async function askAI(messages:Msg[]) {
+ const failures:string[]=[];
+ for(const p of providers){
+  const key=Deno.env.get(p.key);if(!key||!p.url){failures.push(p.name+": secret or endpoint missing");continue;}
+  try{
+   const response=await fetch(p.url,{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:p.model,messages,temperature:0.25}),signal:AbortSignal.timeout(50000)});
+   if(!response.ok){failures.push(p.name+": HTTP "+response.status);continue;}
+   const data=await response.json();const content=data.choices?.[0]?.message?.content;
+   if(typeof content==="string"&&content.trim())return {content,provider:p.name};
+   failures.push(p.name+": empty response");
+  }catch(e){failures.push(p.name+": "+String(e));}
+ }
+ throw new Error("All configured AI providers failed: "+failures.join(" | "));
 }
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok",{headers:cors});
-  if (req.method !== "POST") return json({error:"POST required"},405);
-  try {
-    const body = await req.json();
-    const action = String(body.action ?? "");
-    const url = Deno.env.get("SUPABASE_URL")!;
-    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const db = createClient(url,service);
-    if (action === "chat") {
-      const message = String(body.message ?? "").trim();
-      if (!message) return json({error:"message required"},400);
-      const system = "You are AI Company Ultimate, an autonomous multi-agent company. Be honest about tools actually executed. Never claim an external action succeeded unless a tool result confirms it. Delegate conceptually to Client, Developer, Reviewer and Security agents; return useful actionable work.";
-      const result = await ai([{role:"system",content:system},{role:"user",content:message}]);
-      await db.from("messages").insert({room_id:"company",sender_id:"company-brain",sender_name:"Company Brain",content:result.reply,kind:"agent"});
-      return json(result);
-    }
-    if (action === "tools.execute") {
-      const language = String(body.language ?? "python");
-      const code = String(body.code ?? "");
-      if (!code || code.length > 50000) return json({ok:false,error:"Code is empty or exceeds 50KB"},400);
-      const allowed = new Set(["python","javascript","typescript","java","c","cpp","go","rust","ruby","php","bash","sql"]);
-      if (!allowed.has(language)) return json({ok:false,error:"Unsupported language"},400);
-      const r = await fetch("https://emkc.org/api/v2/piston/execute",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({language,version:"*",files:[{content:code}],stdin:String(body.stdin ?? "")}),signal:AbortSignal.timeout(25000)});
-      const out = await r.json(); return json({ok:r.ok,output:out.run?.output ?? "",error:out.message ?? out.run?.stderr ?? null,data:out});
-    }
-    if (action === "tools.search") {
-      const q = String(body.query ?? "").trim(); if (!q) return json({ok:false,error:"query required"},400);
-      const r = await fetch("https://api.duckduckgo.com/?q="+encodeURIComponent(q)+"&format=json&no_html=1&skip_disambig=1",{signal:AbortSignal.timeout(15000)});
-      const d = await r.json();
-      const results = (d.RelatedTopics ?? []).flatMap((x:any)=>x.Topics ?? [x]).filter((x:any)=>x.Text).slice(0,8).map((x:any)=>({title:x.Text,url:x.FirstURL}));
-      return json({ok:true,output:results.map((x:any)=>x.title+" "+x.url).join("\n"),data:results});
-    }
-    if (action === "security.audit") {
-      const code = String(body.code ?? ""); const lang = String(body.language ?? "typescript");
-      const review = await ai([{role:"system",content:"Act as a defensive application security reviewer. Identify concrete vulnerabilities, severity, affected lines if possible, and mitigations. Do not claim static scanning or execution."},{role:"user",content:"Review this "+lang+" code:\n"+code}]);
-      return json({ok:true,output:review.reply,data:{provider:review.provider,mode:"AI review; not a sandbox/static analyzer"}});
-    }
-    if (action === "agents.vote") {
-      const target = String(body.target_agent_id ?? ""); const vote = body.vote === "fire" ? "fire" : "retain";
-      const {error} = await db.from("agent_votes").insert({target_agent:target,voter_agent:"owner",vote,reason:String(body.reason ?? "")});
-      if (error) throw error; return json({ok:true,output:"Vote recorded. Owner role cannot be removed."});
-    }
-    if (action === "task.create_and_orchestrate") {
-      const title=String(body.title ?? "Untitled task"), description=String(body.description ?? "");
-      const {data,error}=await db.from("tasks").insert({title,description,status:"queued"}).select().single();
-      if(error) throw error; return json({ok:true,task:data,output:"Task queued. Autonomous worker execution requires a separately deployed worker service."});
-    }
-    return json({error:"Unknown action: "+action},404);
-  } catch(e) { return json({error:e instanceof Error?e.message:String(e)},500); }
+const defaults=[
+ {name:"Client Agent",role:"client",sector:"product discovery",personality:"Clarifies goals, requirements, constraints and acceptance criteria."},
+ {name:"Builder Agent",role:"developer",sector:"engineering",personality:"Practical senior engineer; builds modular working implementations."},
+ {name:"Reviewer Agent",role:"reviewer",sector:"quality",personality:"Skeptical reviewer; finds missing requirements and weak assumptions."},
+ {name:"Security Agent",role:"security",sector:"security",personality:"Defensive security specialist; checks privacy, authorization and abuse cases."}
+];
+async function ensureAgents(db:any,ownerId:string){
+ const {data,error}=await db.from("agents").select("id").eq("owner_id",ownerId).limit(1);if(error)throw error;
+ if(!data?.length){const {error:insertError}=await db.from("agents").insert(defaults.map(a=>({...a,owner_id:ownerId,status:"active",score:70})));if(insertError)throw insertError;}
+ const {data:agents,error:e}=await db.from("agents").select("*").eq("owner_id",ownerId).neq("status","fired").order("score",{ascending:false});
+ if(e)throw e;return agents??[];
+}
+async function storeAgentMessage(db:any,ownerId:string,name:string,content:string){
+ const {error}=await db.from("messages").insert({owner_id:ownerId,room_id:"company",sender_id:name.toLowerCase().replace(/[^a-z0-9]+/g,"-"),sender_name:name,content,kind:"agent"});
+ if(error)throw error;
+}
+Deno.serve(async(req)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="POST")return json({error:"POST required"},405);
+ try{
+  const authorization=req.headers.get("Authorization")??"";
+  const token=authorization.replace(/^Bearer\s+/i,"");
+  if(!token)return json({error:"Authentication required"},401);
+  const url=Deno.env.get("SUPABASE_URL")??"";
+  const anon=Deno.env.get("SUPABASE_ANON_KEY")??Deno.env.get("SUPABASE_PUBLISHABLE_KEY")??"";
+  const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"";
+  if(!url||!anon||!serviceKey)throw new Error("Supabase Edge Function secrets are incomplete");
+  const authClient=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+token}}});
+  const {data:authData,error:authError}=await authClient.auth.getUser(token);
+  if(authError||!authData.user)return json({error:"Invalid or expired session"},401);
+  const ownerId=authData.user.id;
+  const db=createClient(url,serviceKey);
+  const body=await req.json();const action=String(body.action??"");
+  if(action==="chat"){
+   const message=String(body.message??"").trim();if(!message||message.length>12000)return json({error:"Message is empty or too long"},400);
+   const agents=await ensureAgents(db,ownerId);
+   const {data:history,error:historyError}=await db.from("messages").select("sender_name,content,kind").eq("owner_id",ownerId).eq("room_id","company").order("created_at",{ascending:false}).limit(12);
+   if(historyError)throw historyError;
+   const context=(history??[]).reverse().map((m:any)=>({role:m.kind==="user"?"user":"assistant",content:(m.sender_name??"Agent")+": "+m.content} as Msg));
+   const outputs:string[]=[];
+   const roles=["client","developer","reviewer","security"];
+   for(const role of roles){
+    const agent=agents.find((a:any)=>a.role===role)??agents[0];if(!agent)continue;
+    const prompt="You are "+agent.name+", role "+agent.role+", sector "+agent.sector+". Personality: "+agent.personality+". Collaborate with the other company agents. Give your concise specialist contribution to the owner's request. Do not claim tools were executed.";
+    const response=await askAI([{role:"system",content:prompt},...context,{role:"user",content:message}]);
+    outputs.push(agent.name+" ("+response.provider+"): "+response.content);
+    await storeAgentMessage(db,ownerId,agent.name,response.content);
+   }
+   const final=await askAI([{role:"system",content:"You are the rotating Company Leader. Synthesize the real specialist contributions into one useful response. Identify decisions, implementation, risks and next actions. Never claim an external operation happened unless confirmed."},{role:"user",content:"Owner request:\n"+message+"\n\nAgent discussion:\n"+outputs.join("\n\n")}]);
+   await storeAgentMessage(db,ownerId,"Company Leader",final.content);
+   return json({reply:final.content,provider:final.provider,agents:outputs.length,discussion:outputs});
+  }
+  if(action==="agents.list"){const agents=await ensureAgents(db,ownerId);return json({agents});}
+  if(action==="agents.create"){
+   const name=String(body.name??"").trim();if(!name)return json({error:"Agent name required"},400);
+   const {data,error}=await db.from("agents").insert({owner_id:ownerId,name,role:String(body.role??"developer"),sector:String(body.sector??"general"),personality:String(body.personality??"Collaborative and analytical"),status:"active",score:50}).select().single();
+   if(error)throw error;return json({agent:data});
+  }
+  if(action==="agents.vote"){
+   const target=String(body.target_agent_id??"");const vote=body.vote==="fire"?"fire":"retain";
+   const {data:targetAgent,error:targetError}=await db.from("agents").select("id,is_owner,status,name").eq("id",target).eq("owner_id",ownerId).single();
+   if(targetError||!targetAgent)return json({error:"Agent not found"},404);
+   if(targetAgent.is_owner)return json({error:"Owner account is protected and cannot be fired"},403);
+   const {error}=await db.from("agent_votes").insert({owner_id:ownerId,target_agent:target,voter_agent:"owner",vote,reason:String(body.reason??"")});if(error)throw error;
+   const {count}=await db.from("agent_votes").select("*",{count:"exact",head:true}).eq("owner_id",ownerId).eq("target_agent",target).eq("vote","fire");
+   const {count:activeCount}=await db.from("agents").select("*",{count:"exact",head:true}).eq("owner_id",ownerId).eq("status","active").eq("is_owner",false);
+   const threshold=Math.max(2,Math.ceil((activeCount??4)/2));
+   if(vote==="fire"&&(count??0)>=threshold){await db.from("agents").update({status:"fired"}).eq("id",target).eq("owner_id",ownerId);}
+   return json({ok:true,fire_votes:count??0,threshold,status:(count??0)>=threshold&&vote==="fire"?"fired":"vote_recorded"});
+  }
+  if(action==="tasks.list"){const {data,error}=await db.from("tasks").select("*").eq("owner_id",ownerId).order("created_at",{ascending:false}).limit(100);if(error)throw error;return json({tasks:data??[]});}
+  if(action==="task.create_and_orchestrate"){
+   const title=String(body.title??"Untitled task").trim(),description=String(body.description??"");
+   const {data:task,error}=await db.from("tasks").insert({owner_id:ownerId,title,description,status:"queued"}).select().single();if(error)throw error;
+   const plan=await askAI([{role:"system",content:"Decompose the request into a practical task plan, dependencies, required specialist agents, tests and delivery criteria. Return a concise plan; do not claim execution."},{role:"user",content:title+"\n"+description}]);
+   await db.from("tasks").update({status:"blocked",result:"Plan generated by "+plan.provider+". Persistent background worker is not deployed, so execution is pending.\n\n"+plan.content}).eq("id",task.id).eq("owner_id",ownerId);
+   return json({ok:true,task_id:task.id,status:"blocked",plan:plan.content,reason:"Task plan saved; deploy the worker service to execute jobs autonomously."});
+  }
+  if(action==="tools.execute"){
+   const language=String(body.language??"python"),code=String(body.code??"");if(!code||code.length>50000)return json({ok:false,error:"Code is empty or exceeds 50KB"},400);
+   const allowed=new Set(["python","javascript","typescript","java","c","cpp","go","rust","ruby","php","bash","sql"]);if(!allowed.has(language))return json({ok:false,error:"Unsupported language"},400);
+   const r=await fetch("https://emkc.org/api/v2/piston/execute",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({language,version:"*",files:[{content:code}],stdin:String(body.stdin??"")}),signal:AbortSignal.timeout(25000)});
+   const out=await r.json();return json({ok:r.ok,output:out.run?.output??"",error:out.message??out.run?.stderr??null,data:out});
+  }
+  if(action==="tools.search"){
+   const q=String(body.query??"").trim();if(!q)return json({ok:false,error:"query required"},400);
+   const r=await fetch("https://api.duckduckgo.com/?q="+encodeURIComponent(q)+"&format=json&no_html=1&skip_disambig=1",{signal:AbortSignal.timeout(15000)});
+   const d=await r.json();const results=(d.RelatedTopics??[]).flatMap((x:any)=>x.Topics??[x]).filter((x:any)=>x.Text).slice(0,8).map((x:any)=>({title:x.Text,url:x.FirstURL}));
+   return json({ok:true,output:results.map((x:any)=>x.title+" "+x.url).join("\n"),data:results,source:"DuckDuckGo Instant Answer API; not a full web search index"});
+  }
+  if(action==="security.audit"){
+   const code=String(body.code??"");if(!code||code.length>50000)return json({ok:false,error:"Code is empty or too large"},400);
+   const review=await askAI([{role:"system",content:"You are a defensive application security reviewer. Identify concrete vulnerabilities, severity, affected lines and mitigations. Explicitly state that this is AI review, not static scanning or execution."},{role:"user",content:"Review this "+String(body.language??"typescript")+" code:\n"+code}]);
+   return json({ok:true,output:review.content,data:{provider:review.provider,mode:"AI review; not a sandbox/static analyzer"}});
+  }
+  if(action==="deploy.github_eas"){
+   const repo=String(body.repository??"nexenislive-dev/ai-company-");if(repo!=="nexenislive-dev/ai-company-")return json({error:"Repository is not allowlisted"},403);
+   const gh=Deno.env.get("GITHUB_TOKEN");if(!gh)return json({error:"GITHUB_TOKEN Edge Function secret is missing"},503);
+   const response=await fetch("https://api.github.com/repos/"+repo+"/actions/workflows/eas-build.yml/dispatches",{method:"POST",headers:{"Authorization":"Bearer "+gh,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json"},body:JSON.stringify({ref:"main"}),signal:AbortSignal.timeout(15000)});
+   if(!response.ok)return json({error:"GitHub dispatch failed: HTTP "+response.status,details:(await response.text()).slice(0,1000)},502);
+   return json({ok:true,message:"GitHub EAS workflow dispatch accepted. Check Actions for build status."});
+  }
+  return json({error:"Unknown action: "+action},404);
+ }catch(e){return json({error:e instanceof Error?e.message:String(e)},500);}
 });
