@@ -62,3 +62,33 @@ end $$;
 
 alter table public.agents add column if not exists is_leader boolean not null default false;
 create unique index if not exists agent_votes_one_per_voter_idx on public.agent_votes(owner_id,target_agent,voter_agent);
+
+create table if not exists public.company_backups (
+ id uuid primary key default gen_random_uuid(),
+ owner_id uuid not null references auth.users(id) on delete cascade,
+ storage_path text not null,
+ size_bytes bigint not null default 0,
+ created_at timestamptz not null default now()
+);
+create index if not exists company_backups_owner_created_idx on public.company_backups(owner_id,created_at desc);
+alter table public.company_backups enable row level security;
+drop policy if exists "owner reads backups" on public.company_backups;
+create policy "owner reads backups" on public.company_backups for select to authenticated using(auth.uid()=owner_id);
+drop policy if exists "owner creates backups" on public.company_backups;
+create policy "owner creates backups" on public.company_backups for insert to authenticated with check(auth.uid()=owner_id);
+create or replace function public.restore_owner_snapshot(p_owner_id uuid,p_snapshot jsonb)
+returns void language plpgsql security definer set search_path=public as $$
+begin
+ delete from public.tasks where owner_id=p_owner_id;
+ delete from public.agent_votes where owner_id=p_owner_id;
+ delete from public.agent_memories where owner_id=p_owner_id;
+ delete from public.messages where owner_id=p_owner_id;
+ delete from public.agents where owner_id=p_owner_id;
+ insert into public.agents select * from jsonb_populate_recordset(null::public.agents,p_snapshot->'agents') where owner_id=p_owner_id;
+ insert into public.messages select * from jsonb_populate_recordset(null::public.messages,p_snapshot->'messages') where owner_id=p_owner_id;
+ insert into public.tasks select * from jsonb_populate_recordset(null::public.tasks,p_snapshot->'tasks') where owner_id=p_owner_id;
+ insert into public.agent_votes select * from jsonb_populate_recordset(null::public.agent_votes,p_snapshot->'agent_votes') where owner_id=p_owner_id;
+ insert into public.agent_memories select * from jsonb_populate_recordset(null::public.agent_memories,p_snapshot->'agent_memories') where owner_id=p_owner_id;
+end $$;
+revoke all on function public.restore_owner_snapshot(uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.restore_owner_snapshot(uuid,jsonb) to service_role;
