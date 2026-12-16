@@ -168,7 +168,7 @@ Deno.serve(async(req)=>{
      const zip=new JSZip();let total=0;const names:string[]=[];
      for(const file of result.files){
       const path=String(file.path??"").replace(/\\/g,"/"),parts=path.split("/");
-      if(!path||path.startsWith("/")||/^[A-Za-z]:/.test(path)||parts.some((p:string)=>!p||p===".."||p===".")||parts.some((p:string)=>["node_modules",".git"].includes(p))||/^(.env|.*\\.pem|.*\\.key)$/i.test(path))throw new Error("Unsafe task output path rejected: "+path);
+      if(!path||path.startsWith("/")||/^[A-Za-z]:/.test(path)||parts.some((p:string)=>!p||p===".."||p===".")||parts.some((p:string)=>["node_modules",".git"].includes(p))||/^(.env|.*\.pem|.*\.key)$/i.test(path))throw new Error("Unsafe task output path rejected: "+path);
       const content=String(file.content??"");if(content.length>300000)throw new Error("Task output file exceeds 300KB: "+path);
       total+=new TextEncoder().encode(content).length;if(total>3000000)throw new Error("Task source archive exceeds 3MB");
       zip.file(path,content);names.push(path);
