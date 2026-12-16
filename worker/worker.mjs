@@ -28,9 +28,13 @@ async function processTask(task){
  try{
   const result=await ask([
    {role:'system',content:'You are the execution worker of a private AI company. Complete the task as far as possible in this text-based worker. Return concrete deliverables, decisions, code snippets only when requested, tests to run and remaining blockers. Never claim you deployed, executed or changed external systems unless this worker actually did so.'},
-   {role:'user',content:'Task: '+claimed.title+'\nRequirements: '+claimed.description+'\nInitial agent plan: '+(claimed.result||'No plan')}
+   {role:'user',content:'Task: '+claimed.title+'\\nRequirements: '+claimed.description+'\\nInitial agent plan: '+(claimed.result||'No plan')}
   ]);
-  const final='Completed by background worker using '+result.provider+'.\n\n'+result.output;
+  const review=await ask([
+   {role:'system',content:'You are the independent Security and Quality Reviewer. Review the proposed deliverable for security flaws, missing requirements, false claims and test gaps. Return actionable findings. Do not approve unsafe assumptions.'},
+   {role:'user',content:'Task: '+claimed.title+'\\nProposed deliverable:\\n'+result.output}
+  ]);
+  const final='Completed by background worker using '+result.provider+'.\\n\\n'+result.output+'\\n\\nIndependent review ('+review.provider+'):\\n'+review.output;
   const {error:updateError}=await db.from('tasks').update({status:'completed',result:final,updated_at:new Date().toISOString()}).eq('id',claimed.id);
   if(updateError)throw updateError;
   process.stdout.write('Completed task '+claimed.id+'\n');
