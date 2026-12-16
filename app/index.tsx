@@ -29,6 +29,7 @@ export default function Chat(){
   <Pressable onPress={()=>router.push('/audit' as any)}><Text style={{color:palette.accent}}>Security audit</Text></Pressable>
   <Pressable onPress={()=>router.push('/voice' as any)}><Text style={{color:palette.accent}}>Voice</Text></Pressable>
   <Pressable onPress={()=>router.push('/status' as any)}><Text style={{color:palette.accent}}>Integration Health</Text></Pressable>
+  <Pressable onPress={()=>router.push('/memory' as any)}><Text style={{color:palette.accent}}>Agent Memory</Text></Pressable>
  </View></Card>
  {messages.map(m=><Card key={m.id}><Text style={{color:m.kind==='user'?palette.accent:palette.green,fontWeight:'700'}}>{m.sender_name??(m.kind==='user'?'You':'Company Agent')}</Text><Text style={styles.text}>{m.content}</Text><Text style={styles.small}>{new Date(m.created_at).toLocaleString()}</Text></Card>)}
  {busy&&<ActivityIndicator color={palette.accent}/>}
