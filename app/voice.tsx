@@ -39,7 +39,9 @@ export default function Voice(){
    });
    setStatus('Connecting to Gemini Live...');
    const ws=new WebSocket(token.websocket_url+'?access_token='+encodeURIComponent(token.token));socket.current=ws;
-   ws.onopen=()=>{ws.send(JSON.stringify({setup:{model:token.model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Aoede'}}}},systemInstruction:{parts:[{text:'You are AI Company Ultimate voice assistant. Speak naturally, answer directly, and help the owner manage software projects, agents, code and deployment. Never claim a tool action happened unless confirmed.'}]}}));};
+   ws.onopen=()=>{
+    ws.send(JSON.stringify({setup:{model:token.model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Aoede'}}}},systemInstruction:{parts:[{text:'You are AI Company Ultimate voice assistant. Speak naturally, answer directly, and help the owner manage software projects, agents, code and deployment. Never claim a tool action happened unless confirmed.'}]}}}));
+   };
    ws.onmessage=(event)=>{
     try{
      const message=JSON.parse(String(event.data));
