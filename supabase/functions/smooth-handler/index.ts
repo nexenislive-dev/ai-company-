@@ -420,11 +420,19 @@ Deno.serve(async(req)=>{
    return json({ok:true,restored_backup_id:backupId,restored_at:new Date().toISOString()});
   }
   if(action==="modules.list"||action==="modules.install"||action==="modules.delete"){
-   const runner=Deno.env.get("CLOUD_RUNNER_URL"),runnerToken=Deno.env.get("CLOUD_RUNNER_TOKEN");
-   if(!runner||!runnerToken)return json({error:"Cloud module runner is not deployed or its secrets are missing"},503);
-   const route=action==="modules.list"?"/modules/list":action==="modules.install"?"/modules/install":"/modules/delete";
-   const response=await fetch(runner.replace(/\/+$/,"")+route,{method:"POST",headers:{"Authorization":"Bearer "+runnerToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,package:String(body.package??"")}),signal:AbortSignal.timeout(100000)});
-   const data=await response.json();return json(data,response.status);
+   const allowed=new Set(["lodash","dayjs","zod","uuid","date-fns","nanoid","marked","yaml"]);
+   if(action==="modules.list"){
+    const {data,error}=await db.from("company_modules").select("package,version,installed_at").eq("owner_id",ownerId).order("package");if(error)throw error;
+    return json({ok:true,modules:Object.fromEntries((data??[]).map((m:any)=>[m.package,m.version])),items:data??[],mode:"Supabase registry only; packages are catalogued, not installed or executed"});
+   }
+   const pkg=String(body.package??"").trim().toLowerCase();
+   if(!allowed.has(pkg))return json({ok:false,error:"Package is not on the approved module allowlist",allowed:[...allowed]},400);
+   if(action==="modules.install"){
+    const {data,error}=await db.from("company_modules").upsert({owner_id:ownerId,package:pkg,version:"latest",installed_at:new Date().toISOString()},{onConflict:"owner_id,package"}).select().single();if(error)throw error;
+    return json({ok:true,module:data,mode:"registered_in_supabase",notice:"This records an approved module in your cloud catalogue. It does not run npm install or execute package code."});
+   }
+   const {error}=await db.from("company_modules").delete().eq("owner_id",ownerId).eq("package",pkg);if(error)throw error;
+   return json({ok:true,deleted:pkg,mode:"removed_from_supabase_registry"});
   }
   if(action==="deploy.github_eas"){
    const repo=String(body.repository??"nexenislive-dev/ai-company-");if(repo!=="nexenislive-dev/ai-company-")return json({error:"Repository is not allowlisted"},403);
