@@ -4,7 +4,7 @@ Private owner-operated AI company application built with Expo Router, Supabase a
 
 ## Mobile app
 - Email/password Supabase Auth sign-in.
-- Chat with Client, Builder, Reviewer and Security agents. Each specialist sees the previous agent's contribution before the Company Leader synthesizes the answer.
+- Autonomous multi-file project builder that produces a reviewed source ZIP in private Storage.\n- Chat with Client, Builder, Reviewer and Security agents. Each specialist sees the previous agent's contribution before the Company Leader synthesizes the answer.
 - Agent hiring, owner-protected voting committee and score-based active leader rotation.
 - Task board, remote Piston execution, AI security review, cloud files, Gemini Vision PDF/image analysis and Imagen image generation.
 - Analytics, GitHub/EAS deployment request and private backup history/restore.
@@ -49,6 +49,6 @@ The preview EAS profile builds an APK and uploads it as the `AI-Company-Ultimate
 ## Implemented vs remaining
 Implemented in source: authenticated owner-scoped DB/storage, multi-role sequential AI discussion, provider failover adapters, agent committee voting and score-based leader selection, task queue worker, Piston execution endpoint, DuckDuckGo Instant Answer lookup, AI security review, Gemini Vision, Imagen, cloud module manager, backup/restore, GitHub dispatch and EAS APK workflow.
 
-Not yet verified or fully implemented: Supabase migration/function deployment has not been run from this repo; worker and cloud-runner are source-only until deployed; Gemini Live real-time voice WebSocket is not connected; DuckDuckGo endpoint is Instant Answer rather than full search; worker produces AI task deliverables but does not autonomously edit arbitrary Git repositories; cloud modules are dependency management only and do not execute arbitrary module code; EAS build and on-device testing are pending.
+Not yet verified or fully implemented: Supabase migration/function deployment has not been run from this repo; worker and cloud-runner are source-only until deployed; Gemini Live real-time voice WebSocket is not connected; worker produces AI task deliverables but does not autonomously edit arbitrary Git repositories; cloud modules are dependency management only and do not execute arbitrary module code; generated project ZIPs receive AI review but are not compiled or executed in a test sandbox; EAS build and on-device testing are pending.
 
 Never commit service-role keys, provider secrets, runner tokens, or `.env` files.
