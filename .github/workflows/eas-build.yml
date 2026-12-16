@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -27,7 +27,7 @@ jobs:
       - name: TypeScript check
         run: npm run typecheck
       - name: Initialize or link EAS project
-        run: npx eas-cli@latest init --non-interactive
+        run: npx eas-cli@latest init --force --non-interactive
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       - name: Build Android APK
@@ -40,16 +40,16 @@ jobs:
           npx eas-cli@latest build:download --latest --platform android --path artifacts/AI-Company-Ultimate.apk
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      - name: Upload source ZIP artifact
+      - name: Publish source ZIP and APK as GitHub Release assets
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: softprops/action-gh-release@v2
         with:
-          name: AI-Company-Ultimate-Source
-          path: artifacts/AI-Company-Ultimate-Source.zip
-          if-no-files-found: error
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: AI-Company-Ultimate-APK
-          path: artifacts/AI-Company-Ultimate.apk
-          if-no-files-found: error
+          tag_name: ai-company-ultimate-build-${{ github.run_number }}
+          name: AI Company Ultimate build ${{ github.run_number }}
+          files: |
+            artifacts/AI-Company-Ultimate-Source.zip
+            artifacts/AI-Company-Ultimate.apk
+          fail_on_unmatched_files: false
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
