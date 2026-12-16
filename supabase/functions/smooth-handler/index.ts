@@ -88,7 +88,7 @@ Deno.serve(async(req)=>{
   }
   if(action==="agents.vote"){
    const target=String(body.target_agent_id??"");const vote=body.vote==="fire"?"fire":"retain";
-   const {data:targetAgent,error:targetError}=await db.from("agents").select("id,is_owner,status,name").eq("id",target).eq("owner_id",ownerId).single();
+   const {data:targetAgent,error:targetError}=await db.from("agents").select("id,is_owner,status,name,score").eq("id",target).eq("owner_id",ownerId).single();
    if(targetError||!targetAgent)return json({error:"Agent not found"},404);
    if(targetAgent.is_owner)return json({error:"Owner account is protected and cannot be fired"},403);
    const reason=String(body.reason??"Owner review");
