@@ -31,8 +31,12 @@ jobs:
           fi
           echo "## Diagnostic files" >> "$GITHUB_STEP_SUMMARY"
           find . -type f -maxdepth 5 -print >> "$GITHUB_STEP_SUMMARY"
+          echo "## Gradle log size" >> "$GITHUB_STEP_SUMMARY"
+          wc -c gradle-build.log | tee -a "$GITHUB_STEP_SUMMARY"
           echo "## Gradle failure excerpts" >> "$GITHUB_STEP_SUMMARY"
           grep -niE -C 6 'FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:|failed' gradle-build.log | tail -n 180 || true
+          echo "## Last 250 log lines" >> "$GITHUB_STEP_SUMMARY"
+          tail -n 250 gradle-build.log
           echo "## Build metadata" >> "$GITHUB_STEP_SUMMARY"
           cat build-info.json >> "$GITHUB_STEP_SUMMARY" || true
           exit 0
