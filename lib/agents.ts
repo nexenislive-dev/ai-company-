@@ -5,7 +5,7 @@ export async function listAgents():Promise<Agent[]>{
  const result=await invokeBrain<{agents:Agent[]}>('agents.list');return result.agents??[];
 }
 export async function saveAgent(agent:Partial<Agent>&Pick<Agent,'name'|'role'|'sector'|'personality'>){
- return invokeBrain<Agent>('agents.create',agent as unknown as Record<string,unknown>);
+ const result=await invokeBrain<{agent:Agent}>('agents.create',agent as unknown as Record<string,unknown>);return result.agent;
 }
 export async function postMessage(content:string,kind:Message['kind']='user'){
  const id=await ownerId();
