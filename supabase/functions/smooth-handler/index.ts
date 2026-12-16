@@ -179,6 +179,17 @@ Deno.serve(async(req)=>{
    const data=await fallback.json();const quick=(data.RelatedTopics??[]).flatMap((x:any)=>x.Topics??[x]).filter((x:any)=>x.Text).slice(0,8).map((x:any)=>({title:x.Text,url:x.FirstURL}));
    return json({ok:true,output:quick.map((x:any)=>x.title+" "+x.url).join("\\n"),data:quick,source:"DuckDuckGo Instant Answer fallback"});
   }
+  if(action==="system.health"){
+   const checks:any={supabase:{ok:false,detail:"Not checked"},providers:{},piston:{ok:false},web_scraper:{ok:true,detail:"Edge Function route is active"},github:{configured:!!Deno.env.get("GITHUB_TOKEN")},gemini_live:{configured:!!Deno.env.get("AI_KEY_3")}};
+   const {error:dbError}=await db.from("agents").select("id").eq("owner_id",ownerId).limit(1);checks.supabase={ok:!dbError,detail:dbError?.message??"Owner-scoped database query succeeded"};
+   for(let i=1;i<=5;i++)checks.providers["AI_KEY_"+i]={configured:!!Deno.env.get("AI_KEY_"+i)};
+   try{const response=await fetch("https://emkc.org/api/v2/piston/runtimes",{signal:AbortSignal.timeout(10000)});const runtimes=response.ok?await response.json():[];checks.piston={ok:response.ok,runtimes:Array.isArray(runtimes)?runtimes.length:0};}catch(e){checks.piston={ok:false,error:String(e)};}
+   const blenderUrl=Deno.env.get("BLENDER_WORKER_URL"),blenderToken=Deno.env.get("BLENDER_WORKER_TOKEN");
+   if(blenderUrl&&blenderToken){try{const response=await fetch(blenderUrl.replace(/\/+$/,"")+"/health",{signal:AbortSignal.timeout(8000)});checks.blender={ok:response.ok,detail:response.ok?await response.json():("HTTP "+response.status)};}catch(e){checks.blender={ok:false,error:String(e)};}}else checks.blender={ok:false,configured:false,detail:"BLENDER_WORKER_URL/TOKEN not configured"};
+   const runnerUrl=Deno.env.get("CLOUD_RUNNER_URL"),runnerToken=Deno.env.get("CLOUD_RUNNER_TOKEN");
+   if(runnerUrl&&runnerToken){try{const response=await fetch(runnerUrl.replace(/\/+$/,"")+"/health",{headers:{"Authorization":"Bearer "+runnerToken},signal:AbortSignal.timeout(8000)});checks.cloud_runner={ok:response.ok,detail:response.ok?await response.json():("HTTP "+response.status)};}catch(e){checks.cloud_runner={ok:false,error:String(e)};}}else checks.cloud_runner={ok:false,configured:false,detail:"CLOUD_RUNNER_URL/TOKEN not configured"};
+   return json({ok:true,checked_at:new Date().toISOString(),checks});
+  }
   if(action==="voice.token"){
    const key=Deno.env.get("AI_KEY_3");if(!key)return json({ok:false,error:"AI_KEY_3 Gemini key is missing"},503);
    const now=Date.now(),model=Deno.env.get("GEMINI_LIVE_MODEL")??"gemini-3.8-live";
