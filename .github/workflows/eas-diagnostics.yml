@@ -29,8 +29,14 @@ jobs:
           else
             echo "No EAS log URL returned" > gradle-build.log
           fi
+          file gradle-build.log | tee -a "$GITHUB_STEP_SUMMARY"
+          xxd -l 16 gradle-build.log | tee -a "$GITHUB_STEP_SUMMARY"
           if gzip -t gradle-build.log 2>/dev/null; then
             gzip -dc gradle-build.log > gradle-build.txt
+          elif command -v zstd >/dev/null && zstd -t gradle-build.log >/dev/null 2>&1; then
+            zstd -dc gradle-build.log > gradle-build.txt
+          elif command -v brotli >/dev/null && brotli -t gradle-build.log >/dev/null 2>&1; then
+            brotli -d -c gradle-build.log > gradle-build.txt
           else
             cp gradle-build.log gradle-build.txt
           fi
