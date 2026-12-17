@@ -41,7 +41,15 @@ jobs:
       - name: Download APK
         run: |
           mkdir -p artifacts
-          npx eas-cli@latest build:download --latest --platform android --path artifacts/AI-Company-Ultimate.apk
+          npx eas-cli@latest build:list --platform android --status finished --limit 1 --json > artifacts/eas-build-list.json
+          BUILD_ID="$(node -e 'const x=JSON.parse(require("fs").readFileSync("artifacts/eas-build-list.json","utf8")); const b=Array.isArray(x)?x[0]:x.builds?.[0]; if(b?.id)process.stdout.write(b.id)')"
+          test -n "$BUILD_ID"
+          npx eas-cli@latest build:download --build-id "$BUILD_ID" --json > artifacts/eas-download.json
+          APK_PATH="$(node -e 'const x=JSON.parse(require("fs").readFileSync("artifacts/eas-download.json","utf8")); if(x.path)process.stdout.write(x.path)')"
+          test -f "$APK_PATH"
+          cp "$APK_PATH" artifacts/AI-Company-Ultimate.apk
+          test -s artifacts/AI-Company-Ultimate.apk
+          ls -lh artifacts/AI-Company-Ultimate.apk
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       - name: Publish source ZIP and APK as GitHub Release assets
