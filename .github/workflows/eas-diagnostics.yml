@@ -15,13 +15,16 @@ jobs:
           node-version: 22
       - name: Install project dependencies for Expo config resolution
         run: npm install --no-audit --no-fund
-      - name: Download failed EAS build logs and artifacts
+      - name: Find latest EAS build and collect logs
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          BUILD_ID: 7657891e-ea60-498e-8f67-5f74cb5a50b7
         run: |
           mkdir -p eas-diagnostics
           cd eas-diagnostics
+          npx --yes eas-cli@latest build:list --platform android --limit 5 --json > build-list.json
+          BUILD_ID="$(node -e 'const x=JSON.parse(require("fs").readFileSync("build-list.json","utf8")); const b=Array.isArray(x)?x[0]:x.builds?.[0]; if(b?.id)process.stdout.write(b.id)')"
+          echo "Latest EAS build: $BUILD_ID"
+          test -n "$BUILD_ID"
           npx --yes eas-cli@latest build:view "$BUILD_ID" --json > build-info.json
           LOG_URL="$(node -e 'const x=JSON.parse(require("fs").readFileSync("build-info.json","utf8")); process.stdout.write(x.logFileUrls?.[0]||"")')"
           if [ -n "$LOG_URL" ]; then
