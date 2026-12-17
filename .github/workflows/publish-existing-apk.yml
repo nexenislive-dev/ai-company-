@@ -1,0 +1,45 @@
+name: Publish Existing Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/trigger-publish-existing-apk'
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Package source
+        run: |
+          mkdir -p artifacts
+          git archive --format=zip --output=artifacts/AI-Company-Ultimate-Source.zip HEAD
+      - name: Download verified successful EAS APK
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npx eas-cli@latest build:download --build-id a9d9673e-963b-4cbc-add1-96ebf28ce84b --json > artifacts/eas-download.json
+          APK_PATH="$(node -e 'const x=JSON.parse(require("fs").readFileSync("artifacts/eas-download.json","utf8")); if(x.path)process.stdout.write(x.path)')"
+          test -f "$APK_PATH"
+          cp "$APK_PATH" artifacts/AI-Company-Ultimate.apk
+          test -s artifacts/AI-Company-Ultimate.apk
+          ls -lh artifacts/AI-Company-Ultimate.apk
+      - name: Publish source and APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ai-company-ultimate-build-57
+          name: AI Company Ultimate build 57
+          files: |
+            artifacts/AI-Company-Ultimate-Source.zip
+            artifacts/AI-Company-Ultimate.apk
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
