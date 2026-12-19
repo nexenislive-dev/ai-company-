@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {useRouter} from 'expo-router';
 import { Text,TextInput,Pressable,ActivityIndicator,View } from 'react-native';
 import { Screen,Heading,Card,styles,Muted } from '../components/Screen';
@@ -9,10 +9,10 @@ import { supabase } from '../lib/supabase';
 import type { Message } from '../lib/types';
 export default function Chat(){
  const router=useRouter();
- const [messages,setMessages]=useState<Message[]>([]),[input,setInput]=useState(''),[busy,setBusy]=useState(false),[err,setErr]=useState('');
+ const [messages,setMessages]=useState<Message[]>([]),[input,setInput]=useState(''),[busy,setBusy]=useState(false),[err,setErr]=useState('');const sending=useRef(false);
  const refresh=async()=>{try{setMessages(await listMessages());}catch(e){setErr(e instanceof Error?e.message:String(e));}};
  useEffect(()=>{refresh();let channel:any;supabase.auth.getUser().then(({data})=>{if(data.user){channel=supabase.channel('company-messages-'+data.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'owner_id=eq.'+data.user.id},()=>refresh()).subscribe();}});return()=>{if(channel)supabase.removeChannel(channel);};},[]);
- const send=async()=>{const q=input.trim();if(!q||busy)return;setInput('');setBusy(true);setErr('');
+ const send=async()=>{const q=input.trim();if(!q||sending.current)return;sending.current=true;setInput('');setBusy(true);setErr('');
   try{const response:any=await askCompany(q,{screen:'chat'});if(!response?.ok||typeof response.reply!=='string'||!response.reply.trim())throw new Error(response?.error??'AI Company returned an empty reply');await refresh();}
   catch(e){setErr(e instanceof Error?e.message:String(e));await refresh();}finally{setBusy(false);}
  };
@@ -35,7 +35,7 @@ export default function Chat(){
  {busy&&<ActivityIndicator color={palette.accent}/>}
  {err?<Text style={{color:palette.red}}>{err}</Text>:null}
  <TextInput value={input} onChangeText={setInput} placeholder="Describe the product or task..." placeholderTextColor={palette.muted} multiline style={[styles.input,{minHeight:90,textAlignVertical:'top'}]}/>
- <Pressable onPress={send} style={styles.button}><Text style={styles.buttonText}>Send to AI Company</Text></Pressable>
+ <Pressable onPress={send} disabled={busy||!input.trim()} style={[styles.button,{opacity:busy||!input.trim()?0.55:1}]}><Text style={styles.buttonText}>Send to AI Company</Text></Pressable>
  <Pressable onPress={refresh} style={{alignItems:'center',padding:8}}><Text style={{color:palette.accent}}>Refresh conversation</Text></Pressable>
  </Screen>;
 }
