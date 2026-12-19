@@ -4,3 +4,5 @@ Build after five-provider and one-shot backend task changes.
 Final build after current provider model defaults.
 
 Build app with single shared five-AI group chat.
+
+Rebuild APK with corrected shared chat UI and backend compatibility.
