@@ -5,9 +5,9 @@ const json = (body: unknown, status=200) => new Response(JSON.stringify(body), {
 const providers = [
  {name:"groq",key:"AI_KEY_1",url:"https://api.groq.com/openai/v1/chat/completions",model:Deno.env.get("GROQ_MODEL")??"llama-3.3-70b-versatile"},
  {name:"openrouter",key:"AI_KEY_2",url:"https://openrouter.ai/api/v1/chat/completions",model:Deno.env.get("OPENROUTER_MODEL")??"openai/gpt-4o-mini"},
- {name:"gemini",key:"AI_KEY_3",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:Deno.env.get("GEMINI_MODEL")??"gemini-2.0-flash"},
- {name:"claude",key:"AI_KEY_4",url:Deno.env.get("AI_PROVIDER_4_URL")??"https://api.anthropic.com/v1/messages",model:Deno.env.get("AI_PROVIDER_4_MODEL")??"claude-3-5-sonnet-latest"},
- {name:"deepseek",key:"AI_KEY_5",url:Deno.env.get("AI_PROVIDER_5_URL")??"https://api.deepseek.com/chat/completions",model:Deno.env.get("AI_PROVIDER_5_MODEL")??"deepseek-chat"}
+ {name:"gemini",key:"AI_KEY_3",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:Deno.env.get("GEMINI_MODEL")??"gemini-3.8-flash"},
+ {name:"claude",key:"AI_KEY_4",url:Deno.env.get("AI_PROVIDER_4_URL")??"https://api.anthropic.com/v1/messages",model:Deno.env.get("AI_PROVIDER_4_MODEL")??"claude-sonnet-5-5"},
+ {name:"deepseek",key:"AI_KEY_5",url:Deno.env.get("AI_PROVIDER_5_URL")??"https://api.deepseek.com/chat/completions",model:Deno.env.get("AI_PROVIDER_5_MODEL")??"deepseek-flash"}
 ];
 type Msg={role:"system"|"user"|"assistant";content:string};
 async function askAI(messages:Msg[],preferredIndex=0) {
