@@ -4,7 +4,7 @@ import { Text,TextInput,Pressable,ActivityIndicator,View } from 'react-native';
 import { Screen,Heading,Card,styles,Muted } from '../components/Screen';
 import { palette } from '../lib/ui';
 import { askCompany } from '../lib/ai';
-import { listMessages,postMessage } from '../lib/agents';
+import { listMessages } from '../lib/agents';
 import { supabase } from '../lib/supabase';
 import type { Message } from '../lib/types';
 export default function Chat(){
@@ -13,7 +13,7 @@ export default function Chat(){
  const refresh=async()=>{try{setMessages(await listMessages());}catch(e){setErr(e instanceof Error?e.message:String(e));}};
  useEffect(()=>{refresh();let channel:any;supabase.auth.getUser().then(({data})=>{if(data.user){channel=supabase.channel('company-messages-'+data.user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'owner_id=eq.'+data.user.id},()=>refresh()).subscribe();}});return()=>{if(channel)supabase.removeChannel(channel);};},[]);
  const send=async()=>{const q=input.trim();if(!q||busy)return;setInput('');setBusy(true);setErr('');
-  try{await postMessage(q,'user');await askCompany(q,{screen:'chat',agents:['Client Agent','Builder Agent','Reviewer Agent','Security Agent']});await refresh();}
+  try{const response:any=await askCompany(q,{screen:'chat'});if(!response?.ok||typeof response.reply!=='string'||!response.reply.trim())throw new Error(response?.error??'AI Company returned an empty reply');await refresh();}
   catch(e){setErr(e instanceof Error?e.message:String(e));await refresh();}finally{setBusy(false);}
  };
  return <Screen><Heading>Company Command Center</Heading><Muted>Client Agent is your first point of contact. Send a goal; specialist agents collaborate through the secured backend.</Muted>
