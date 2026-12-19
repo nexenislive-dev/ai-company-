@@ -29,6 +29,20 @@ async function askAI(messages:Msg[],preferredIndex=0) {
  }
  throw new Error("All configured AI providers failed: "+failures.join(" | "));
 }
+async function testProvider(p:any){
+ const key=Deno.env.get(p.key);if(!key)return {name:p.name,configured:false,ok:false,error:"Secret missing"};
+ const started=Date.now(),claude=p.name==="claude";
+ try{
+  const headers:Record<string,string>=claude?{"x-api-key":key,"anthropic-version":"2023-06-01","Content-Type":"application/json"}:{"Authorization":"Bearer "+key,"Content-Type":"application/json"};
+  const messages=[{role:"user",content:"Reply with exactly OK."}];
+  const payload=claude?{model:p.model,max_tokens:16,messages,temperature:0}:{model:p.model,messages,temperature:0,max_tokens:16};
+  const response=await fetch(p.url,{method:"POST",headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)});
+  const raw=await response.text();let data:any={};try{data=JSON.parse(raw);}catch{}
+  if(!response.ok)return {name:p.name,configured:true,ok:false,model:p.model,latency_ms:Date.now()-started,error:String(data.error?.message??data.message??("HTTP "+response.status)).slice(0,240)};
+  const content=claude?(data.content??[]).map((part:any)=>part.text??"").join("\n"):data.choices?.[0]?.message?.content;
+  return {name:p.name,configured:true,ok:typeof content==="string"&&!!content.trim(),model:p.model,latency_ms:Date.now()-started,error:content?"": "Provider returned an empty response"};
+ }catch(e){return {name:p.name,configured:true,ok:false,model:p.model,latency_ms:Date.now()-started,error:String(e).slice(0,240)};}
+}
 const defaults=[
  {name:"Owner",role:"leader",sector:"company ownership",personality:"Protected owner identity.",is_owner:true,score:100},
  {name:"Client Agent",role:"client",sector:"product discovery",personality:"Clarifies goals, requirements, constraints and acceptance criteria."},
@@ -259,6 +273,10 @@ Deno.serve(async(req)=>{
    const fallback=await fetch("https://api.duckduckgo.com/?q="+encodeURIComponent(q)+"&format=json&no_html=1&skip_disambig=1",{signal:AbortSignal.timeout(12000)});
    const data=await fallback.json();const quick=(data.RelatedTopics??[]).flatMap((x:any)=>x.Topics??[x]).filter((x:any)=>x.Text).slice(0,8).map((x:any)=>({title:x.Text,url:x.FirstURL}));
    return json({ok:true,output:quick.map((x:any)=>x.title+" "+x.url).join("\\n"),data:quick,source:"DuckDuckGo Instant Answer fallback"});
+  }
+  if(action==="providers.test"){
+   const results=[];for(const provider of providers)results.push(await testProvider(provider));
+   return json({ok:results.every((x:any)=>x.ok),checked_at:new Date().toISOString(),providers:results});
   }
   if(action==="system.health"){
    const checks:any={supabase:{ok:false,detail:"Not checked"},providers:{},piston:{ok:false},web_scraper:{ok:true,detail:"Edge Function route is active"},github:{configured:!!Deno.env.get("GITHUB_TOKEN")},gemini_live:{configured:!!Deno.env.get("AI_KEY_3")}};
