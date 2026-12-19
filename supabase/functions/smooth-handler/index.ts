@@ -67,26 +67,31 @@ Deno.serve(async(req)=>{
   const db=createClient(url,serviceKey);
   const body=await req.json();const action=String(body.action??"");
   if(action==="chat"){
-   const message=String(body.message??"").trim();if(!message||message.length>12000)return json({error:"Message is empty or too long"},400);
+   const message=String(body.message??"").trim();if(!message||message.length>12000)return json({ok:false,error:"Message is empty or too long"},400);
    const agents=await ensureAgents(db,ownerId);
-   const {data:history,error:historyError}=await db.from("messages").select("sender_name,content,kind").eq("owner_id",ownerId).eq("room_id","company").order("created_at",{ascending:false}).limit(12);
+   const {error:saveUserError}=await db.from("messages").insert({owner_id:ownerId,room_id:"company",sender_id:ownerId,sender_name:"You",content:message,kind:"user"});
+   if(saveUserError)throw saveUserError;
+   const {data:history,error:historyError}=await db.from("messages").select("sender_name,content,kind").eq("owner_id",ownerId).eq("room_id","company").order("created_at",{ascending:false}).limit(13);
    if(historyError)throw historyError;
    const {data:memories,error:memoryError}=await db.from("agent_memories").select("content,importance").eq("owner_id",ownerId).order("importance",{ascending:false}).limit(20);if(memoryError)throw memoryError;
    const memoryContext=(memories??[]).map((m:any)=>"- "+m.content+" (importance "+m.importance+")").join("\n");
    const context=(history??[]).reverse().map((m:any)=>({role:m.kind==="user"?"user":"assistant",content:(m.sender_name??"Agent")+": "+m.content} as Msg));
-   const outputs:string[]=[];const discussion:Msg[]=[...context];
    const roles=["client","developer","reviewer","security"];
-   for(const role of roles){
-    const agent=agents.find((a:any)=>a.role===role)??agents[0];if(!agent)continue;
+   const specialistJobs=roles.map(async(role)=>{
+    const agent=agents.find((a:any)=>a.role===role&&!a.is_owner)??agents.find((a:any)=>!a.is_owner);
+    if(!agent)throw new Error("No active specialist available for "+role);
     const prompt="You are "+agent.name+", role "+agent.role+", sector "+agent.sector+". Personality: "+agent.personality+". Saved owner preferences and project decisions: "+memoryContext+". Collaborate with the other company agents. Give your concise specialist contribution to the owner's request. Do not claim tools were executed.";
-    const response=await askAI([{role:"system",content:prompt},...discussion,{role:"user",content:message}]);
-    outputs.push(agent.name+" ("+response.provider+"): "+response.content);
-    discussion.push({role:"assistant",content:agent.name+": "+response.content});
+    const response=await askAI([{role:"system",content:prompt},...context]);
     await storeAgentMessage(db,ownerId,agent.name,response.content);
-   }
-   const final=await askAI([{role:"system",content:"You are the rotating Company Leader. Synthesize the real specialist contributions into one useful response. Identify decisions, implementation, risks and next actions. Never claim an external operation happened unless confirmed."},{role:"user",content:"Owner request:\n"+message+"\n\nAgent discussion:\n"+outputs.join("\n\n")}]);
+    return {name:agent.name,role:agent.role,provider:response.provider,content:response.content};
+   });
+   const settled=await Promise.allSettled(specialistJobs);
+   const successful=settled.filter((x:any)=>x.status==="fulfilled").map((x:any)=>x.value);
+   const failed=settled.filter((x:any)=>x.status==="rejected").map((x:any)=>String(x.reason instanceof Error?x.reason.message:x.reason).slice(0,300));
+   if(!successful.length)return json({ok:false,error:"All specialist agents failed. "+failed.join(" | ")},502);
+   const final=await askAI([{role:"system",content:"You are the Company Leader. Synthesize successful specialist contributions into one useful response. Identify decisions, implementation, risks and next actions. If specialists failed, state any material limitation. Never claim an external operation happened unless confirmed."},{role:"user",content:"Owner request:\n"+message+"\n\nSuccessful agent discussion:\n"+successful.map((x:any)=>x.name+" ("+x.provider+"): "+x.content).join("\n\n")+"\n\nFailed specialists: "+failed.join("; ")}]);
    await storeAgentMessage(db,ownerId,"Company Leader",final.content);
-   return json({reply:final.content,provider:final.provider,agents:outputs.length,discussion:outputs});
+   return json({ok:true,reply:final.content,provider:final.provider,agents:successful.length,discussion:successful,failed_agents:failed});
   }
   if(action==="memory.list"){
    const {data,error}=await db.from("agent_memories").select("id,agent_id,content,importance,created_at").eq("owner_id",ownerId).order("importance",{ascending:false}).order("created_at",{ascending:false}).limit(100);if(error)throw error;
