@@ -51,13 +51,16 @@ const defaults=[
  {name:"Security Agent",role:"security",sector:"security",personality:"Defensive security specialist; checks privacy, authorization and abuse cases."}
 ];
 async function ensureAgents(db:any,ownerId:string){
- const {data,error}=await db.from("agents").select("id").eq("owner_id",ownerId).limit(1);if(error)throw error;
- if(!data?.length){const {error:insertError}=await db.from("agents").insert(defaults.map(a=>({...a,owner_id:ownerId,status:"active",score:a.score??70})));if(insertError)throw insertError;}
+ const {data:existing,error}=await db.from("agents").select("id,role,is_owner").eq("owner_id",ownerId);
+ if(error)throw error;
+ const current=existing??[];
+ const missing=defaults.filter((seed:any)=>seed.is_owner?!current.some((a:any)=>a.is_owner):!current.some((a:any)=>!a.is_owner&&a.role===seed.role));
+ if(missing.length){
+  const {error:insertError}=await db.from("agents").insert(missing.map((a:any)=>({...a,owner_id:ownerId,status:"active",score:a.score??70})));
+  if(insertError)throw insertError;
+ }
  const {data:agents,error:e}=await db.from("agents").select("*").eq("owner_id",ownerId).neq("status","fired").order("score",{ascending:false});
  if(e)throw e;
- const candidates=(agents??[]).filter((a:any)=>!a.is_owner);
- const leader=candidates[0];
- if(leader){await db.from("agents").update({is_leader:true}).eq("id",leader.id).eq("owner_id",ownerId);await db.from("agents").update({is_leader:false}).eq("owner_id",ownerId).neq("id",leader.id);}
  return agents??[];
 }
 async function storeAgentMessage(db:any,ownerId:string,name:string,content:string){
