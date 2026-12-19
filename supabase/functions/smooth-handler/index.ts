@@ -7,12 +7,13 @@ const providers = [
  {name:"openrouter",key:"AI_KEY_2",url:"https://openrouter.ai/api/v1/chat/completions",model:Deno.env.get("OPENROUTER_MODEL")??"openai/gpt-4o-mini"},
  {name:"gemini",key:"AI_KEY_3",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:Deno.env.get("GEMINI_MODEL")??"gemini-2.0-flash"},
  {name:"claude",key:"AI_KEY_4",url:Deno.env.get("AI_PROVIDER_4_URL")??"https://api.anthropic.com/v1/messages",model:Deno.env.get("AI_PROVIDER_4_MODEL")??"claude-3-5-sonnet-latest"},
- {name:"provider5",key:"AI_KEY_5",url:Deno.env.get("AI_PROVIDER_5_URL")??"https://api.deepseek.com/chat/completions",model:Deno.env.get("AI_PROVIDER_5_MODEL")??"deepseek-chat"}
+ {name:"deepseek",key:"AI_KEY_5",url:Deno.env.get("AI_PROVIDER_5_URL")??"https://api.deepseek.com/chat/completions",model:Deno.env.get("AI_PROVIDER_5_MODEL")??"deepseek-chat"}
 ];
 type Msg={role:"system"|"user"|"assistant";content:string};
-async function askAI(messages:Msg[]) {
+async function askAI(messages:Msg[],preferredIndex=0) {
  const failures:string[]=[];
- for(const p of providers){
+ const ordered=providers.map((_,i)=>providers[(preferredIndex+i)%providers.length]);
+ for(const p of ordered){
   const key=Deno.env.get(p.key);if(!key||!p.url){failures.push(p.name+": secret or endpoint missing");continue;}
   try{
    const claude=p.name==="claude";
@@ -77,11 +78,11 @@ Deno.serve(async(req)=>{
    const memoryContext=(memories??[]).map((m:any)=>"- "+m.content+" (importance "+m.importance+")").join("\n");
    const context=(history??[]).reverse().map((m:any)=>({role:m.kind==="user"?"user":"assistant",content:(m.sender_name??"Agent")+": "+m.content} as Msg));
    const roles=["client","developer","reviewer","security"];
-   const specialistJobs=roles.map(async(role)=>{
+   const specialistJobs=roles.map(async(role,index)=>{
     const agent=agents.find((a:any)=>a.role===role&&!a.is_owner)??agents.find((a:any)=>!a.is_owner);
     if(!agent)throw new Error("No active specialist available for "+role);
     const prompt="You are "+agent.name+", role "+agent.role+", sector "+agent.sector+". Personality: "+agent.personality+". Saved owner preferences and project decisions: "+memoryContext+". Collaborate with the other company agents. Give your concise specialist contribution to the owner's request. Do not claim tools were executed.";
-    const response=await askAI([{role:"system",content:prompt},...context]);
+    const response=await askAI([{role:"system",content:prompt},...context],index);
     await storeAgentMessage(db,ownerId,agent.name,response.content);
     return {name:agent.name,role:agent.role,provider:response.provider,content:response.content};
    });
@@ -89,7 +90,7 @@ Deno.serve(async(req)=>{
    const successful=settled.filter((x:any)=>x.status==="fulfilled").map((x:any)=>x.value);
    const failed=settled.filter((x:any)=>x.status==="rejected").map((x:any)=>String(x.reason instanceof Error?x.reason.message:x.reason).slice(0,300));
    if(!successful.length)return json({ok:false,error:"All specialist agents failed. "+failed.join(" | ")},502);
-   const final=await askAI([{role:"system",content:"You are the Company Leader. Synthesize successful specialist contributions into one useful response. Identify decisions, implementation, risks and next actions. If specialists failed, state any material limitation. Never claim an external operation happened unless confirmed."},{role:"user",content:"Owner request:\n"+message+"\n\nSuccessful agent discussion:\n"+successful.map((x:any)=>x.name+" ("+x.provider+"): "+x.content).join("\n\n")+"\n\nFailed specialists: "+failed.join("; ")}]);
+   const final=await askAI([{role:"system",content:"You are the Company Leader. Synthesize successful specialist contributions into one useful response. Identify decisions, implementation, risks and next actions. If specialists failed, state any material limitation. Never claim an external operation happened unless confirmed."},{role:"user",content:"Owner request:\n"+message+"\n\nSuccessful agent discussion:\n"+successful.map((x:any)=>x.name+" ("+x.provider+"): "+x.content).join("\n\n")+"\n\nFailed specialists: "+failed.join("; ")}],4);
    await storeAgentMessage(db,ownerId,"Company Leader",final.content);
    return json({ok:true,reply:final.content,provider:final.provider,agents:successful.length,discussion:successful,failed_agents:failed});
   }
@@ -334,7 +335,7 @@ Deno.serve(async(req)=>{
    if(typeof repair.patched_code!=="string"||!repair.patched_code.trim()||repair.patched_code.length>500000||typeof repair.diagnosis!=="string"||typeof repair.root_cause!=="string"||!Array.isArray(repair.tests)||!Array.isArray(repair.risks))return json({ok:false,error:"Repair output is incomplete or exceeds the 500KB limit"},502);
    if(repair.patched_code===source)return json({ok:false,error:"No safe code change could be established; no repair ZIP was created",diagnosis:repair.diagnosis,root_cause:repair.root_cause},422);
    if(/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|(?:api[_-]?key|secret|password|token)\s*[:=]\s*["'][A-Za-z0-9_\-]{24,}["']/i.test(repair.patched_code))return json({ok:false,error:"Potential secret detected in repair output; artifact blocked"},422);
-   const reviewer=await askAI([{role:"system",content:"You are an independent security and quality reviewer. Review the proposed code patch against the original. Return ONLY valid JSON: {approved:boolean,severity:'none'|'low'|'medium'|'high'|'critical',summary:string,findings:string[]}. Reject patches with security weakening, data exposure, major regressions, incomplete or unsupported fixes. Never claim tests ran."},{role:"user",content:"File: "+filePath+"\nError: "+errorLog+"\nOriginal:\n"+source.slice(0,18000)+"\n\nPatched:\n"+repair.patched_code.slice(0,18000)}]);
+   const reviewer=await askAI([{role:"system",content:"You are an independent security and quality reviewer. Review the proposed code patch against the original. Return ONLY valid JSON: {approved:boolean,severity:'none'|'low'|'medium'|'high'|'critical',summary:string,findings:string[]}. Reject patches with security weakening, data exposure, major regressions, incomplete or unsupported fixes. Never claim tests ran."},{role:"user",content:"File: "+filePath+"\nError: "+errorLog+"\nOriginal:\n"+source.slice(0,18000)+"\n\nPatched:\n"+repair.patched_code.slice(0,18000)}],1);
    const reviewMatch=reviewer.content.match(/\{[\s\S]*\}/);if(!reviewMatch)return json({ok:false,error:"Independent reviewer returned invalid JSON; patch blocked"},502);
    let review:any;try{review=JSON.parse(reviewMatch[0]);}catch{return json({ok:false,error:"Independent review could not be parsed; patch blocked"},502);}
    if(typeof review.approved!=="boolean"||!["none","low","medium","high","critical"].includes(review.severity)||typeof review.summary!=="string"||!Array.isArray(review.findings))return json({ok:false,error:"Independent review schema invalid; patch blocked"},502);
