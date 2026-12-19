@@ -86,27 +86,33 @@ Deno.serve(async(req)=>{
    const agents=await ensureAgents(db,ownerId);
    const {error:saveUserError}=await db.from("messages").insert({owner_id:ownerId,room_id:"company",sender_id:ownerId,sender_name:"You",content:message,kind:"user"});
    if(saveUserError)throw saveUserError;
-   const {data:history,error:historyError}=await db.from("messages").select("sender_name,content,kind").eq("owner_id",ownerId).eq("room_id","company").order("created_at",{ascending:false}).limit(13);
+   const {data:history,error:historyError}=await db.from("messages").select("sender_name,content,kind").eq("owner_id",ownerId).eq("room_id","company").order("created_at",{ascending:false}).limit(31);
    if(historyError)throw historyError;
    const {data:memories,error:memoryError}=await db.from("agent_memories").select("content,importance").eq("owner_id",ownerId).order("importance",{ascending:false}).limit(20);if(memoryError)throw memoryError;
    const memoryContext=(memories??[]).map((m:any)=>"- "+m.content+" (importance "+m.importance+")").join("\n");
-   const context=(history??[]).reverse().map((m:any)=>({role:m.kind==="user"?"user":"assistant",content:(m.sender_name??"Agent")+": "+m.content} as Msg));
+   const shared:Msg[]=(history??[]).reverse().map((m:any)=>({role:m.kind==="user"?"user":"assistant",content:(m.sender_name??"Agent")+": "+m.content} as Msg));
    const roles=["client","developer","reviewer","security"];
-   const specialistJobs=roles.map(async(role,index)=>{
-    const agent=agents.find((a:any)=>a.role===role&&!a.is_owner)??agents.find((a:any)=>!a.is_owner);
-    if(!agent)throw new Error("No active specialist available for "+role);
-    const prompt="You are "+agent.name+", role "+agent.role+", sector "+agent.sector+". Personality: "+agent.personality+". Saved owner preferences and project decisions: "+memoryContext+". Collaborate with the other company agents. Give your concise specialist contribution to the owner's request. Do not claim tools were executed.";
-    const response=await askAI([{role:"system",content:prompt},...context],index);
-    await storeAgentMessage(db,ownerId,agent.name,response.content);
-    return {name:agent.name,role:agent.role,provider:response.provider,content:response.content};
-   });
-   const settled=await Promise.allSettled(specialistJobs);
-   const successful=settled.filter((x:any)=>x.status==="fulfilled").map((x:any)=>x.value);
-   const failed=settled.filter((x:any)=>x.status==="rejected").map((x:any)=>String(x.reason instanceof Error?x.reason.message:x.reason).slice(0,300));
-   if(!successful.length)return json({ok:false,error:"All specialist agents failed. "+failed.join(" | ")},502);
-   const final=await askAI([{role:"system",content:"You are the Company Leader. Synthesize successful specialist contributions into one useful response. Identify decisions, implementation, risks and next actions. If specialists failed, state any material limitation. Never claim an external operation happened unless confirmed."},{role:"user",content:"Owner request:\n"+message+"\n\nSuccessful agent discussion:\n"+successful.map((x:any)=>x.name+" ("+x.provider+"): "+x.content).join("\n\n")+"\n\nFailed specialists: "+failed.join("; ")}],4);
+   const discussion:any[]=[];
+   const failed:string[]=[];
+   for(let index=0;index<roles.length;index++){
+    const role=roles[index];
+    const agent=agents.find((a:any)=>a.role===role&&!a.is_owner&&a.status==="active");
+    if(!agent){failed.push(role+": no active agent configured");continue;}
+    const previous=discussion.length?discussion.map((d:any)=>d.name+" ("+d.provider+") said:\n"+d.content).join("\n\n"):"You are the first speaker. No other agent has spoken yet.";
+    const prompt="You are "+agent.name+", role "+agent.role+", sector "+agent.sector+". Personality: "+agent.personality+". You are one of FIVE AI participants in a single shared company chat with the owner and four AI colleagues; the Company Leader is the fifth AI and speaks after you. Saved owner memory:\n"+memoryContext+"\n\nThis is a live group discussion, not an isolated answer. Read all earlier messages in the shared conversation and the previous speakers' comments below. Respond directly to their ideas: agree or disagree with reasons, correct mistakes, add missing details, and build on their work. Do not repeat the whole conversation. Make one concise, useful contribution. Do not claim tools were executed.\n\nEarlier discussion in this turn:\n"+previous;
+    try{
+     const response=await askAI([{role:"system",content:prompt},...shared],index);
+     await storeAgentMessage(db,ownerId,agent.name,response.content);
+     const entry={name:agent.name,role:agent.role,provider:response.provider,content:response.content};
+     discussion.push(entry);
+     shared.push({role:"assistant",content:agent.name+" ("+response.provider+") in shared company chat:\n"+response.content});
+    }catch(e){failed.push(agent.name+": "+String(e instanceof Error?e.message:e).slice(0,250));}
+   }
+   if(!discussion.length)return json({ok:false,error:"All four specialist agents failed. "+failed.join(" | ")},502);
+   const leaderPrompt="You are the Company Leader, the FIFTH AI participant in one shared company chat. You have read the owner's message and every specialist message below. Continue their discussion: explicitly resolve disagreements, connect their ideas, identify what should actually be done, and give the owner one clear final response. Do not invent tool execution or claim work was deployed. If a specialist failed, disclose that limitation.\n\nAll four specialist contributions:\n"+discussion.map((x:any,i:number)=>(i+1)+". "+x.name+" ["+x.provider+"]:\n"+x.content).join("\n\n")+"\n\nFailed participants: "+failed.join("; ");
+   const final=await askAI([{role:"system",content:leaderPrompt},...shared],4);
    await storeAgentMessage(db,ownerId,"Company Leader",final.content);
-   return json({ok:true,reply:final.content,provider:final.provider,agents:successful.length,discussion:successful,failed_agents:failed});
+   return json({ok:true,reply:final.content,provider:final.provider,agents:discussion.length+1,participants:[...discussion,{name:"Company Leader",role:"leader",provider:final.provider,content:final.content}],discussion,failed_agents:failed,mode:"single_shared_group_chat",rounds:1});
   }
   if(action==="memory.list"){
    const {data,error}=await db.from("agent_memories").select("id,agent_id,content,importance,created_at").eq("owner_id",ownerId).order("importance",{ascending:false}).order("created_at",{ascending:false}).limit(100);if(error)throw error;
