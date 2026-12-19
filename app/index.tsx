@@ -16,7 +16,7 @@ export default function Chat(){
   try{if(q.startsWith('/do ')){const instruction=q.slice(4).trim();if(!instruction)throw new Error('Write the task after /do');const created:any=await runCompanyAction('task.create_and_orchestrate',{title:instruction.slice(0,120),description:instruction});if(!created?.ok||!created.task_id)throw new Error(created?.error??'Backend task could not be created');const executed:any=await runCompanyAction('task.run',{task_id:created.task_id});if(!executed?.ok)throw new Error(executed?.error??'Backend task execution failed');}else{const response:any=await askCompany(q,{screen:'chat'});if(!response?.ok||typeof response.reply!=='string'||!response.reply.trim())throw new Error(response?.error??'AI Company returned an empty reply');}await refresh();}
   catch(e){setErr(e instanceof Error?e.message:String(e));await refresh();}finally{setBusy(false);}
  };
- return <Screen><Heading>Company Command Center</Heading><Muted>One reply per message. Use /do followed by an instruction to create and execute a backend task on demand; ordinary messages stay in chat mode.</Muted>
+ return <Screen><Heading>Company Command Center</Heading><Muted>Shared room: four specialist AIs read the same conversation and respond in sequence; the Company Leader reads their discussion and gives you one final answer. Use /do only when you want to create and run a backend task.</Muted>
  <Card><Text style={styles.text}>Status: {busy?'Processing request':'Ready'}</Text><Text style={styles.small}>Backend: Supabase Edge Function · Provider secrets remain server-side</Text>
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
   <Pressable onPress={()=>router.push('/builder' as any)}><Text style={{color:palette.accent}}>Project Builder</Text></Pressable>
