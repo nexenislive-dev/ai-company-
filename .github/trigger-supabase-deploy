@@ -6,3 +6,5 @@ Deploy AI provider rotation, live provider checks, one-shot chat task dispatch.
 Update provider default model IDs to current supported releases.
 
 Deploy single shared five-AI group chat with sequential turns.
+
+Redeploy shared group chat with agent auto-provision fix.
