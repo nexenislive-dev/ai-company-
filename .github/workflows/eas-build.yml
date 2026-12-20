@@ -43,14 +43,14 @@ jobs:
         run: npx expo export --platform android --output-dir artifacts/metro-export
       - name: Generate native Android project
         run: CI=1 npx expo prebuild --platform android --clean
-      - name: Build installable debug APK
+      - name: Build standalone release APK with embedded JavaScript bundle
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleRelease
       - name: Package source and APK
         run: |
           mkdir -p artifacts
           git archive --format=zip --output=artifacts/AI-Company-Ultimate-Source.zip HEAD
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/AI-Company-Ultimate.apk
+          cp android/app/build/outputs/apk/release/app-release.apk artifacts/AI-Company-Ultimate.apk
           test -s artifacts/AI-Company-Ultimate.apk
           ls -lh artifacts/AI-Company-Ultimate.apk artifacts/AI-Company-Ultimate-Source.zip
       - name: Publish source ZIP and APK as GitHub Release assets
