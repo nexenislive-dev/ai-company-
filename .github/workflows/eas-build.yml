@@ -36,7 +36,7 @@ jobs:
       - name: Install Android platform
         run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: TypeScript check
         run: npm run typecheck
       - name: Android Metro bundle preflight
