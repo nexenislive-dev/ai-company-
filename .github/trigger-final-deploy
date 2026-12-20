@@ -13,3 +13,5 @@ Visible five-agent shared chat UI and GitHub-hosted Android APK build without EA
 Retry Android APK build after workflow setup fix.
 
 Fix obsolete Android SDK tools package and retry APK build.
+
+Retry APK build using npm install because this repository has no package-lock.json.
