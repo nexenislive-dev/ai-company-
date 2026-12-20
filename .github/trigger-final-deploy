@@ -8,3 +8,4 @@ Build app with single shared five-AI group chat.
 Rebuild APK with corrected shared chat UI and backend compatibility.
 
 Build single-user app with automatic anonymous session; manual login and create-account screen removed.
+Visible five-agent shared chat UI and GitHub-hosted Android APK build without EAS quota.
