@@ -1,10 +1,17 @@
-name: EAS Android APK
+name: Android APK Build
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - '.github/trigger-final-deploy'
+      - 'app/**'
+      - 'components/**'
+      - 'lib/**'
+      - 'supabase/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'app.json'
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,45 +20,38 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Package complete source ZIP
-        run: |
-          mkdir -p artifacts
-          git archive --format=zip --output=artifacts/AI-Company-Ultimate-Source.zip HEAD
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
+          cache: npm
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android platform
+        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: TypeScript check
         run: npm run typecheck
       - name: Android Metro bundle preflight
         run: npx expo export --platform android --output-dir artifacts/metro-export
-      - name: Initialize or link EAS project
-        run: npx eas-cli@latest init --force --non-interactive
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      - name: Include EAS project ID in source ZIP
-        run: zip -u artifacts/AI-Company-Ultimate-Source.zip app.json
-      - name: Build Android APK
-        run: npx eas-cli@latest build --platform android --profile preview --non-interactive --wait
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      - name: Download APK
+      - name: Generate native Android project
+        run: CI=1 npx expo prebuild --platform android --clean
+      - name: Build installable debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Package source and APK
         run: |
           mkdir -p artifacts
-          npx eas-cli@latest build:list --platform android --status finished --limit 1 --json > artifacts/eas-build-list.json
-          BUILD_ID="$(node -e 'const x=JSON.parse(require("fs").readFileSync("artifacts/eas-build-list.json","utf8")); const b=Array.isArray(x)?x[0]:x.builds?.[0]; if(b?.id)process.stdout.write(b.id)')"
-          test -n "$BUILD_ID"
-          npx eas-cli@latest build:download --build-id "$BUILD_ID" --json > artifacts/eas-download.json
-          APK_PATH="$(node -e 'const x=JSON.parse(require("fs").readFileSync("artifacts/eas-download.json","utf8")); if(x.path)process.stdout.write(x.path)')"
-          test -f "$APK_PATH"
-          cp "$APK_PATH" artifacts/AI-Company-Ultimate.apk
+          git archive --format=zip --output=artifacts/AI-Company-Ultimate-Source.zip HEAD
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/AI-Company-Ultimate.apk
           test -s artifacts/AI-Company-Ultimate.apk
-          ls -lh artifacts/AI-Company-Ultimate.apk
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          ls -lh artifacts/AI-Company-Ultimate.apk artifacts/AI-Company-Ultimate-Source.zip
       - name: Publish source ZIP and APK as GitHub Release assets
         if: always()
         uses: softprops/action-gh-release@v2
