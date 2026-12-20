@@ -18,6 +18,34 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      - name: Enable passwordless anonymous app sessions
+        shell: bash
+        run: |
+          supabase config pull --remote=dqilmgqhgzgxygwtpcgo
+          node <<'NODE'
+          const fs = require('fs');
+          const file = 'supabase/config.toml';
+          let config = fs.readFileSync(file, 'utf8');
+          const authStart = config.search(/^\[auth\]\s*$/m);
+          if (authStart >= 0) {
+            const after = config.slice(authStart);
+            const nextSection = after.slice(1).search(/^\[/m);
+            const end = nextSection < 0 ? config.length : authStart + 1 + nextSection;
+            let section = config.slice(authStart, end);
+            if (/^enable_anonymous_sign_ins\s*=/m.test(section)) {
+              section = section.replace(/^enable_anonymous_sign_ins\s*=.*$/m, 'enable_anonymous_sign_ins = true');
+            } else {
+              section = section.replace(/^\[auth\]\s*$/m, '[auth]\nenable_anonymous_sign_ins = true');
+            }
+            config = config.slice(0, authStart) + section + config.slice(end);
+          } else {
+            config += '\n[auth]\nenable_anonymous_sign_ins = true\n';
+          }
+          fs.writeFileSync(file, config);
+          NODE
+          supabase config push --remote=dqilmgqhgzgxygwtpcgo --yes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       - name: Apply database migration
         run: supabase db push --remote --yes --password "$SUPABASE_DB_PASSWORD"
         env:
