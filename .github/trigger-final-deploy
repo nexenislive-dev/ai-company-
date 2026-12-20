@@ -11,3 +11,5 @@ Build single-user app with automatic anonymous session; manual login and create-
 Visible five-agent shared chat UI and GitHub-hosted Android APK build without EAS quota.
 
 Retry Android APK build after workflow setup fix.
+
+Fix obsolete Android SDK tools package and retry APK build.
