@@ -6,3 +6,5 @@ Final build after current provider model defaults.
 Build app with single shared five-AI group chat.
 
 Rebuild APK with corrected shared chat UI and backend compatibility.
+
+Build single-user app with automatic anonymous session; manual login and create-account screen removed.
