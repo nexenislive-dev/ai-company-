@@ -24,7 +24,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -53,7 +52,7 @@ jobs:
           test -s artifacts/AI-Company-Ultimate.apk
           ls -lh artifacts/AI-Company-Ultimate.apk artifacts/AI-Company-Ultimate-Source.zip
       - name: Publish source ZIP and APK as GitHub Release assets
-        if: always()
+        if: success()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ai-company-ultimate-build-${{ github.run_number }}
