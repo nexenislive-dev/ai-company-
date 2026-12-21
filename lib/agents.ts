@@ -13,8 +13,9 @@ export async function postMessage(content:string,kind:Message['kind']='user'){
  if(error)throw error;return data as Message;
 }
 export async function listMessages():Promise<Message[]>{
- const {data,error}=await supabase.from('messages').select('*').eq('room_id','company').order('created_at').limit(150);
- if(error)throw error;return (data??[]) as Message[];
+ const id=await ownerId();
+ const {data,error}=await supabase.from('messages').select('*').eq('owner_id',id).eq('room_id','company').order('created_at',{ascending:false}).limit(150);
+ if(error)throw error;return ((data??[]) as Message[]).reverse();
 }
 export async function listTasks():Promise<CompanyTask[]>{
  const {data,error}=await supabase.from('tasks').select('*').order('created_at',{ascending:false}).limit(100);
