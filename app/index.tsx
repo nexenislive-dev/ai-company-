@@ -79,7 +79,7 @@ export default function Chat(){
    <Text style={{color:palette.muted,fontSize:12}}>One shared chat · 5 AI participants</Text>
   </View>
   <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>You + Client + Builder + Reviewer + Security + Company Leader</Text>
-  {visible.length===0&&!busy?<View style={{minHeight:300,justifyContent:'center',alignItems:'center',paddingHorizontal:18}}>
+  {visible.length===0&&!chatBusy&&!repairBusy?<View style={{minHeight:300,justifyContent:'center',alignItems:'center',paddingHorizontal:18}}>
    <Text style={{fontSize:30,fontWeight:'800',color:palette.text,textAlign:'center'}}>What can we build today?</Text>
    <Text style={{color:palette.muted,textAlign:'center',marginTop:10,lineHeight:22}}>Ask anything, build something, or repair code. The agents respond together in this conversation.</Text>
   </View>:null}
@@ -105,7 +105,7 @@ export default function Chat(){
     <Pressable onPress={()=>setRepairMode(v=>!v)} style={{borderWidth:1,borderColor:palette.line,borderRadius:16,paddingHorizontal:12,paddingVertical:9}}>
      <Text style={{color:palette.accent,fontSize:12,fontWeight:'700'}}>{repairMode?'Close repair':'＋ Repair code'}</Text>
     </Pressable>
-    <Pressable onPress={repairMode?repair:send} disabled={repairMode?(repairBusy||!repairPath.trim()||!repairError.trim()||!repairCode.trim()):(chatBusy||!input.trim())} style={{backgroundColor:palette.accent,borderRadius:18,paddingHorizontal:22,paddingVertical:11,opacity:busy?0.5:1}}>
+    <Pressable onPress={repairMode?repair:send} disabled={repairMode?(repairBusy||!repairPath.trim()||!repairError.trim()||!repairCode.trim()):(chatBusy||!input.trim())} style={{backgroundColor:palette.accent,borderRadius:18,paddingHorizontal:22,paddingVertical:11,opacity:(repairMode?repairBusy:chatBusy)?0.5:1}}>
      <Text style={{color:'#fff',fontWeight:'800'}}>{repairMode?(repairBusy?'Repairing…':'Repair'):(chatBusy?'Sending…':'Send')}</Text>
     </Pressable>
    </View>
