@@ -11,3 +11,5 @@ Redeploy shared group chat with agent auto-provision fix.
 
 Enable anonymous Supabase sessions for single-user mobile app; remove interactive login and account creation.
 Deploy provider model and chat error fixes.
+
+Apply service-role grants migration for agents/messages/tasks.
