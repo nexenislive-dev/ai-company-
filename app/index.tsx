@@ -25,9 +25,11 @@ export default function Chat(){
  const [repairPath,setRepairPath]=useState('');
  const [repairError,setRepairError]=useState('');
  const [repairCode,setRepairCode]=useState('');
- const [busy,setBusy]=useState(false);
+ const [chatBusy,setChatBusy]=useState(false);
+ const [repairBusy,setRepairBusy]=useState(false);
  const [err,setErr]=useState('');
  const sending=useRef(false);
+ const repairing=useRef(false);
  const refresh=async()=>{try{setMessages(await listMessages());}catch(e){setErr(e instanceof Error?e.message:String(e));}};
  useEffect(()=>{
   void refresh();let channel:any;
@@ -39,25 +41,25 @@ export default function Chat(){
  },[]);
  const send=async()=>{
   const q=input.trim();if(!q||sending.current)return;
-  sending.current=true;setInput('');setBusy(true);setErr('');
+  sending.current=true;setChatBusy(true);setErr('');
   try{
    if(q.startsWith('/do ')){
     const instruction=q.slice(4).trim();if(!instruction)throw new Error('Write the task after /do');
+    await postMessage(q,'user');
     const created:any=await runCompanyAction('task.create_and_orchestrate',{title:instruction.slice(0,120),description:instruction});
-    if(!created?.ok||!created.task_id)throw new Error(created?.error??'Backend task could not be created');
-    const executed:any=await runCompanyAction('task.run',{task_id:created.task_id});
-    if(!executed?.ok)throw new Error(executed?.error??'Backend task execution failed');
+    if(!created?.ok||!created.task_id)throw new Error(created?.error??'Backend task could not be queued');
+    await postMessage('Background task queued: '+instruction+'\\nTask ID: '+created.task_id+'\\nThe worker will post progress and its result in this chat when it is online.','agent');
    }else{
     const response:any=await askCompany(q,{screen:'chat'});
     if(!response?.ok||typeof response.reply!=='string'||!response.reply.trim())throw new Error(response?.error??'AI Company returned an empty reply');
    }
-   await refresh();
+   setInput('');await refresh();
   }catch(e){setErr(e instanceof Error?e.message:String(e));await refresh();}
-  finally{setBusy(false);sending.current=false;}
+  finally{setChatBusy(false);sending.current=false;}
  };
  const repair=async()=>{
-  if(sending.current||!repairPath.trim()||!repairError.trim()||!repairCode.trim())return;
-  sending.current=true;setBusy(true);setErr('');
+  if(repairing.current||!repairPath.trim()||!repairError.trim()||!repairCode.trim())return;
+  repairing.current=true;setRepairBusy(true);setErr('');
   const request='Please repair this file in our shared chat. File: '+repairPath.trim()+'\nError: '+repairError.trim();
   try{
    await postMessage(request,'user');
@@ -68,7 +70,7 @@ export default function Chat(){
    setRepairMode(false);setRepairCode('');setRepairError('');setRepairPath('');
    await refresh();
   }catch(e){setErr(e instanceof Error?e.message:String(e));await refresh();}
-  finally{setBusy(false);sending.current=false;}
+  finally{setRepairBusy(false);repairing.current=false;}
  };
  const visible=messages.filter(m=>m.room_id==='company');
  return <Screen style={{paddingHorizontal:14,paddingTop:10,gap:12}}>
@@ -89,7 +91,7 @@ export default function Chat(){
     <Text style={{color:palette.muted,fontSize:10,alignSelf:'flex-end'}}>{new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</Text>
    </View>;
   })}
-  {busy?<View style={{backgroundColor:palette.panel,borderRadius:14,padding:14,flexDirection:'row',alignItems:'center',gap:10}}><ActivityIndicator color={palette.accent}/><Text style={{color:palette.muted,flex:1}}>AI Company is working in this chat…</Text></View>:null}
+  {chatBusy||repairBusy?<View style={{backgroundColor:palette.panel,borderRadius:14,padding:14,flexDirection:'row',alignItems:'center',gap:10}}><ActivityIndicator color={palette.accent}/><Text style={{color:palette.muted,flex:1}}>{repairBusy?'Self Repair is working…':'AI Company is replying…'}</Text></View>:null}
   {err?<Text style={{color:palette.red}}>{err}</Text>:null}
   <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>
    {repairMode?<View style={{gap:6}}>
@@ -100,14 +102,14 @@ export default function Chat(){
    </View>:null}
    <TextInput value={input} onChangeText={setInput} placeholder="Message AI Company…" placeholderTextColor={palette.muted} multiline style={{color:palette.text,minHeight:54,maxHeight:150,paddingHorizontal:8,paddingTop:8,textAlignVertical:'top',fontSize:16}}/>
    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
-    <Pressable onPress={()=>setRepairMode(v=>!v)} disabled={busy} style={{borderWidth:1,borderColor:palette.line,borderRadius:16,paddingHorizontal:12,paddingVertical:9}}>
+    <Pressable onPress={()=>setRepairMode(v=>!v)} style={{borderWidth:1,borderColor:palette.line,borderRadius:16,paddingHorizontal:12,paddingVertical:9}}>
      <Text style={{color:palette.accent,fontSize:12,fontWeight:'700'}}>{repairMode?'Close repair':'＋ Repair code'}</Text>
     </Pressable>
-    <Pressable onPress={repairMode?repair:send} disabled={busy||(repairMode?(!repairPath.trim()||!repairError.trim()||!repairCode.trim()):!input.trim())} style={{backgroundColor:palette.accent,borderRadius:18,paddingHorizontal:22,paddingVertical:11,opacity:busy?0.5:1}}>
-     <Text style={{color:'#fff',fontWeight:'800'}}>{busy?'Working…':repairMode?'Repair':'Send'}</Text>
+    <Pressable onPress={repairMode?repair:send} disabled={repairMode?(repairBusy||!repairPath.trim()||!repairError.trim()||!repairCode.trim()):(chatBusy||!input.trim())} style={{backgroundColor:palette.accent,borderRadius:18,paddingHorizontal:22,paddingVertical:11,opacity:busy?0.5:1}}>
+     <Text style={{color:'#fff',fontWeight:'800'}}>{repairMode?(repairBusy?'Repairing…':'Repair'):(chatBusy?'Sending…':'Send')}</Text>
     </Pressable>
    </View>
   </View>
-  <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>Everything happens in this conversation. /do runs a backend task.</Text>
+  <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>Chat and Self Repair have separate activity states. /do queues background work.</Text>
  </Screen>;
 }
