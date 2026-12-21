@@ -18,3 +18,4 @@ Retry APK build using npm install because this repository has no package-lock.js
 
 Rebuild standalone release APK with embedded React Native bundle; avoid Metro dependency on installed phones.
 Expose backend chat error details in the next Android APK.
+Move Self Repair into the main chat composer; remove standalone screen.
