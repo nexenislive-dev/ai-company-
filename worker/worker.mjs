@@ -49,9 +49,14 @@ async function packageTaskProject(ownerId,task){
  const {data:record,error:recordError}=await db.from('company_artifacts').insert({id,owner_id:ownerId,task_id:task.id,name:String(project.name||task.title)+'.zip',kind:'task_source_zip',storage_path:storagePath,mime_type:'application/zip',size_bytes:archive.length}).select().single();if(recordError)throw recordError;
  return {artifact:record,files:paths,provider:generated.provider,review:review.output};
 }
+async function storeChatMessage(ownerId,senderName,content){
+ const {error}=await db.from('messages').insert({owner_id:ownerId,room_id:'company',sender_id:senderName.toLowerCase().replace(/[^a-z0-9]+/g,'-'),sender_name:senderName,content,kind:'agent'});
+ if(error)throw error;
+}
 async function processTask(task){
  const {data:claimed,error}=await db.from('tasks').update({status:'running',updated_at:new Date().toISOString()}).eq('id',task.id).eq('status','queued').select().maybeSingle();
  if(error)throw error;if(!claimed)return;
+ try{await storeChatMessage(claimed.owner_id,'Background Worker','Started task: '+claimed.title+'\\nTask ID: '+claimed.id+'. You can continue chatting.');}catch(e){process.stderr.write('Could not post task start: '+String(e)+'\\n');}
  try{
   const result=await ask([
    {role:'system',content:'You are the execution worker of a private AI company. Complete the task as far as possible in this text-based worker. Return concrete deliverables, decisions, code snippets only when requested, tests to run and remaining blockers. Never claim you deployed, executed or changed external systems unless this worker actually did so.'},
@@ -69,7 +74,12 @@ async function processTask(task){
   const {error:updateError}=await db.from('tasks').update({status:'completed',result:final,updated_at:new Date().toISOString()}).eq('id',claimed.id);
   if(updateError)throw updateError;
   process.stdout.write('Completed task '+claimed.id+'\n');
- }catch(e){await db.from('tasks').update({status:'failed',result:'Worker error: '+String(e),updated_at:new Date().toISOString()}).eq('id',claimed.id);process.stderr.write('Task '+claimed.id+' failed: '+String(e)+'\n');}
+ }catch(e){
+  const failure='Background task failed: '+String(e);
+  await db.from('tasks').update({status:'failed',result:failure,updated_at:new Date().toISOString()}).eq('id',claimed.id);
+  try{await storeChatMessage(claimed.owner_id,'Background Worker','Task failed: '+claimed.title+'\\n'+failure);}catch{}
+  process.stderr.write('Task '+claimed.id+' failed: '+String(e)+'\\n');
+ }
 }
 async function backupDueOwners(){
  const ownerSet=new Set();
