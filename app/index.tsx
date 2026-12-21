@@ -7,6 +7,17 @@ import {listMessages,postMessage} from '../lib/agents';
 import {supabase} from '../lib/supabase';
 import type {Message} from '../lib/types';
 
+const errorText=(value:unknown):string=>{
+ if(value instanceof Error)return value.message;
+ if(typeof value==='string')return value;
+ if(value&&typeof value==='object'){
+  const e=value as any;
+  const parts=[e.message,e.error,e.details,e.hint,e.code].filter(v=>typeof v==='string'&&v.trim());
+  if(parts.length)return parts.join(' · ').slice(0,1600);
+  try{return JSON.stringify(value,null,2).slice(0,1600);}catch{}
+ }
+ return String(value??'Unknown error');
+};
 const roleLabel=(name:string,kind:string)=>{
  if(kind==='user')return 'You';
  const n=name.toLowerCase();
@@ -30,7 +41,7 @@ export default function Chat(){
  const [err,setErr]=useState('');
  const sending=useRef(false);
  const repairing=useRef(false);
- const refresh=async()=>{try{setMessages(await listMessages());}catch(e){setErr(e instanceof Error?e.message:String(e));}};
+ const refresh=async()=>{try{setMessages(await listMessages());}catch(e){setErr(errorText(e));}};
  useEffect(()=>{
   void refresh();let channel:any;
   supabase.auth.getUser().then(({data})=>{
