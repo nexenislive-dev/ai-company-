@@ -65,7 +65,7 @@ export default function Chat(){
     if(!response?.ok||typeof response.reply!=='string'||!response.reply.trim())throw new Error(response?.error??'AI Company returned an empty reply');
    }
    setInput('');await refresh();
-  }catch(e){setErr(e instanceof Error?e.message:String(e));await refresh();}
+  }catch(e){setErr(errorText(e));await refresh();}
   finally{setChatBusy(false);sending.current=false;}
  };
  const repair=async()=>{
@@ -80,7 +80,7 @@ export default function Chat(){
    await postMessage(summary,'agent');
    setRepairMode(false);setRepairCode('');setRepairError('');setRepairPath('');
    await refresh();
-  }catch(e){setErr(e instanceof Error?e.message:String(e));await refresh();}
+  }catch(e){setErr(errorText(e));await refresh();}
   finally{setRepairBusy(false);repairing.current=false;}
  };
  const visible=messages.filter(m=>m.room_id==='company');
