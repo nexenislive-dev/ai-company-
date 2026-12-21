@@ -17,3 +17,4 @@ Fix obsolete Android SDK tools package and retry APK build.
 Retry APK build using npm install because this repository has no package-lock.json.
 
 Rebuild standalone release APK with embedded React Native bundle; avoid Metro dependency on installed phones.
+Expose backend chat error details in the next Android APK.
