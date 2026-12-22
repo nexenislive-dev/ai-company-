@@ -22,3 +22,11 @@ jobs:
         run: python -m compileall -q blender-worker
       - name: Build Blender worker image
         run: docker build -t ai-company-blender-worker ./blender-worker
+      - name: Run a real 2-second animated Blender render
+        run: |
+          cat > /tmp/ai-company-scene-plan.json <<'JSON'
+          {"title":"CI Blender test","duration_seconds":2,"fps":24,"objects":[{"type":"cube","name":"CI cube","location":[0,0,0],"scale":[1,1,1],"rotation":[0,0,0],"color":[0.2,0.5,0.9,1]}]}
+          JSON
+          docker run --rm --entrypoint blender -v "$PWD/blender-worker:/src:ro" -v "/tmp:/tmp" ai-company-blender-worker --background --factory-startup --python /src/scene_from_plan.py -- --plan-file /tmp/ai-company-scene-plan.json --output /tmp/ai-company-scene-test.mp4
+          test -s /tmp/ai-company-scene-test.mp4
+          test "$(stat -c%s /tmp/ai-company-scene-test.mp4)" -gt 1024
