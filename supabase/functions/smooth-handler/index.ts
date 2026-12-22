@@ -191,7 +191,7 @@ Deno.serve(async(req)=>{
     }catch(e){failed.push(agent.name+": "+String(e instanceof Error?e.message:e).slice(0,250));}
    }
    let autoExecution:any=null;
-   const executionIntent=/(?:\b(?:please|can you|could you|go ahead|do this|make it|build it|fix it|create it|implement it|run it|test it|deploy it|add it|remove it|generate it|scan it|audit it|open it|inspect it)\b|\b(?:kar|karo|karna|karde|kar de|bana|banao|bana do|thik kar|jod do|add kar|dekh le|khol do)\b)/i.test(message);
+   const executionIntent=message.startsWith("/do ")||/(?:\b(?:please|can you|could you|go ahead|do this|make it|build it|fix it|create it|implement it|run it|test it|deploy it|add it|remove it|generate it|scan it|audit it|open it|inspect it)\b|\b(?:kar|karo|karna|karde|kar de|bana|banao|bana do|thik kar|jod do|add kar|dekh le|khol do)\b)/i.test(message);
    if(executionIntent){
     const {data:task,error:taskError}=await db.from("tasks").insert({owner_id:ownerId,title:message.slice(0,100),description:message,status:"queued"}).select().single();
     if(taskError)throw taskError;
