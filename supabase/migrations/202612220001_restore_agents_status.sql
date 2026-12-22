@@ -1,6 +1,13 @@
--- Restore the agents.status field expected by smooth-handler on older installations.
+-- Reconcile the agents table with the current smooth-handler runtime contract.
 alter table public.agents
-  add column if not exists status text not null default 'idle';
+  add column if not exists status text not null default 'idle',
+  add column if not exists is_owner boolean not null default false,
+  add column if not exists is_leader boolean not null default false,
+  add column if not exists personality text not null default '',
+  add column if not exists owner_id uuid;
+
+update public.agents
+set status = case when coalesce(active, true) then 'active' else 'idle' end;
 
 do $$
 begin
