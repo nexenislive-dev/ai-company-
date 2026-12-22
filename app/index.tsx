@@ -90,7 +90,14 @@ export default function Chat(){
      const analyzed:any=await runCompanyAction('media.analyze',{filename:file.name,mime_type:mime,base64});
      attachmentContext+='\nFile content analysis ('+file.name+'): '+(analyzed.output??'No text analysis returned');
     }else if(mime.startsWith('video/')){
-     attachmentContext+='\nThis video is stored in private cloud storage, but frame/audio analysis is not yet enabled for chat attachments.';
+     if(!file.size||file.size<=40*1024*1024){
+      setAttachmentStatus('Analyzing video frames and audio in cloud...');
+      const analyzed:any=await runCompanyAction('media.video.analyze',{storage_path:path,mime_type:mime});
+      if(!analyzed.ok)throw new Error(analyzed.error??'Video analysis failed');
+      attachmentContext+='\nVideo analysis: '+(analyzed.output??'No analysis text returned');
+     }else{
+      attachmentContext+='\nVideo is saved in private cloud storage. It exceeds the current 40MB analysis limit, so it was not sent to Gemini for analysis.';
+     }
     }
     q=(q?q+'\n\n':'Please review this attachment and help me with it.')+attachmentContext;
     setAttachment(null);setAttachmentStatus('Uploaded: '+file.name);
