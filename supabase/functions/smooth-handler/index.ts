@@ -668,6 +668,7 @@ Deno.serve(async(req)=>{
     if(/(^|\/)(node_modules|\.git|dist|build|\.expo|\.next|vendor)(\/|$)/i.test(name)||/(^|\/)(\.env(?:\..*)?|secrets?|credentials?)(\/|$)|\.(?:pem|key|p12|pfx|keystore)$/i.test(name))continue;
     if(!/\.(?:txt|md|json|js|jsx|ts|tsx|py|sh|yml|yaml|xml|html|css|sql|toml|ini|cfg|csv|java|kt|gradle|properties|swift|go|rs|c|cpp|h|hpp)$/i.test(name))continue;
     if(selected.length>=120||total>=1_000_000)break;
+    if(Number((file as any)._data?.uncompressedSize??0)>150_000)continue;
     try{
      const content=await file.async("string");
      if(content.length>150_000||/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(content)||/(?:api[_-]?key|secret|password|token)\s*[:=]\s*["'][A-Za-z0-9_\-]{24,}["']/i.test(content))continue;
