@@ -3,11 +3,11 @@ import JSZip from "jszip";
 const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 const json = (body: unknown, status=200) => new Response(JSON.stringify(body), { status, headers:{...cors,"Content-Type":"application/json"} });
 const providers = [
- {name:"groq",key:"AI_KEY_1",url:"https://api.groq.com/openai/v1/chat/completions",model:Deno.env.get("GROQ_MODEL")??"llama-3.3-70b-versatile"},
+ {name:"groq",key:"AI_KEY_1",url:"https://api.groq.com/openai/v1/chat/completions",model:Deno.env.get("GROQ_MODEL")??"llama-3.3-70b-versatile",fallbackModels:["llama-3.3-70b-versatile","openai/gpt-oss-120b"]},
  {name:"openrouter",key:"AI_KEY_2",url:"https://openrouter.ai/api/v1/chat/completions",model:Deno.env.get("OPENROUTER_MODEL")??"openai/gpt-4o-mini"},
- {name:"gemini",key:"AI_KEY_3",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:Deno.env.get("GEMINI_MODEL")??"gemini-2.5-flash"},
+ {name:"gemini",key:"AI_KEY_3",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:Deno.env.get("GEMINI_MODEL")??"gemini-2.5-flash",fallbackModels:["gemini-2.5-flash"]},
  {name:"claude",key:"AI_KEY_4",url:Deno.env.get("AI_PROVIDER_4_URL")??"https://api.anthropic.com/v1/messages",model:Deno.env.get("AI_PROVIDER_4_MODEL")??"claude-sonnet-4-5"},
- {name:"deepseek",key:"AI_KEY_5",url:Deno.env.get("AI_PROVIDER_5_URL")??"https://api.deepseek.com/chat/completions",model:Deno.env.get("AI_PROVIDER_5_MODEL")??"deepseek-chat"}
+ {name:"deepseek",key:"AI_KEY_5",url:Deno.env.get("AI_PROVIDER_5_URL")??"https://api.deepseek.com/chat/completions",model:Deno.env.get("AI_PROVIDER_5_MODEL")??"deepseek-flash",fallbackModels:["deepseek-flash","deepseek-chat"]}
 ];
 type Msg={role:"system"|"user"|"assistant";content:string};
 async function askAI(messages:Msg[],preferredIndex=0) {
@@ -15,22 +15,28 @@ async function askAI(messages:Msg[],preferredIndex=0) {
  const ordered=providers.map((_,i)=>providers[(preferredIndex+i)%providers.length]);
  for(const p of ordered){
   const key=Deno.env.get(p.key);if(!key||!p.url){failures.push(p.name+": secret or endpoint missing");continue;}
-  try{
-   const claude=p.name==="claude";
-   const headers:Record<string,string>=claude?{"x-api-key":key,"anthropic-version":"2023-06-01","Content-Type":"application/json"}:{"Authorization":"Bearer "+key,"Content-Type":"application/json"};
-   const payload=claude?{model:p.model,max_tokens:4096,messages:messages.filter(m=>m.role!=="system"),system:messages.find(m=>m.role==="system")?.content??"",temperature:0.25}:{model:p.model,messages,temperature:0.25};
-   const response=await fetch(p.url,{method:"POST",headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(50000)});
-   if(!response.ok){
-    const raw=await response.text();let detail="";
-    try{const parsed=JSON.parse(raw);detail=String(parsed.error?.message??parsed.error??parsed.message??"");}catch{detail=raw.slice(0,180);}
-    failures.push(p.name+": HTTP "+response.status+(detail?": "+detail.slice(0,180):""));
-    continue;
-   }
-   const data=await response.json();
-   const content=claude?(data.content??[]).map((part:any)=>part.text??"").join("\n"):data.choices?.[0]?.message?.content;
-   if(typeof content==="string"&&content.trim())return {content,provider:p.name};
-   failures.push(p.name+": empty response");
-  }catch(e){failures.push(p.name+": "+String(e));}
+  const models=[...new Set([p.model,...(p.fallbackModels??[])])];
+  let providerUnavailable=false;
+  for(const model of models){
+   try{
+    const claude=p.name==="claude";
+    const headers:Record<string,string>=claude?{"x-api-key":key,"anthropic-version":"2023-06-01","Content-Type":"application/json"}:{"Authorization":"Bearer "+key,"Content-Type":"application/json"};
+    const payload=claude?{model,max_tokens:4096,messages:messages.filter(m=>m.role!=="system"),system:messages.find(m=>m.role==="system")?.content??"",temperature:0.25}:{model,messages,temperature:0.25};
+    const response=await fetch(p.url,{method:"POST",headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(35000)});
+    if(!response.ok){
+     const raw=await response.text();let detail="";
+     try{const parsed=JSON.parse(raw);detail=String(parsed.error?.message??parsed.error??parsed.message??"");}catch{detail=raw.slice(0,180);}
+     failures.push(p.name+" ["+model+"]: HTTP "+response.status+(detail?": "+detail.slice(0,180):""));
+     if(response.status===404)continue;
+     providerUnavailable=true;break;
+    }
+    const data=await response.json();
+    const content=claude?(data.content??[]).map((part:any)=>part.text??"").join("\n"):data.choices?.[0]?.message?.content;
+    if(typeof content==="string"&&content.trim())return {content,provider:p.name,model};
+    failures.push(p.name+" ["+model+"]: empty response");
+   }catch(e){failures.push(p.name+" ["+model+"]: "+String(e).slice(0,180));providerUnavailable=true;break;}
+  }
+  if(providerUnavailable)continue;
  }
  throw new Error("All configured AI providers failed: "+failures.join(" | "));
 }
@@ -78,7 +84,7 @@ async function ensureAgents(db:any,ownerId:string){
  return agents??[];
 }
 async function storeAgentMessage(db:any,ownerId:string,name:string,content:string){
- const {error}=await db.from("messages").insert({owner_id:ownerId,room_id:"company",sender_id:null,sender_name:name,content,kind:"agent"});
+ const {error}=await db.from("messages").insert({owner_id:ownerId,room_id:"company",sender_id:null,sender_name:name,sender_role:"agent",role:"assistant",content,kind:"agent"});
  if(error)throw error;
 }
 Deno.serve(async(req)=>{
@@ -101,7 +107,7 @@ Deno.serve(async(req)=>{
   if(action==="chat"){
    const message=String(body.message??"").trim();if(!message||message.length>12000)return json({ok:false,error:"Message is empty or too long"},400);
    const agents=await ensureAgents(db,ownerId);
-   const {error:saveUserError}=await db.from("messages").insert({owner_id:ownerId,room_id:"company",sender_id:ownerId,sender_name:"You",content:message,kind:"user"});
+   const {error:saveUserError}=await db.from("messages").insert({owner_id:ownerId,room_id:"company",sender_id:ownerId,sender_name:"You",sender_role:"user",role:"user",content:message,kind:"user"});
    if(saveUserError)throw saveUserError;
    const {data:history,error:historyError}=await db.from("messages").select("sender_name,content,kind").eq("owner_id",ownerId).eq("room_id","company").order("created_at",{ascending:false}).limit(31);
    if(historyError)throw historyError;
