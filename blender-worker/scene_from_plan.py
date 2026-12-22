@@ -1,4 +1,4 @@
-import argparse, json, math, sys
+import argparse, json, math, os, sys
 from pathlib import Path
 import bpy
 from mathutils import Vector
@@ -34,8 +34,9 @@ def main():
         scene.render.engine = "BLENDER_EEVEE_NEXT"
     except TypeError:
         scene.render.engine = "BLENDER_EEVEE"
-    scene.render.resolution_x = 1280; scene.render.resolution_y = 720; scene.render.resolution_percentage = 100
-    scene.render.fps = fps; scene.frame_start = 1; scene.frame_end = duration * fps
+    test_mode = os.environ.get("AI_COMPANY_RENDER_TEST") == "1"
+    scene.render.resolution_x = 320 if test_mode else 1280; scene.render.resolution_y = 180 if test_mode else 720; scene.render.resolution_percentage = 100
+    scene.render.fps = fps; scene.frame_start = 1; scene.frame_end = 2 if test_mode else duration * fps
     scene.world.color = (0.035, 0.045, 0.07)
     for index, item in enumerate(objects):
         if not isinstance(item, dict) or item.get("type") not in ALLOWED: fail("Unsupported object at index " + str(index))
