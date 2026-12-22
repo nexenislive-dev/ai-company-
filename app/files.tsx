@@ -4,7 +4,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import {Screen,Heading,Card,Muted,styles} from '../components/Screen';
 import {supabase,supabaseConfigured} from '../lib/supabase';
 import {runCompanyAction} from '../lib/ai';
-import {palette} from '../lib/ui';\nimport {saveTermuxBridgeToken,termuxHealth,clearTermuxBridgeToken} from '../lib/termuxBridge';
+import {palette} from '../lib/ui';
+import {saveTermuxBridgeToken,termuxHealth,clearTermuxBridgeToken} from '../lib/termuxBridge';
 type Backup={id:string;storage_path:string;size_bytes:number;created_at:string};
 export default function Files(){
  const [status,setStatus]=useState('No file selected'),[backups,setBackups]=useState<Backup[]>([]),[busy,setBusy]=useState(false),[bridgeToken,setBridgeToken]=useState(''),[bridgeStatus,setBridgeStatus]=useState('Not paired');
