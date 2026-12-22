@@ -95,16 +95,9 @@ export default function Chat(){
     q=(q?q+'\n\n':'Please review this attachment and help me with it.')+attachmentContext;
     setAttachment(null);setAttachmentStatus('Uploaded: '+file.name);
    }
-   if(q.startsWith('/do ')){
-    const instruction=q.slice(4).trim();if(!instruction)throw new Error('Write the task after /do');
-    await postMessage(q,'user');
-    const created:any=await runCompanyAction('task.create_and_orchestrate',{title:instruction.slice(0,120),description:instruction});
-    if(!created?.ok||!created.task_id)throw new Error(created?.error??'Backend task could not be queued');
-    await postMessage('Background task queued: '+instruction+'\\nTask ID: '+created.task_id+'\\nThe worker will post progress and its result in this chat when it is online.','agent');
-   }else{
-    const response:any=await askCompany(q,{screen:'chat'});
-    if(!response?.ok||typeof response.reply!=='string'||!response.reply.trim())throw new Error(response?.error??'AI Company returned an empty reply');
-   }
+   if(q.startsWith('/do '))q=q.slice(4).trim();
+   const response:any=await askCompany(q,{screen:'chat'});
+   if(!response?.ok||typeof response.reply!=='string'||!response.reply.trim())throw new Error(response?.error??'AI Company returned an empty reply');
    setInput('');setAttachment(null);await refresh();
   }catch(e){setErr(errorText(e));await refresh();}
   finally{setChatBusy(false);sending.current=false;}
