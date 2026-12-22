@@ -8,6 +8,10 @@ async function executeVoiceTool(name:string,args:any){
  let result:any;
  switch(name){
   case 'search_web': result=await runCompanyAction('tools.search',{query:String(args.query??'')});break;
+  case 'scrape_website': result=await runCompanyAction('tools.scrape',{url:String(args.url??'')});break;
+  case 'hunt_website': result=await runCompanyAction('website.audit',{url:String(args.url??'')});break;
+  case 'audit_apk': result=await runCompanyAction('mobile.audit',{storage_path:String(args.storage_path??'')});break;
+  case 'generate_blender_scene': result=await runCompanyAction('blender.generate',{prompt:String(args.prompt??'')});break;
   case 'generate_image': result=await runCompanyAction('media.generate',{prompt:String(args.prompt??'')});break;
   case 'generate_video': result=await runCompanyAction('media.video.generate',{prompt:String(args.prompt??''),duration:Number(args.duration??8),aspect_ratio:String(args.aspect_ratio??'9:16'),resolution:String(args.resolution??'720p')});break;
   case 'check_video_status': result=await runCompanyAction('media.video.status',{request_id:String(args.request_id??'')});break;
@@ -60,6 +64,10 @@ export default function Voice(){
    ws.onopen=()=>{
     ws.send(JSON.stringify({setup:{model:token.model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}}}},inputAudioTranscription:{},outputAudioTranscription:{},tools:[{function_declarations:[
     {name:'search_web',description:'Search the public web for current information. Use when the owner asks to research or find information.',parameters:{type:'OBJECT',properties:{query:{type:'STRING',description:'Search query'}},required:['query']}},
+    {name:'scrape_website',description:'Fetch and extract text from a public website page with SSRF and redirect protections.',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
+    {name:'hunt_website',description:'Perform a passive defensive review of a public website page and save a report. Do not exploit or bypass controls.',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
+    {name:'audit_apk',description:'Run a static security inspection on an APK already uploaded to the owner private cloud. Provide its private storage path.',parameters:{type:'OBJECT',properties:{storage_path:{type:'STRING'}},required:['storage_path']}},
+    {name:'generate_blender_scene',description:'Generate a constrained 3D scene and animation using the temporary Blender cloud runner. This starts a compute job only when explicitly requested.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'}},required:['prompt']}},
     {name:'generate_image',description:'Generate an image and save it to the owner private cloud storage.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING',description:'Detailed image prompt'}},required:['prompt']}},
     {name:'generate_video',description:'Start a Grok Imagine video generation job. This uses paid xAI video credits. Only call when the owner explicitly asks to generate a video.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'},duration:{type:'INTEGER'},aspect_ratio:{type:'STRING'},resolution:{type:'STRING'}},required:['prompt']}},
     {name:'check_video_status',description:'Check a previously created Grok video job using its request ID and save completed video to cloud storage.',parameters:{type:'OBJECT',properties:{request_id:{type:'STRING'}},required:['request_id']}},
