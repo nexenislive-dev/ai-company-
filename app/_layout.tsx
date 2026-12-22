@@ -5,8 +5,7 @@ import { ActivityIndicator,View,Text,Pressable } from 'react-native';
 import { palette } from '../lib/ui';
 import { supabase } from '../lib/supabase';
 const tabs = [
-  ['index','Chat','chatbubbles'],['team','Team','people'],['tasks','Tasks','checkbox'],
-  ['terminal','Terminal','terminal'],['files','Files','folder'],['analytics','Analytics','stats-chart'],['deploy','Deploy','rocket']
+  ['index','Chat','chatbubbles']
 ] as const;
 export default function Layout() {
  const [ready,setReady]=useState(false),[authError,setAuthError]=useState('');
