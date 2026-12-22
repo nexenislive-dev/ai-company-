@@ -9,7 +9,7 @@
     "newArchEnabled": true,
     "plugins": [
       "expo-router",
-      "expo-document-picker",
+      "expo-document-picker",\n      "./plugins/withTermuxLoopback.js",
       [
         "react-native-audio-api",
         {
