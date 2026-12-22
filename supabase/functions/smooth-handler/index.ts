@@ -197,13 +197,62 @@ Deno.serve(async(req)=>{
     if(taskError)throw taskError;
     autoExecution={status:"running",task_id:task.id};
     await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Task accepted. The team is continuing the work in the background; progress and results will appear in this shared chat.");
+    const videoIntent=/(?:\b(?:generate|make|create|render|banao|bana|bana do)\b.{0,80}\b(?:video|clip|short|reel)\b|\b(?:video|clip|short|reel)\b.{0,80}\b(?:generate|make|create|banao|bana do)\b)/i.test(message);
+    const blenderIntent=/(?:\b(?:blender|3d scene|3d animation)\b.{0,100}\b(?:generate|create|render|make|banao|bana|kar|karo)\b|\b(?:generate|create|render|make|banao|bana|kar|karo)\b.{0,100}\b(?:blender|3d scene|3d animation)\b)/i.test(message);
+    const websiteUrl=message.match(/https?:\/\/[^\s<>"']+/i)?.[0]?.replace(/[),.;]+$/,"");
+    const websiteAuditIntent=!!websiteUrl&&/bug hunt|bug hunting|website audit|site audit|security audit/i.test(message);
     const backgroundWork=(async()=>{
+     const callInternal=async(action:string,payload:Record<string,unknown>={})=>{
+      const response=await fetch(url+"/functions/v1/smooth-handler",{method:"POST",headers:{"Authorization":"Bearer "+token,"apikey":anon,"Content-Type":"application/json"},body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(120000)});
+      const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error??(action+" failed"));return data;
+     };
      try{
-      const executionResponse=await fetch(url+"/functions/v1/smooth-handler",{method:"POST",headers:{"Authorization":"Bearer "+token,"apikey":anon,"Content-Type":"application/json"},body:JSON.stringify({action:"task.run",task_id:task.id}),signal:AbortSignal.timeout(135000)});
-      const executionData=await executionResponse.json();
-      if(!executionResponse.ok||!executionData.ok)throw new Error(executionData.error??"Autonomous task execution failed");
-      const pr=executionData.result?.github_pull_request?.url;
-      await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Execution completed. "+String(executionData.result?.summary??"")+" "+(pr?"Code changes are isolated in a GitHub review pull request: "+pr:"")+(executionData.result?.github_commit_error?" GitHub delivery issue: "+executionData.result.github_commit_error:""));
+      if(videoIntent){
+       const durationMatch=message.match(/\b(\d{1,2})\s*(?:sec|secs|second|seconds|s)\b/i),duration=durationMatch?Math.max(1,Math.min(15,Number(durationMatch[1]))):8;
+       const generated=await callInternal("media.video.generate",{prompt:message,duration,aspect_ratio:"9:16",resolution:"720p"});
+       await storeAgentMessage(db,ownerId,"AI Video Agent","Grok video generation started. The job is running in the background; request ID: "+generated.request_id+".");
+       let completed:any=null;
+       for(let attempt=0;attempt<12;attempt++){
+        await new Promise(resolve=>setTimeout(resolve,10000));
+        const status=await callInternal("media.video.status",{request_id:generated.request_id});
+        if(status.status==="done"){completed=status;break;}
+        if(status.status==="failed"||status.status==="expired")throw new Error("Grok video job "+status.status+": "+String(status.error??"No provider details"));
+       }
+       if(completed){
+        await db.from("tasks").update({status:"completed",result:JSON.stringify({type:"ai_video",request_id:generated.request_id,storage_path:completed.storage_path,url:completed.url}),updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
+        await storeAgentMessage(db,ownerId,"AI Video Agent","Video generation completed and the MP4 was saved to private Supabase Storage. "+(completed.url?"A temporary playback link is ready.":""));
+       }else{
+        await db.from("tasks").update({status:"running",result:JSON.stringify({type:"ai_video",request_id:generated.request_id,status:"pending"}),updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
+        await storeAgentMessage(db,ownerId,"AI Video Agent","The video is still rendering. It remains queued with request ID "+generated.request_id+"; check status later from Media.");
+       }
+      }else if(blenderIntent){
+       const generated=await callInternal("blender.generate",{prompt:message});
+       await storeAgentMessage(db,ownerId,"Blender Cloud Agent","The 3D scene plan is ready and the temporary Blender runner has started. Render ID: "+generated.render_id+".");
+       let completed:any=null;
+       for(let attempt=0;attempt<8;attempt++){
+        await new Promise(resolve=>setTimeout(resolve,12000));
+        const status=await callInternal("blender.status",{render_id:generated.render_id});
+        if(status.status==="completed"){completed=status;break;}
+        if(status.status==="failed")throw new Error(status.error??"Blender cloud render failed");
+       }
+       if(completed){
+        await db.from("tasks").update({status:"completed",result:JSON.stringify({type:"blender_animation",artifact:completed.artifact,url:completed.url}),updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
+        await storeAgentMessage(db,ownerId,"Blender Cloud Agent","Blender animation finished and is saved in private Supabase Storage. A temporary playback link is ready.");
+       }else{
+        await db.from("tasks").update({status:"running",result:JSON.stringify({type:"blender_animation",render_id:generated.render_id,status:"rendering"}),updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
+        await storeAgentMessage(db,ownerId,"Blender Cloud Agent","The Blender render is still running in the temporary cloud runner. Render ID: "+generated.render_id+".");
+       }
+      }else if(websiteAuditIntent){
+       const report=await callInternal("website.audit",{url:websiteUrl});
+       await db.from("tasks").update({status:"completed",result:JSON.stringify({type:"website_security_review",target:report.target,analysis:report.analysis,report_url:report.report_url}),updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
+       await storeAgentMessage(db,ownerId,"Website Security Agent","Passive website review completed for "+report.target+". The evidence-based report is saved in private cloud storage.");
+      }else{
+       const executionResponse=await fetch(url+"/functions/v1/smooth-handler",{method:"POST",headers:{"Authorization":"Bearer "+token,"apikey":anon,"Content-Type":"application/json"},body:JSON.stringify({action:"task.run",task_id:task.id}),signal:AbortSignal.timeout(135000)});
+       const executionData=await executionResponse.json();
+       if(!executionResponse.ok||!executionData.ok)throw new Error(executionData.error??"Autonomous task execution failed");
+       const pr=executionData.result?.github_pull_request?.url;
+       await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Execution completed. "+String(executionData.result?.summary??"")+" "+(pr?"Code changes are isolated in a GitHub review pull request: "+pr:"")+(executionData.result?.github_commit_error?" GitHub delivery issue: "+executionData.result.github_commit_error:""));
+      }
      }catch(e){
       const reason=String(e instanceof Error?e.message:e).slice(0,500);
       await db.from("tasks").update({status:"failed",result:"Background execution failed: "+reason,updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
