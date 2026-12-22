@@ -29,7 +29,11 @@ def main():
     if not 2 <= duration <= 10 or fps not in (24, 30): fail("Duration must be 2-10 seconds and FPS 24 or 30")
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
     scene = bpy.context.scene
-    try:\n        scene.render.engine = "BLENDER_EEVEE_NEXT"\n    except TypeError:\n        scene.render.engine = "BLENDER_EEVEE"\n    scene.render.resolution_x = 1280; scene.render.resolution_y = 720; scene.render.resolution_percentage = 100
+    try:
+        scene.render.engine = "BLENDER_EEVEE_NEXT"
+    except TypeError:
+        scene.render.engine = "BLENDER_EEVEE"
+    scene.render.resolution_x = 1280; scene.render.resolution_y = 720; scene.render.resolution_percentage = 100
     scene.render.fps = fps; scene.frame_start = 1; scene.frame_end = duration * fps
     scene.world.color = (0.035, 0.045, 0.07)
     for index, item in enumerate(objects):
@@ -69,7 +73,11 @@ def main():
     area("Key Light", (4,-4,8), 1600, 6); area("Fill Light", (-5,-2,4), 900, 5); area("Rim Light", (0,5,6), 1300, 4)
     scene.render.image_settings.file_format = "FFMPEG"; scene.render.ffmpeg.format = "MPEG4"; scene.render.ffmpeg.codec = "H264"; scene.render.ffmpeg.constant_rate_factor = "MEDIUM"; scene.render.filepath = args.output
     scene.render.threads_mode = "FIXED"; scene.render.threads = 2
-    try:\n        scene.view_settings.view_transform = "AgX"\n    except TypeError:\n        scene.view_settings.view_transform = "Standard"\n    bpy.ops.render.render(animation=True)
+    try:
+        scene.view_settings.view_transform = "AgX"
+    except TypeError:
+        scene.view_settings.view_transform = "Standard"
+    bpy.ops.render.render(animation=True)
     output = Path(args.output)
     if not output.exists() or output.stat().st_size < 1024: fail("Render output missing or too small")
     print(json.dumps({"ok": True, "output": str(output), "bytes": output.stat().st_size, "frames": scene.frame_end}))
