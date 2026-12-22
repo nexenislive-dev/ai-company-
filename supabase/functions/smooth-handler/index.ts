@@ -3,9 +3,9 @@ import JSZip from "jszip";
 const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 const json = (body: unknown, status=200) => new Response(JSON.stringify(body), { status, headers:{...cors,"Content-Type":"application/json"} });
 const providers = [
- {name:"groq",key:"AI_KEY_1",url:"https://api.groq.com/openai/v1/chat/completions",model:Deno.env.get("GROQ_MODEL")??"llama-3.3-70b-versatile",fallbackModels:["llama-3.3-70b-versatile","openai/gpt-oss-120b"]},
+ {name:"groq",key:"AI_KEY_1",url:"https://api.groq.com/openai/v1/chat/completions",model:Deno.env.get("GROQ_MODEL")??"llama-3.1-8b-instant",fallbackModels:["llama-3.1-8b-instant","llama-3.3-70b-versatile","openai/gpt-oss-20b"]},
  {name:"openrouter",key:"AI_KEY_2",url:"https://openrouter.ai/api/v1/chat/completions",model:Deno.env.get("OPENROUTER_MODEL")??"openai/gpt-4o-mini"},
- {name:"gemini",key:"AI_KEY_3",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:Deno.env.get("GEMINI_MODEL")??"gemini-2.5-flash",fallbackModels:["gemini-2.5-flash"]},
+ {name:"gemini",key:"AI_KEY_3",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:(Deno.env.get("GEMINI_MODEL")??"gemini-3.8-flash")==="gemini-2.5-flash"?"gemini-3.8-flash":(Deno.env.get("GEMINI_MODEL")??"gemini-3.8-flash"),fallbackModels:["gemini-3.8-flash","gemini-3.5-flash-lite"]},
  {name:"claude",key:"AI_KEY_4",url:Deno.env.get("AI_PROVIDER_4_URL")??"https://api.anthropic.com/v1/messages",model:Deno.env.get("AI_PROVIDER_4_MODEL")??"claude-sonnet-4-5"},
  {name:"deepseek",key:"AI_KEY_5",url:Deno.env.get("AI_PROVIDER_5_URL")??"https://api.deepseek.com/chat/completions",model:Deno.env.get("AI_PROVIDER_5_MODEL")??"deepseek-flash",fallbackModels:["deepseek-flash","deepseek-chat"]}
 ];
@@ -43,16 +43,21 @@ async function askAI(messages:Msg[],preferredIndex=0) {
 async function testProvider(p:any){
  const key=Deno.env.get(p.key);if(!key)return {name:p.name,configured:false,ok:false,error:"Secret missing"};
  const started=Date.now(),claude=p.name==="claude";
- try{
-  const headers:Record<string,string>=claude?{"x-api-key":key,"anthropic-version":"2023-06-01","Content-Type":"application/json"}:{"Authorization":"Bearer "+key,"Content-Type":"application/json"};
-  const messages=[{role:"user",content:"Reply with exactly OK."}];
-  const payload=claude?{model:p.model,max_tokens:16,messages,temperature:0}:{model:p.model,messages,temperature:0,max_tokens:16};
-  const response=await fetch(p.url,{method:"POST",headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)});
-  const raw=await response.text();let data:any={};try{data=JSON.parse(raw);}catch{}
-  if(!response.ok)return {name:p.name,configured:true,ok:false,model:p.model,latency_ms:Date.now()-started,error:String(data.error?.message??data.message??("HTTP "+response.status)).slice(0,240)};
-  const content=claude?(data.content??[]).map((part:any)=>part.text??"").join("\n"):data.choices?.[0]?.message?.content;
-  return {name:p.name,configured:true,ok:typeof content==="string"&&!!content.trim(),model:p.model,latency_ms:Date.now()-started,error:content?"": "Provider returned an empty response"};
- }catch(e){return {name:p.name,configured:true,ok:false,model:p.model,latency_ms:Date.now()-started,error:String(e).slice(0,240)};}
+ const models=[...new Set([p.model,...(p.fallbackModels??[])])],attempts:any[]=[];
+ for(const model of models){
+  try{
+   const headers:Record<string,string>=claude?{"x-api-key":key,"anthropic-version":"2023-06-01","Content-Type":"application/json"}:{"Authorization":"Bearer "+key,"Content-Type":"application/json"};
+   const messages=[{role:"user",content:"Reply with exactly OK."}];
+   const payload=claude?{model,max_tokens:16,messages,temperature:0}:{model,messages,temperature:0,max_tokens:16};
+   const response=await fetch(p.url,{method:"POST",headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)});
+   const raw=await response.text();let data:any={};try{data=JSON.parse(raw);}catch{}
+   if(!response.ok){const error=String(data.error?.message??data.message??("HTTP "+response.status)).slice(0,240);attempts.push({model,status:response.status,error});if(response.status===401||response.status===402||response.status===403)break;continue;}
+   const content=claude?(data.content??[]).map((part:any)=>part.text??"").join("\n"):data.choices?.[0]?.message?.content;
+   if(typeof content==="string"&&content.trim())return {name:p.name,configured:true,ok:true,model,latency_ms:Date.now()-started,attempts};
+   attempts.push({model,error:"Provider returned an empty response"});
+  }catch(e){attempts.push({model,error:String(e).slice(0,240)});}
+ }
+ return {name:p.name,configured:true,ok:false,model:p.model,latency_ms:Date.now()-started,error:attempts.map(x=>x.model+": "+(x.error??("HTTP "+x.status))).join(" | "),attempts};
 }
 async function searchPublicGitHub(query:string){
  try{
