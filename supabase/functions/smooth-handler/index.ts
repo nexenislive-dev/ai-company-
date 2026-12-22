@@ -190,41 +190,31 @@ Deno.serve(async(req)=>{
      shared.push({role:"assistant",content:agent.name+" ("+response.provider+") in shared company chat:\n"+response.content});
     }catch(e){failed.push(agent.name+": "+String(e instanceof Error?e.message:e).slice(0,250));}
    }
-   if(discussion.length>0){
-    const roundOne=discussion.map((x:any)=>x.name+" ["+x.provider+"]:\n"+x.content).join("\n\n");
-    const roundTwo:any[]=[];
-    for(let index=0;index<discussion.length;index++){
-     const first=discussion[index];
-     const agent=agents.find((a:any)=>a.name===first.name);
-     if(!agent)continue;
-     try{
-      const prompt="You are "+agent.name+", a fully capable general-purpose agent. This is discussion round TWO. Read the owner's request, the complete first-round analysis from all colleagues, and the other second-round messages already written. Directly respond to colleagues: agree with reasons, challenge errors, add missing work, and coordinate a concrete execution plan. You are not restricted by your historical role. Do not repeat your first answer. Use available capabilities honestly; never claim external actions were performed unless verified.\n\nFirst-round discussion:\n"+roundOne+"\n\nSecond-round discussion so far:\n"+roundTwo.map((x:any)=>x.name+": "+x.content).join("\n\n")+"\n\nPublic GitHub research (verify before use): "+githubContext;
-      const response=await askAI([{role:"system",content:prompt},...shared],(index+1)%providers.length);
-      await storeAgentMessage(db,ownerId,agent.name+" — Discussion",response.content);
-      roundTwo.push({name:agent.name,provider:response.provider,content:response.content});
-     }catch(e){failed.push(agent.name+" discussion round: "+String(e instanceof Error?e.message:e).slice(0,180));}
-    }
-    discussion.push(...roundTwo.map((x:any)=>({...x,role:"generalist"})));
-   }
-   if(!discussion.length)return json({ok:false,error:"All four specialist agents failed. "+failed.join(" | ")},502);
    let autoExecution:any=null;
    const executionIntent=/(?:\b(?:please|can you|could you|go ahead|do this|make it|build it|fix it|create it|implement it|run it|test it|deploy it|add it|remove it|generate it|scan it|audit it|open it|inspect it)\b|\b(?:kar|karo|karna|karde|kar de|bana|banao|bana do|thik kar|jod do|add kar|dekh le|khol do)\b)/i.test(message);
    if(executionIntent){
-    try{
-     const {data:task,error:taskError}=await db.from("tasks").insert({owner_id:ownerId,title:message.slice(0,100),description:message,status:"queued"}).select().single();
-     if(taskError)throw taskError;
-     const executionResponse=await fetch(url+"/functions/v1/smooth-handler",{method:"POST",headers:{"Authorization":"Bearer "+token,"apikey":anon,"Content-Type":"application/json"},body:JSON.stringify({action:"task.run",task_id:task.id}),signal:AbortSignal.timeout(110000)});
-     const executionData=await executionResponse.json();
-     if(!executionResponse.ok||!executionData.ok)throw new Error(executionData.error??"Autonomous task execution failed");
-     autoExecution={status:"completed",task_id:task.id,result:executionData.result??null};
-     const pr=executionData.result?.github_pull_request?.url;
-     await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Execution completed. "+String(executionData.result?.summary??"")+" "+(pr?"Code changes are isolated in a GitHub review pull request: "+pr:"")+(executionData.result?.github_commit_error?" GitHub delivery issue: "+executionData.result.github_commit_error:""));
-    }catch(e){
-     autoExecution={status:"failed",error:String(e instanceof Error?e.message:e).slice(0,500)};
-     await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Execution could not be completed: "+autoExecution.error);
-    }
+    const {data:task,error:taskError}=await db.from("tasks").insert({owner_id:ownerId,title:message.slice(0,100),description:message,status:"queued"}).select().single();
+    if(taskError)throw taskError;
+    autoExecution={status:"running",task_id:task.id};
+    await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Task accepted. The team is continuing the work in the background; progress and results will appear in this shared chat.");
+    const backgroundWork=(async()=>{
+     try{
+      const executionResponse=await fetch(url+"/functions/v1/smooth-handler",{method:"POST",headers:{"Authorization":"Bearer "+token,"apikey":anon,"Content-Type":"application/json"},body:JSON.stringify({action:"task.run",task_id:task.id}),signal:AbortSignal.timeout(135000)});
+      const executionData=await executionResponse.json();
+      if(!executionResponse.ok||!executionData.ok)throw new Error(executionData.error??"Autonomous task execution failed");
+      const pr=executionData.result?.github_pull_request?.url;
+      await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Execution completed. "+String(executionData.result?.summary??"")+" "+(pr?"Code changes are isolated in a GitHub review pull request: "+pr:"")+(executionData.result?.github_commit_error?" GitHub delivery issue: "+executionData.result.github_commit_error:""));
+     }catch(e){
+      const reason=String(e instanceof Error?e.message:e).slice(0,500);
+      await db.from("tasks").update({status:"failed",result:"Background execution failed: "+reason,updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
+      await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Background task could not be completed: "+reason);
+     }
+    })();
+    const runtime=(globalThis as any).EdgeRuntime;
+    if(typeof runtime?.waitUntil==="function")runtime.waitUntil(backgroundWork);
+    else await backgroundWork;
    }
-   const leaderPrompt="You are Company Leader, the fifth fully capable general-purpose AI participant in the owner's shared company chat. Autonomous execution result: "+(autoExecution?JSON.stringify({status:autoExecution.status,summary:autoExecution.result?.summary,github_pull_request:autoExecution.result?.github_pull_request,error:autoExecution.error}):"No execution command was detected; answer conversationally.")+".  You can personally perform any task in any field, including coding, debugging, research, analysis, security, testing, self-repair, design, writing, business, and automation. Never present yourself as limited to a coordinator role or any specialty. Automatically consider public GitHub repositories when useful. Public repository search results for this task: "+githubContext+". Verify license and security before reuse; do not claim integration without actual changes. Read the owner's request and all four colleagues' messages. Contribute your own independent expert reasoning, challenge or correct them where needed, resolve disagreements, and personally carry out any work that can be done with the available capabilities. Do not only summarize or delegate. Give the owner a clear, actionable progress/result response without source code, diffs, raw JSON or terminal output. Never claim tools were executed, tests passed, or deployment happened unless verified. Disclose any unavailable capability or failed participant.\n\nAll four colleague contributions:\n"+discussion.map((x:any,i:number)=>(i+1)+". "+x.name+" ["+x.provider+"]:\n"+x.content).join("\n\n")+"\n\nFailed participants: "+failed.join("; ");
+   const leaderPrompt="You are Company Leader, the fifth fully capable general-purpose AI participant in the owner's shared company chat. Autonomous execution status: "+(autoExecution?JSON.stringify(autoExecution):"No execution command was detected; answer conversationally.")+".  You can personally perform any task in any field, including coding, debugging, research, analysis, security, testing, self-repair, design, writing, business, and automation. Never present yourself as limited to a coordinator role or any specialty. Automatically consider public GitHub repositories when useful. Public repository search results for this task: "+githubContext+". Verify license and security before reuse; do not claim integration without actual changes. Read the owner's request and all four colleagues' messages. Contribute your own independent expert reasoning, challenge or correct them where needed, resolve disagreements, and personally carry out any work that can be done with the available capabilities. Do not only summarize or delegate. Give the owner a clear, actionable progress/result response without source code, diffs, raw JSON or terminal output. Never claim tools were executed, tests passed, or deployment happened unless verified. Disclose any unavailable capability or failed participant.\n\nAll four colleague contributions:\n"+discussion.map((x:any,i:number)=>(i+1)+". "+x.name+" ["+x.provider+"]:\n"+x.content).join("\n\n")+"\n\nFailed participants: "+failed.join("; ");
    const final=await askAI([{role:"system",content:leaderPrompt},...shared],4);
    await storeAgentMessage(db,ownerId,"Company Leader",final.content);
    return json({ok:true,reply:final.content,provider:final.provider,agents:discussion.length+1,participants:[...discussion,{name:"Company Leader",role:"leader",provider:final.provider,content:final.content}],discussion,failed_agents:failed,mode:"shared_group_chat",rounds:2});
