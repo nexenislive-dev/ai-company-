@@ -418,11 +418,38 @@ Deno.serve(async(req)=>{
     if([...item.location,...item.scale,...item.rotation].some((v:any)=>!Number.isFinite(Number(v)))||item.location.some((v:any)=>Math.abs(Number(v))>20)||item.scale.some((v:any)=>Math.abs(Number(v))<0.05||Math.abs(Number(v))>8))return json({ok:false,error:"Scene transform outside safe bounds"},422);
    }
    const serialized=JSON.stringify(plan);if(serialized.length>50000)return json({ok:false,error:"Scene plan exceeds cloud runner input limit"},413);
-   const dispatch=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/blender-cloud-render.yml/dispatches",{method:"POST",headers:{"Authorization":"Bearer "+githubToken,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"AI-Company-Ultimate"},body:JSON.stringify({ref:"main",inputs:{owner_id:ownerId,scene_plan:serialized}}),signal:AbortSignal.timeout(20000)});
+   const renderId=crypto.randomUUID(),outputPath=ownerId+"/blender/generated/"+renderId+".mp4";
+   const {data:upload,error:uploadError}=await db.storage.from("company-files").createSignedUploadUrl(outputPath);
+   if(uploadError||!upload?.token)throw uploadError??new Error("Could not create a one-time private storage upload token");
+   const dispatch=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/blender-cloud-render.yml/dispatches",{method:"POST",headers:{"Authorization":"Bearer "+githubToken,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"AI-Company-Ultimate"},body:JSON.stringify({ref:"main",inputs:{owner_id:ownerId,scene_plan:serialized,render_id:renderId,output_path:outputPath,upload_token:upload.token}}),signal:AbortSignal.timeout(20000)});
    if(!dispatch.ok)return json({ok:false,error:"GitHub could not start the temporary Blender runner",details:(await dispatch.text()).slice(0,500),hint:"GITHUB_TOKEN must have Actions: write permission."},502);
-   const statusMessage="Blender scene plan accepted and temporary cloud render queued. Results will be saved to private Supabase Storage; no always-on Blender server is used.";
-   await storeAgentMessage(db,ownerId,"Blender Cloud Runner",statusMessage);
-   return json({ok:true,status:"queued",title:String(plan.title??"Generated Blender scene"),objects:plan.objects.length,duration_seconds:plan.duration_seconds,fps:plan.fps,provider:planning.provider,storage:"private Supabase company-files",execution:"ephemeral GitHub Actions runner"});
+   await storeAgentMessage(db,ownerId,"Blender Cloud Runner","3D scene planned. Temporary Blender runner queued; it will upload the animation to private Supabase Storage.");
+   return json({ok:true,status:"queued",render_id:renderId,title:String(plan.title??"Generated Blender scene"),objects:plan.objects.length,duration_seconds:plan.duration_seconds,fps:plan.fps,provider:planning.provider,storage:"private Supabase company-files",execution:"ephemeral GitHub Actions runner"});
+  }
+  if(action==="blender.status"){
+   const renderId=String(body.render_id??"").trim();
+   if(!/^[0-9a-f-]{36}$/i.test(renderId))return json({ok:false,error:"Valid render_id is required"},400);
+   const outputPath=ownerId+"/blender/generated/"+renderId+".mp4",artifactName="Blender animation "+renderId+".mp4";
+   const {data:existing,error:existingError}=await db.from("company_artifacts").select("id,name,storage_path,size_bytes").eq("owner_id",ownerId).eq("kind","blender_animation").eq("storage_path",outputPath).maybeSingle();
+   if(existingError)throw existingError;
+   if(existing){const {data:signed,error}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(error)throw error;return json({ok:true,status:"completed",artifact:existing,url:signed.signedUrl});}
+   const githubToken=Deno.env.get("GITHUB_TOKEN");if(!githubToken)return json({ok:false,error:"GITHUB_TOKEN is not configured"},503);
+   const response=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/blender-cloud-render.yml/runs?event=workflow_dispatch&per_page=30",{headers:{"Authorization":"Bearer "+githubToken,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"AI-Company-Ultimate"},signal:AbortSignal.timeout(15000)});
+   if(!response.ok)return json({ok:false,error:"Could not check Blender cloud job status",details:(await response.text()).slice(0,300)},502);
+   const runs=await response.json();const run=(runs.workflow_runs??[]).find((x:any)=>String(x.display_title??"").includes(renderId));
+   if(!run)return json({ok:true,status:"queued",detail:"GitHub runner is starting."});
+   if(run.status!=="completed")return json({ok:true,status:run.status??"queued",detail:"Blender scene is rendering in temporary cloud compute."});
+   if(run.conclusion!=="success")return json({ok:false,status:"failed",error:"Blender cloud render failed. Open the job report for the failure reason.",run_url:run.html_url},200);
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);
+   if(signedError)return json({ok:false,status:"upload_missing",error:"Render finished but the private output file is not yet available."},502);
+   const {data:metadata,error:metadataError}=await db.storage.from("company-files").list(ownerId+"/blender/generated",{search:renderId});
+   if(metadataError)throw metadataError;
+   const file=metadata?.find((x:any)=>x.name===renderId+".mp4");
+   const size=Number(file?.metadata?.size??0);
+   const {data:artifact,error:artifactError}=await db.from("company_artifacts").insert({owner_id:ownerId,name:artifactName,kind:"blender_animation",storage_path:outputPath,mime_type:"video/mp4",size_bytes:size}).select().single();
+   if(artifactError&&artifactError.code!=="23505")throw artifactError;
+   const {data:finalSigned,error:finalError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(finalError)throw finalError;
+   return json({ok:true,status:"completed",artifact:artifact??{name:artifactName,storage_path:outputPath,size_bytes:size},url:finalSigned.signedUrl,run_url:run.html_url});
   }
   if(action==="blender.render"){
    const storagePath=String(body.storage_path??"");const width=Number(body.width??1280),height=Number(body.height??720),frame=Number(body.frame??1);
