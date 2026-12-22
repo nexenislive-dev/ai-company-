@@ -396,6 +396,45 @@ Deno.serve(async(req)=>{
    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(path,3600);if(signedError)throw signedError;
    return json({ok:true,path,url:signed.signedUrl,provider:model,mime_type:mime,size_bytes:bytes.length});
   }
+  if(action==="media.video.generate"){
+   const key=Deno.env.get("AI_KEY_1");if(!key)return json({ok:false,error:"AI_KEY_1 Grok secret is missing"},503);
+   const prompt=String(body.prompt??"").trim();if(!prompt||prompt.length>4000)return json({ok:false,error:"Video prompt is empty or exceeds 4000 characters"},400);
+   const duration=Number(body.duration??8),aspect=String(body.aspect_ratio??"9:16"),resolution=String(body.resolution??"720p");
+   const ratios=["1:1","16:9","9:16","4:3","3:4","3:2","2:3","21:9","5:2"];
+   if(!Number.isInteger(duration)||duration<1||duration>15||!ratios.includes(aspect)||!["480p","720p","1080p"].includes(resolution))return json({ok:false,error:"Invalid duration, aspect ratio, or resolution"},400);
+   const payload:any={model:"grok-imagine-video-1.5",prompt,duration,aspect_ratio:aspect,resolution,storage_options:{filename:"ai-company-"+crypto.randomUUID()+".mp4",public_url:true}};
+   const imageBase64=String(body.image_base64??"");const imageMime=String(body.image_mime_type??"image/jpeg");
+   if(imageBase64){
+    if(imageBase64.length>16000000||!["image/png","image/jpeg","image/webp"].includes(imageMime))return json({ok:false,error:"Reference image must be PNG/JPEG/WEBP and under 12MB"},400);
+    const imageBytes=Uint8Array.from(atob(imageBase64),(c)=>c.charCodeAt(0));const inputPath=ownerId+"/video-inputs/"+crypto.randomUUID()+"."+(imageMime==="image/png"?"png":imageMime==="image/webp"?"webp":"jpg");
+    const {error:inputError}=await db.storage.from("company-files").upload(inputPath,imageBytes,{contentType:imageMime,upsert:false});if(inputError)throw inputError;
+    const {data:signedInput,error:signedInputError}=await db.storage.from("company-files").createSignedUrl(inputPath,900);if(signedInputError)throw signedInputError;
+    payload.image={url:signedInput.signedUrl};
+   }
+   const response=await fetch("https://api.grok.com/v1/videos/generations",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
+   const result=await response.json();if(!response.ok)return json({ok:false,error:"Grok video generation request failed",details:String(result.error?.message??result.message??("HTTP "+response.status)).slice(0,500)},502);
+   if(!result.request_id)return json({ok:false,error:"Grok did not return a video request ID"},502);
+   return json({ok:true,request_id:result.request_id,status:"pending",provider:"grok-imagine-video-1.5",duration,aspect_ratio:aspect,resolution,has_reference_image:!!imageBase64});
+  }
+  if(action==="media.video.status"){
+   const key=Deno.env.get("AI_KEY_1");if(!key)return json({ok:false,error:"AI_KEY_1 Grok secret is missing"},503);
+   const requestId=String(body.request_id??"").trim();if(!/^[A-Za-z0-9_-]{8,160}$/.test(requestId))return json({ok:false,error:"Invalid video request ID"},400);
+   const artifactName="AI video "+requestId+".mp4";
+   const {data:existing,error:existingError}=await db.from("company_artifacts").select("storage_path").eq("owner_id",ownerId).eq("kind","ai_video").eq("name",artifactName).maybeSingle();if(existingError)throw existingError;
+   if(existing?.storage_path){const {data:saved,error:savedError}=await db.storage.from("company-files").createSignedUrl(existing.storage_path,3600);if(savedError)throw savedError;return json({ok:true,status:"done",url:saved.signedUrl,storage_path:existing.storage_path,saved:true});}
+   const response=await fetch("https://api.grok.com/v1/videos/"+encodeURIComponent(requestId),{headers:{"Authorization":"Bearer "+key},signal:AbortSignal.timeout(25000)});
+   const result=await response.json();if(!response.ok)return json({ok:false,error:"Grok video status check failed",details:String(result.error?.message??result.message??("HTTP "+response.status)).slice(0,500)},502);
+   if(result.status!=="done")return json({ok:true,status:result.status??"pending",progress:result.progress??null,error:result.error??null});
+   const videoUrl=String(result.video?.url??result.video?.file_output?.public_url??"");if(!videoUrl)return json({ok:false,error:"Grok marked the video done but returned no downloadable URL"},502);
+   const videoResponse=await fetch(videoUrl,{signal:AbortSignal.timeout(90000)});if(!videoResponse.ok)return json({ok:false,error:"Could not download generated video",details:"HTTP "+videoResponse.status},502);
+   const contentType=videoResponse.headers.get("content-type")??"video/mp4";if(!contentType.includes("video/"))return json({ok:false,error:"Grok output URL did not return a video file"},502);
+   const videoBytes=new Uint8Array(await videoResponse.arrayBuffer());if(videoBytes.length<1024||videoBytes.length>120000000)return json({ok:false,error:"Generated video is empty or exceeds the 120MB storage limit"},413);
+   const outputPath=ownerId+"/generated-videos/"+requestId+".mp4";
+   const {error:uploadError}=await db.storage.from("company-files").upload(outputPath,videoBytes,{contentType:"video/mp4",upsert:true});if(uploadError)throw uploadError;
+   const {error:artifactError}=await db.from("company_artifacts").insert({owner_id:ownerId,name:artifactName,kind:"ai_video",storage_path:outputPath,mime_type:"video/mp4",size_bytes:videoBytes.length});if(artifactError)throw artifactError;
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(signedError)throw signedError;
+   return json({ok:true,status:"done",url:signed.signedUrl,storage_path:outputPath,size_bytes:videoBytes.length,saved:true});
+  }
   if(action==="media.analyze"){
    const key=Deno.env.get("AI_KEY_3");if(!key)return json({error:"AI_KEY_3 Gemini secret is missing"},503);
    const base64=String(body.base64??"");const mime=String(body.mime_type??"application/octet-stream");
