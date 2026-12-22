@@ -4,6 +4,23 @@ import {AudioRecorder,AudioContext,AudioManager} from 'react-native-audio-api';
 import {Screen,Heading,Card,Muted,styles} from '../components/Screen';
 import {runCompanyAction} from '../lib/ai';
 import {palette} from '../lib/ui';
+async function executeVoiceTool(name:string,args:any){
+ let result:any;
+ switch(name){
+  case 'search_web': result=await runCompanyAction('tools.search',{query:String(args.query??'')});break;
+  case 'generate_image': result=await runCompanyAction('media.generate',{prompt:String(args.prompt??'')});break;
+  case 'generate_video': result=await runCompanyAction('media.video.generate',{prompt:String(args.prompt??''),duration:Number(args.duration??8),aspect_ratio:String(args.aspect_ratio??'9:16'),resolution:String(args.resolution??'720p')});break;
+  case 'check_video_status': result=await runCompanyAction('media.video.status',{request_id:String(args.request_id??'')});break;
+  case 'execute_code': result=await runCompanyAction('tools.execute',{language:String(args.language??'python'),code:String(args.code??''),stdin:String(args.stdin??'')});break;
+  case 'execute_task': {
+   const created:any=await runCompanyAction('task.create_and_orchestrate',{title:String(args.title??'Voice requested task'),description:String(args.description??'')});
+   if(!created.task_id)throw new Error(created.error??'Task could not be queued');
+   result=await runCompanyAction('task.run',{task_id:created.task_id});break;
+  }
+  default: throw new Error('This voice tool is not allowed');
+ }
+ return JSON.stringify(result).slice(0,12000);
+}
 function resample(samples:Float32Array,sourceRate:number,targetRate:number){if(sourceRate===targetRate)return samples;const length=Math.max(1,Math.floor(samples.length*targetRate/sourceRate));const out=new Float32Array(length);for(let i=0;i<length;i++){const pos=i*sourceRate/targetRate,left=Math.floor(pos),right=Math.min(samples.length-1,left+1),fraction=pos-left;out[i]=samples[left]*(1-fraction)+samples[right]*fraction;}return out;}
 function pcm16Base64(samples:Float32Array){
  const pcm=new Int16Array(samples.length);
@@ -41,12 +58,29 @@ export default function Voice(){
    setStatus('Connecting to Gemini Live...');
    const ws=new WebSocket(token.websocket_url+'?access_token='+encodeURIComponent(token.token));socket.current=ws;
    ws.onopen=()=>{
-    ws.send(JSON.stringify({setup:{model:token.model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}}}},inputAudioTranscription:{},outputAudioTranscription:{},systemInstruction:{parts:[{text:'You are AI Company Ultimate, a senior-level multilingual voice assistant and operating partner. Always reply in the same language and mix of languages the owner uses, including natural Hindi, Hinglish, and English code-switching. Speak clearly and naturally, keep spoken answers concise unless asked for detail, and help with advanced research, software engineering, debugging, architecture, media, video, voice, 3D, automation, and project execution. Ask one focused clarification only when essential. Never claim a tool action, file change, test, or deployment happened unless confirmed. If a request needs tools unavailable in this voice session, say so plainly and direct the owner to the relevant in-app workflow.'}]}}}));
+    ws.send(JSON.stringify({setup:{model:token.model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}}}},inputAudioTranscription:{},outputAudioTranscription:{},tools:[{function_declarations:[
+    {name:'search_web',description:'Search the public web for current information. Use when the owner asks to research or find information.',parameters:{type:'OBJECT',properties:{query:{type:'STRING',description:'Search query'}},required:['query']}},
+    {name:'generate_image',description:'Generate an image and save it to the owner private cloud storage.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING',description:'Detailed image prompt'}},required:['prompt']}},
+    {name:'generate_video',description:'Start a Grok Imagine video generation job. This uses paid xAI video credits. Only call when the owner explicitly asks to generate a video.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'},duration:{type:'INTEGER'},aspect_ratio:{type:'STRING'},resolution:{type:'STRING'}},required:['prompt']}},
+    {name:'check_video_status',description:'Check a previously created Grok video job using its request ID and save completed video to cloud storage.',parameters:{type:'OBJECT',properties:{request_id:{type:'STRING'}},required:['request_id']}},
+    {name:'execute_code',description:'Execute a short code snippet in the remote sandbox and return stdout/stderr.',parameters:{type:'OBJECT',properties:{language:{type:'STRING'},code:{type:'STRING'},stdin:{type:'STRING'}},required:['language','code']}},
+    {name:'execute_task',description:'Create and actually execute a multi-step task using the company AI agents. Use only when the owner explicitly asks you to perform work.',parameters:{type:'OBJECT',properties:{title:{type:'STRING'},description:{type:'STRING'}},required:['title','description']}}
+   ]}],systemInstruction:{parts:[{text:'You are AI Company Ultimate, a senior-level multilingual voice assistant and operating partner. Always reply in the same language and mix of languages the owner uses, including natural Hindi, Hinglish, and English code-switching. Speak clearly and naturally, keep spoken answers concise unless asked for detail, and help with advanced research, software engineering, debugging, architecture, media, video, voice, 3D, automation, and project execution. Ask one focused clarification only when essential. Never claim a tool action, file change, test, or deployment happened unless confirmed. If a request needs tools unavailable in this voice session, say so plainly and direct the owner to the relevant in-app workflow.'}]}}}));
    };
    ws.onmessage=(event)=>{
     try{
      const message=JSON.parse(String(event.data));
      if(message.setupComplete){ready.current=true;setStatus('Live · microphone streaming');void audioContext.resume();void audioRecorder.start().catch(error=>{setStatus(String(error));void stop();});return;}
+     if(message.toolCall?.functionCalls?.length){
+      void (async()=>{
+       const responses=[];
+       for(const call of message.toolCall.functionCalls){
+        try{const output=await executeVoiceTool(String(call.name??''),call.args??{});responses.push({id:call.id,name:call.name,response:{result:output}});}
+        catch(error){responses.push({id:call.id,name:call.name,response:{error:String(error instanceof Error?error.message:error).slice(0,1000)}});}
+       }
+       if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({toolResponse:{functionResponses:responses}}));
+      })();
+     }
      const content=message.serverContent;
      if(content?.interrupted){queue.current?.clearBuffers();return;}
      if(content?.inputTranscription?.text)setTranscript(v=>v+'\nYou: '+content.inputTranscription.text);
