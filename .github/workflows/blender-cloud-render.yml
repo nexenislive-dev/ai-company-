@@ -52,7 +52,10 @@ jobs:
           assert 1 <= len(plan["objects"]) <= 40
           Path("/tmp/scene-plan.json").write_text(json.dumps(plan))
           Path("/tmp/owner-id").write_text(owner)
-          Path("/tmp/render-id").write_text(os.environ["RENDER_ID"])\n          output=os.environ["OUTPUT_PATH"]\n          assert output.startswith(owner+"/blender/generated/") and output.endswith(".mp4")
+          Path("/tmp/render-id").write_text(os.environ["RENDER_ID"])
+          uuid.UUID(os.environ["RENDER_ID"])
+          output=os.environ["OUTPUT_PATH"]
+          assert output.startswith(owner+"/blender/generated/") and output.endswith(".mp4")
           PY
       - name: Render scene and animation
         run: |
