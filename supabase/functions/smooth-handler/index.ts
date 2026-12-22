@@ -56,7 +56,7 @@ async function ensureAgents(db:any,ownerId:string){
  const current=existing??[];
  const missing=defaults.filter((seed:any)=>seed.is_owner?!current.some((a:any)=>a.is_owner):!current.some((a:any)=>!a.is_owner&&a.role===seed.role));
  if(missing.length){
-  const {error:insertError}=await db.from("agents").insert(missing.map((a:any)=>({...a,owner_id:ownerId,status:"active",score:a.score??70})));
+  const {error:insertError}=await db.from("agents").insert(missing.map((a:any)=>({...a,is_owner:a.is_owner===true,is_leader:a.is_leader===true,owner_id:ownerId,status:"active",score:a.score??70})));
   if(insertError)throw insertError;
  }
  const {data:agents,error:e}=await db.from("agents").select("*").eq("owner_id",ownerId).neq("status","fired").order("score",{ascending:false});
@@ -134,7 +134,7 @@ Deno.serve(async(req)=>{
   if(action==="agents.list"){const agents=await ensureAgents(db,ownerId);return json({agents});}
   if(action==="agents.create"){
    const name=String(body.name??"").trim();if(!name)return json({error:"Agent name required"},400);
-   const {data,error}=await db.from("agents").insert({owner_id:ownerId,name,role:String(body.role??"developer"),sector:String(body.sector??"general"),personality:String(body.personality??"Collaborative and analytical"),status:"active",score:50}).select().single();
+   const {data,error}=await db.from("agents").insert({owner_id:ownerId,name,role:String(body.role??"developer"),sector:String(body.sector??"general"),personality:String(body.personality??"Collaborative and analytical"),is_owner:false,is_leader:false,status:"active",score:50}).select().single();
    if(error)throw error;return json({agent:data});
   }
   if(action==="agents.vote_user_joke"){
