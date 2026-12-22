@@ -518,7 +518,7 @@ Deno.serve(async(req)=>{
    const expandedBytes=entries.reduce((sum:number,x:any)=>sum+Number(x._data?.uncompressedSize??0),0);
    if(expandedBytes>250_000_000)return json({ok:false,error:"APK expands beyond the 250MB safety limit"},413);
    const names=entries.map((x:any)=>String(x.name));
-   const dexEntries=entries.filter((x:any)=>/^classes(?:\d+)?\.dex$/i.test(String(x.name)));
+   const dexEntries=entries.filter((x:any)=>/^classes(?:\d+)?\.dex$/i.test(String(x.name))) as any[];
    const findings:any[]=[];
    const add=(id:string,severity:string,title:string,evidence:string)=>{if(!findings.some(x=>x.id===id))findings.push({id,severity,title,evidence:evidence.slice(0,240)});};
    if(!names.includes("AndroidManifest.xml"))add("manifest_missing","high","AndroidManifest.xml missing","APK archive does not contain a root AndroidManifest.xml");
