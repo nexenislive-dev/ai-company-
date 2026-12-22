@@ -1,4 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import {Text,TextInput,Pressable,ActivityIndicator,View} from 'react-native';
 import {Screen} from '../components/Screen';
 import {palette} from '../lib/ui';
@@ -32,6 +34,8 @@ const roleLabel=(name:string,kind:string)=>{
 export default function Chat(){
  const [messages,setMessages]=useState<Message[]>([]);
  const [input,setInput]=useState('');
+ const [attachment,setAttachment]=useState<DocumentPicker.DocumentPickerAsset|null>(null);
+ const [attachmentStatus,setAttachmentStatus]=useState('');
  const [repairMode,setRepairMode]=useState(false);
  const [repairPath,setRepairPath]=useState('');
  const [repairError,setRepairError]=useState('');
@@ -50,10 +54,47 @@ export default function Chat(){
   });
   return()=>{if(channel)void supabase.removeChannel(channel);};
  },[]);
+ const chooseAttachment=async()=>{
+  try{
+   const picked=await DocumentPicker.getDocumentAsync({type:'*/*',copyToCacheDirectory:true,multiple:false});
+   if(picked.canceled)return;
+   const file=picked.assets[0];
+   if(file.size&&file.size>50*1024*1024)throw new Error('File exceeds the 50MB upload limit.');
+   setAttachment(file);setAttachmentStatus(file.name+' ready to upload');
+  }catch(e){setErr(errorText(e));}
+ };
  const send=async()=>{
-  const q=input.trim();if(!q||sending.current)return;
+  let q=input.trim();if((!q&&!attachment)||sending.current)return;
   sending.current=true;setChatBusy(true);setErr('');
   try{
+   if(attachment){
+    const file=attachment;
+    setAttachmentStatus('Uploading '+file.name+' to private cloud storage...');
+    const {data:{user}}=await supabase.auth.getUser();if(!user)throw new Error('Private workspace session is unavailable.');
+    const isApk=file.name.toLowerCase().endsWith('.apk');
+    const safeName=file.name.replace(/[^A-Za-z0-9._-]/g,'_');
+    const path=user.id+(isApk?'/uploads/apk/':'/chat-attachments/')+Date.now()+'-'+safeName;
+    const blob=await (await fetch(file.uri)).blob();
+    const {error:uploadError}=await supabase.storage.from('company-files').upload(path,blob,{contentType:file.mimeType??'application/octet-stream',upsert:false});
+    if(uploadError)throw uploadError;
+    let attachmentContext='\nAttachment uploaded to private Supabase Storage: '+file.name+' ('+(file.mimeType??'unknown type')+'), storage path '+path+'.';
+    const mime=file.mimeType??'';
+    if(isApk){
+     setAttachmentStatus('Running APK security checks in cloud...');
+     const audit:any=await runCompanyAction('mobile.audit',{storage_path:path});
+     if(!audit.ok)throw new Error(audit.error??'APK audit failed');
+     attachmentContext+='\nAPK static security audit: '+(audit.findings??[]).map((x:any)=>x.severity+' '+x.title+' ('+x.evidence+')').join('; ')+'\nAnalysis: '+(audit.analysis??'')+'\nLimitations: '+(audit.limitations??[]).join(' ');
+    }else if((mime.startsWith('image/')||mime==='application/pdf')&&(!file.size||file.size<=10*1024*1024)){
+     setAttachmentStatus('Analyzing attachment content...');
+     const base64=await FileSystem.readAsStringAsync(file.uri,{encoding:FileSystem.EncodingType.Base64});
+     const analyzed:any=await runCompanyAction('media.analyze',{filename:file.name,mime_type:mime,base64});
+     attachmentContext+='\nFile content analysis ('+file.name+'): '+(analyzed.output??'No text analysis returned');
+    }else if(mime.startsWith('video/')){
+     attachmentContext+='\nThis video is stored in private cloud storage, but frame/audio analysis is not yet enabled for chat attachments.';
+    }
+    q=(q?q+'\n\n':'Please review this attachment and help me with it.')+attachmentContext;
+    setAttachment(null);setAttachmentStatus('Uploaded: '+file.name);
+   }
    if(q.startsWith('/do ')){
     const instruction=q.slice(4).trim();if(!instruction)throw new Error('Write the task after /do');
     await postMessage(q,'user');
@@ -64,7 +105,7 @@ export default function Chat(){
     const response:any=await askCompany(q,{screen:'chat'});
     if(!response?.ok||typeof response.reply!=='string'||!response.reply.trim())throw new Error(response?.error??'AI Company returned an empty reply');
    }
-   setInput('');await refresh();
+   setInput('');setAttachment(null);await refresh();
   }catch(e){setErr(errorText(e));await refresh();}
   finally{setChatBusy(false);sending.current=false;}
  };
@@ -104,7 +145,7 @@ export default function Chat(){
   })}
   {chatBusy||repairBusy?<View style={{backgroundColor:palette.panel,borderRadius:14,padding:14,flexDirection:'row',alignItems:'center',gap:10}}><ActivityIndicator color={palette.accent}/><Text style={{color:palette.muted,flex:1}}>{repairBusy?'Self Repair is working…':'AI Company is replying…'}</Text></View>:null}
   {err?<Text style={{color:palette.red}}>{err}</Text>:null}
-  <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>
+  <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>\n   <Pressable onPress={chooseAttachment} disabled={chatBusy||repairBusy} style={{alignSelf:'flex-start',borderWidth:1,borderColor:palette.line,borderRadius:14,paddingHorizontal:12,paddingVertical:8}}><Text style={{color:palette.accent,fontWeight:'700'}}>＋ Attach file / photo / video / APK</Text></Pressable>\n   {attachment?<Text style={{color:palette.text,fontSize:12}}>{attachment.name} · {attachment.size?Math.round(attachment.size/1024)+' KB':'size unknown'} <Text onPress={()=>{setAttachment(null);setAttachmentStatus('');}} style={{color:palette.red}}> Remove</Text></Text>:null}\n   {attachmentStatus?<Text style={{color:palette.muted,fontSize:11}}>{attachmentStatus}</Text>:null}
    {repairMode?<View style={{gap:6}}>
     <Text style={{color:palette.accent,fontWeight:'800'}}>Repair code · inside this chat</Text>
     <TextInput value={repairPath} onChangeText={setRepairPath} placeholder="File path (e.g. src/app.ts)" placeholderTextColor={palette.muted} style={{color:palette.text,backgroundColor:palette.panel2,borderRadius:12,padding:12}}/>
@@ -116,7 +157,7 @@ export default function Chat(){
     <Pressable onPress={()=>setRepairMode(v=>!v)} style={{borderWidth:1,borderColor:palette.line,borderRadius:16,paddingHorizontal:12,paddingVertical:9}}>
      <Text style={{color:palette.accent,fontSize:12,fontWeight:'700'}}>{repairMode?'Close repair':'＋ Repair code'}</Text>
     </Pressable>
-    <Pressable onPress={repairMode?repair:send} disabled={repairMode?(repairBusy||!repairPath.trim()||!repairError.trim()||!repairCode.trim()):(chatBusy||!input.trim())} style={{backgroundColor:palette.accent,borderRadius:18,paddingHorizontal:22,paddingVertical:11,opacity:(repairMode?repairBusy:chatBusy)?0.5:1}}>
+    <Pressable onPress={repairMode?repair:send} disabled={repairMode?(repairBusy||!repairPath.trim()||!repairError.trim()||!repairCode.trim()):(chatBusy||(!input.trim()&&!attachment))} style={{backgroundColor:palette.accent,borderRadius:18,paddingHorizontal:22,paddingVertical:11,opacity:(repairMode?repairBusy:chatBusy)?0.5:1}}>
      <Text style={{color:'#fff',fontWeight:'800'}}>{repairMode?(repairBusy?'Repairing…':'Repair'):(chatBusy?'Sending…':'Send')}</Text>
     </Pressable>
    </View>
