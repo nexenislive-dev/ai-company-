@@ -20,7 +20,12 @@ async function askAI(messages:Msg[],preferredIndex=0) {
    const headers:Record<string,string>=claude?{"x-api-key":key,"anthropic-version":"2023-06-01","Content-Type":"application/json"}:{"Authorization":"Bearer "+key,"Content-Type":"application/json"};
    const payload=claude?{model:p.model,max_tokens:4096,messages:messages.filter(m=>m.role!=="system"),system:messages.find(m=>m.role==="system")?.content??"",temperature:0.25}:{model:p.model,messages,temperature:0.25};
    const response=await fetch(p.url,{method:"POST",headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(50000)});
-   if(!response.ok){failures.push(p.name+": HTTP "+response.status);continue;}
+   if(!response.ok){
+    const raw=await response.text();let detail="";
+    try{const parsed=JSON.parse(raw);detail=String(parsed.error?.message??parsed.error??parsed.message??"");}catch{detail=raw.slice(0,180);}
+    failures.push(p.name+": HTTP "+response.status+(detail?": "+detail.slice(0,180):""));
+    continue;
+   }
    const data=await response.json();
    const content=claude?(data.content??[]).map((part:any)=>part.text??"").join("\n"):data.choices?.[0]?.message?.content;
    if(typeof content==="string"&&content.trim())return {content,provider:p.name};
@@ -50,11 +55,20 @@ const defaults=[
  {name:"Reviewer Agent",role:"reviewer",sector:"quality",personality:"Skeptical reviewer; finds missing requirements and weak assumptions."},
  {name:"Security Agent",role:"security",sector:"security",personality:"Defensive security specialist; checks privacy, authorization and abuse cases."}
 ];
+function roleBucket(value:any):string {
+ const role=String(value??"").trim().toLowerCase().replace(/[_-]+/g," ");
+ if(/security/.test(role))return "security";
+ if(/review|quality|qa/.test(role))return "reviewer";
+ if(/client|requirement|product discovery|coordination/.test(role))return "client";
+ if(/developer|implementation|builder|engineering|system design|architect/.test(role))return "developer";
+ if(role==="leader"||role==="owner")return "leader";
+ return role;
+}
 async function ensureAgents(db:any,ownerId:string){
  const {data:existing,error}=await db.from("agents").select("id,role,is_owner").eq("owner_id",ownerId);
  if(error)throw error;
  const current=existing??[];
- const missing=defaults.filter((seed:any)=>seed.is_owner?!current.some((a:any)=>a.is_owner):!current.some((a:any)=>!a.is_owner&&a.role===seed.role));
+ const missing=defaults.filter((seed:any)=>seed.is_owner?!current.some((a:any)=>a.is_owner===true):!current.some((a:any)=>a.is_owner!==true&&roleBucket(a.role)===roleBucket(seed.role)));
  if(missing.length){
   const {error:insertError}=await db.from("agents").insert(missing.map((a:any)=>({...a,is_owner:a.is_owner===true,is_leader:a.is_leader===true,owner_id:ownerId,status:"active",score:a.score??70})));
   if(insertError)throw insertError;
@@ -99,7 +113,7 @@ Deno.serve(async(req)=>{
    const failed:string[]=[];
    for(let index=0;index<roles.length;index++){
     const role=roles[index];
-    const agent=agents.find((a:any)=>a.role===role&&!a.is_owner&&a.status==="active");
+    const agent=agents.find((a:any)=>roleBucket(a.role)===role&&!a.is_owner&&a.status==="active");
     if(!agent){failed.push(role+": no active agent configured");continue;}
     const previous=discussion.length?discussion.map((d:any)=>d.name+" ("+d.provider+") said:\n"+d.content).join("\n\n"):"You are the first speaker. No other agent has spoken yet.";
     const prompt="You are "+agent.name+", role "+agent.role+", sector "+agent.sector+". Personality: "+agent.personality+". You are one of FIVE AI participants in a single shared company chat with the owner and four AI colleagues; the Company Leader is the fifth AI and speaks after you. Saved owner memory:\n"+memoryContext+"\n\nThis is a live group discussion, not an isolated answer. Read all earlier messages in the shared conversation and the previous speakers' comments below. Respond directly to their ideas: agree or disagree with reasons, correct mistakes, add missing details, and build on their work. Do not repeat the whole conversation. Make one concise, useful contribution. Do not claim tools were executed.\n\nEarlier discussion in this turn:\n"+previous;
