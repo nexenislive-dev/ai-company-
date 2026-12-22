@@ -663,6 +663,23 @@ Deno.serve(async(req)=>{
    await db.from("company_artifacts").insert({owner_id:ownerId,name:"APK static audit "+storagePath.split("/").pop(),kind:"apk_security_report",storage_path:reportPath,mime_type:"application/json",size_bytes:new TextEncoder().encode(JSON.stringify(report)).length});
    return json({...report,report_url:signedReport.signedUrl});
   }
+  if(action==="website.audit"){
+   const target=String(body.url??"").trim();
+   if(!/^https?:\/\//i.test(target)||target.length>2048)return json({ok:false,error:"A public HTTP/HTTPS website URL is required"},400);
+   const scraped=await fetch(url+"/functions/v1/smooth-handler",{method:"POST",headers:{"Authorization":"Bearer "+token,"apikey":anon,"Content-Type":"application/json"},body:JSON.stringify({action:"tools.scrape",url:target}),signal:AbortSignal.timeout(30000)});
+   const page=await scraped.json();
+   if(!scraped.ok||!page.ok)return json({ok:false,error:page.error??"Website could not be safely fetched",details:page.details??null},502);
+   const analysis=await askAI([
+    {role:"system",content:"You are a defensive web application security reviewer. Review only the supplied public page text and metadata. Identify observable security misconfiguration indicators, unsafe client-side patterns, exposed secrets if clearly present, privacy issues and recommended safe validation steps. Distinguish evidence from hypotheses. Do not claim exploitation, authenticated testing, dynamic scanning or confirmed vulnerabilities. Do not suggest destructive tests or bypasses. Return a structured concise report with severity, evidence, confidence and remediation."},
+    {role:"user",content:"Target: "+page.url+"\nHTTP status: "+page.status+"\nContent type: "+page.content_type+"\nPage title: "+page.title+"\nExtracted text:\n"+String(page.content??"").slice(0,22000)+"\nExtracted links:\n"+JSON.stringify((page.links??[]).slice(0,30))}
+   ]);
+   const report={ok:true,target:page.url,title:page.title,http_status:page.status,content_type:page.content_type,bytes:page.bytes,mode:"passive public-page review only",analysis:analysis.content,provider:analysis.provider,limitations:["No authentication or account access was attempted.","No port scan, exploit, fuzzing or dynamic vulnerability verification was run.","Only public HTML/text visible to the scraper was reviewed."]};
+   const reportPath=ownerId+"/reports/website-"+crypto.randomUUID()+".json",bytes=new TextEncoder().encode(JSON.stringify(report,null,2));
+   const {error:uploadError}=await db.storage.from("company-files").upload(reportPath,bytes,{contentType:"application/json",upsert:false});if(uploadError)throw uploadError;
+   const {data:record,error:recordError}=await db.from("company_artifacts").insert({owner_id:ownerId,name:"Website security review "+new URL(page.url).hostname,kind:"website_security_report",storage_path:reportPath,mime_type:"application/json",size_bytes:bytes.length}).select().single();if(recordError)throw recordError;
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(reportPath,3600);if(signedError)throw signedError;
+   return json({...report,artifact:record,report_url:signed.signedUrl});
+  }
   if(action==="bugs.hunt"){
    const code=String(body.code??"").trim(),language=String(body.language??"python"),testCode=String(body.test_code??"");
    if(!code||code.length>50000)return json({ok:false,error:"Source code is empty or exceeds 50KB"},400);
