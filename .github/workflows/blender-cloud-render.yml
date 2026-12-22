@@ -76,4 +76,5 @@ jobs:
           test "$SIZE" -le 120000000
           curl --fail --silent --show-error --retry 3 -X PUT "$SUPABASE_URL/storage/v1/object/upload/sign/company-files/$OUTPUT_PATH?token=$UPLOAD_TOKEN" \
             -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
             -H "Content-Type: video/mp4" --data-binary "@$FILE"
