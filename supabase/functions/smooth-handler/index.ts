@@ -399,6 +399,31 @@ Deno.serve(async(req)=>{
    if(!result.name)return json({ok:false,error:"Gemini returned no ephemeral token"},502);
    return json({ok:true,token:result.name,model:modelName,expires_at:new Date(now+30*60*1000).toISOString(),websocket_url:"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained"});
   }
+  if(action==="blender.generate"){
+   const prompt=String(body.prompt??"").trim();
+   if(!prompt||prompt.length>5000)return json({ok:false,error:"Describe the 3D scene in 1-5000 characters"},400);
+   const githubToken=Deno.env.get("GITHUB_TOKEN");
+   if(!githubToken)return json({ok:false,error:"GITHUB_TOKEN is not configured in Supabase secrets"},503);
+   const planning=await askAI([
+    {role:"system",content:"You are a professional Blender scene planner. Convert the user's scene description into a safe, constrained JSON scene plan for an isolated Blender renderer. Return ONLY JSON with keys title, duration_seconds (2-10), fps (24 or 30), objects (1-40 items). Each object: type one of cube,sphere,cylinder,cone,torus,monkey,text; name; text (only for text); location [x,y,z] within -20..20; scale [x,y,z] within 0.05..8; rotation [degrees x,y,z]; color [r,g,b,a] in 0..1; metallic 0..1; roughness 0.05..1. Use a visually coherent composition, clear foreground/background, and purposeful objects. No scripts, expressions, external files, plugins, textures, or arbitrary code. No markdown."},
+    {role:"user",content:prompt}
+   ]);
+   const match=planning.content.match(/\{[\s\S]*\}/);
+   if(!match)return json({ok:false,error:"Scene planner returned invalid JSON"},502);
+   let plan:any;try{plan=JSON.parse(match[0]);}catch{return json({ok:false,error:"Scene plan could not be parsed"},502);}
+   if(!Array.isArray(plan.objects)||plan.objects.length<1||plan.objects.length>40||!Number.isInteger(Number(plan.duration_seconds))||Number(plan.duration_seconds)<2||Number(plan.duration_seconds)>10||![24,30].includes(Number(plan.fps)))return json({ok:false,error:"Scene plan failed validation"},422);
+   const allowed=new Set(["cube","sphere","cylinder","cone","torus","monkey","text"]);
+   for(const item of plan.objects){
+    if(!item||!allowed.has(item.type)||!Array.isArray(item.location)||item.location.length!==3||!Array.isArray(item.scale)||item.scale.length!==3||!Array.isArray(item.rotation)||item.rotation.length!==3)return json({ok:false,error:"Scene contains an invalid object or transform"},422);
+    if([...item.location,...item.scale,...item.rotation].some((v:any)=>!Number.isFinite(Number(v)))||item.location.some((v:any)=>Math.abs(Number(v))>20)||item.scale.some((v:any)=>Math.abs(Number(v))<0.05||Math.abs(Number(v))>8))return json({ok:false,error:"Scene transform outside safe bounds"},422);
+   }
+   const serialized=JSON.stringify(plan);if(serialized.length>50000)return json({ok:false,error:"Scene plan exceeds cloud runner input limit"},413);
+   const dispatch=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/blender-cloud-render.yml/dispatches",{method:"POST",headers:{"Authorization":"Bearer "+githubToken,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"AI-Company-Ultimate"},body:JSON.stringify({ref:"main",inputs:{owner_id:ownerId,scene_plan:serialized}}),signal:AbortSignal.timeout(20000)});
+   if(!dispatch.ok)return json({ok:false,error:"GitHub could not start the temporary Blender runner",details:(await dispatch.text()).slice(0,500),hint:"GITHUB_TOKEN must have Actions: write permission."},502);
+   const statusMessage="Blender scene plan accepted and temporary cloud render queued. Results will be saved to private Supabase Storage; no always-on Blender server is used.";
+   await storeAgentMessage(db,ownerId,"Blender Cloud Runner",statusMessage);
+   return json({ok:true,status:"queued",title:String(plan.title??"Generated Blender scene"),objects:plan.objects.length,duration_seconds:plan.duration_seconds,fps:plan.fps,provider:planning.provider,storage:"private Supabase company-files",execution:"ephemeral GitHub Actions runner"});
+  }
   if(action==="blender.render"){
    const storagePath=String(body.storage_path??"");const width=Number(body.width??1280),height=Number(body.height??720),frame=Number(body.frame??1);
    if(!storagePath.startsWith(ownerId+"/blender/")||!storagePath.toLowerCase().endsWith(".blend"))return json({ok:false,error:"Only your own uploaded .blend file can be rendered"},400);
