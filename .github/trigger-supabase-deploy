@@ -13,3 +13,5 @@ Enable anonymous Supabase sessions for single-user mobile app; remove interactiv
 Deploy provider model and chat error fixes.
 
 Apply service-role grants migration for agents/messages/tasks.
+
+Add structured error logging to smooth-handler for 500 diagnosis.
