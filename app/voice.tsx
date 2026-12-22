@@ -12,6 +12,7 @@ async function executeVoiceTool(name:string,args:any){
   case 'scrape_website': result=await runCompanyAction('tools.scrape',{url:String(args.url??'')});break;
   case 'hunt_website': result=await runCompanyAction('website.audit',{url:String(args.url??'')});break;
   case 'audit_apk': result=await runCompanyAction('mobile.audit',{storage_path:String(args.storage_path??'')});break;
+  case 'analyze_video': result=await runCompanyAction('media.video.analyze',{storage_path:String(args.storage_path??''),mime_type:String(args.mime_type??'video/mp4')});break;
   case 'generate_blender_scene': result=await runCompanyAction('blender.generate',{prompt:String(args.prompt??'')});break;
   case 'termux_list_files': result=await termuxListFiles(args.path?String(args.path):undefined);break;
   case 'termux_read_file': result=await termuxReadFile(String(args.path??''));break;
@@ -72,6 +73,7 @@ export default function Voice(){
     {name:'scrape_website',description:'Fetch and extract text from a public website page with SSRF and redirect protections.',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
     {name:'hunt_website',description:'Perform a passive defensive review of a public website page and save a report. Do not exploit or bypass controls.',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
     {name:'audit_apk',description:'Run a static security inspection on an APK already uploaded to the owner private cloud. Provide its private storage path.',parameters:{type:'OBJECT',properties:{storage_path:{type:'STRING'}},required:['storage_path']}},
+    {name:'analyze_video',description:'Analyze a video already uploaded to private Supabase Storage, including visual events and available audio/dialogue. Use only the owner private storage path.',parameters:{type:'OBJECT',properties:{storage_path:{type:'STRING'},mime_type:{type:'STRING'}},required:['storage_path','mime_type']}},
     {name:'generate_blender_scene',description:'Generate a constrained 3D scene and animation using the temporary Blender cloud runner. This starts a compute job only when explicitly requested.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'}},required:['prompt']}},
     {name:'termux_list_files',description:'List files inside the paired local Termux workspace or shared storage. Never assume a path; list first.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'}},required:[]}},
     {name:'termux_read_file',description:'Read a text file from the paired local Termux workspace or shared storage.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'}},required:['path']}},
