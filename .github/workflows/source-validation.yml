@@ -20,6 +20,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: TypeScript validation
         run: npm run typecheck
+      - name: Validate Android Expo config plugins
+        run: npx expo prebuild --platform android --no-install --clean
   edge-function:
     runs-on: ubuntu-latest
     steps:
