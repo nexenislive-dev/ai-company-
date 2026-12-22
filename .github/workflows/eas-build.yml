@@ -1,10 +1,9 @@
-name: Android APK Build
+name: EAS Android APK Build
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - '.github/trigger-final-deploy'
       - 'app/**'
       - 'components/**'
       - 'lib/**'
@@ -12,6 +11,8 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'app.json'
+      - 'eas.json'
+      - '.github/workflows/eas-build.yml'
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,45 +25,42 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - name: Install Android platform
-        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          cache: npm
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: TypeScript check
         run: npm run typecheck
-      - name: Android Metro bundle preflight
-        run: npx expo export --platform android --output-dir artifacts/metro-export
-      - name: Generate native Android project
-        run: CI=1 npx expo prebuild --platform android --clean
-      - name: Build standalone release APK with embedded JavaScript bundle
-        working-directory: android
-        run: ./gradlew --no-daemon assembleRelease
-      - name: Package source and APK
+      - name: Expo config validation
+        run: npx expo config --type public
+      - name: Verify EAS project configuration
+        run: |
+          test -n "${{ secrets.EXPO_TOKEN }}" || (echo "Missing GitHub Actions secret EXPO_TOKEN" && exit 1)
+          test -f eas.json
+          grep -q '"projectId": "698ebb3c-929e-463d-8971-928fca0adb62"' app.json
+      - name: Build APK with Expo EAS (cloud)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait --json > eas-build-result.json
+          node -e "const fs=require('fs');const raw=fs.readFileSync('eas-build-result.json','utf8');const data=JSON.parse(raw);const build=Array.isArray(data)?data[0]:data;const url=build?.artifacts?.buildUrl;if(!url)throw new Error('EAS completed but returned no APK build URL');fs.writeFileSync('eas-apk-url.txt',url);console.log('EAS build:',build.id,'status:',build.status,'APK URL:',url);if(build.status!=='FINISHED')throw new Error('EAS build status is '+build.status);"
+      - name: Download EAS APK
         run: |
           mkdir -p artifacts
-          git archive --format=zip --output=artifacts/AI-Company-Ultimate-Source.zip HEAD
-          cp android/app/build/outputs/apk/release/app-release.apk artifacts/AI-Company-Ultimate.apk
+          curl --fail --location --retry 3 "$(cat eas-apk-url.txt)" --output artifacts/AI-Company-Ultimate.apk
           test -s artifacts/AI-Company-Ultimate.apk
-          ls -lh artifacts/AI-Company-Ultimate.apk artifacts/AI-Company-Ultimate-Source.zip
+          file artifacts/AI-Company-Ultimate.apk
+          git archive --format=zip --output=artifacts/AI-Company-Ultimate-Source.zip HEAD
+          sha256sum artifacts/AI-Company-Ultimate.apk | tee artifacts/SHA256SUMS.txt
       - name: Publish source ZIP and APK as GitHub Release assets
-        if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ai-company-ultimate-build-${{ github.run_number }}
-          name: AI Company Ultimate build ${{ github.run_number }}
+          tag_name: ai-company-ultimate-eas-${{ github.run_number }}
+          name: AI Company Ultimate EAS build ${{ github.run_number }}
           files: |
             artifacts/AI-Company-Ultimate-Source.zip
             artifacts/AI-Company-Ultimate.apk
-          fail_on_unmatched_files: false
+            artifacts/SHA256SUMS.txt
+          fail_on_unmatched_files: true
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
