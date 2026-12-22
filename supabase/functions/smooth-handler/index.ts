@@ -20,7 +20,7 @@ async function askAI(messages:Msg[],preferredIndex=0) {
   for(const model of models){
    try{
     const claude=p.name==="claude";
-    const headers:Record<string,string>=claude?{"x-api-key":key,"anthropic-version":"2023-06-01","Content-Type":"application/json"}:{"Authorization":"Bearer "+key,"Content-Type":"application/json"};
+    const headers:Record<string,string>=claude?{"x-api-key":key,"anthropic-version":"2026-10-21","Content-Type":"application/json"}:{"Authorization":"Bearer "+key,"Content-Type":"application/json"};
     const payload=claude?{model,max_tokens:4096,messages:messages.filter(m=>m.role!=="system"),system:messages.find(m=>m.role==="system")?.content??"",temperature:0.25}:{model,messages,temperature:0.25};
     const response=await fetch(p.url,{method:"POST",headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(35000)});
     if(!response.ok){
@@ -46,7 +46,7 @@ async function testProvider(p:any){
  const models=[...new Set([p.model,...(p.fallbackModels??[])])],attempts:any[]=[];
  for(const model of models){
   try{
-   const headers:Record<string,string>=claude?{"x-api-key":key,"anthropic-version":"2023-06-01","Content-Type":"application/json"}:{"Authorization":"Bearer "+key,"Content-Type":"application/json"};
+   const headers:Record<string,string>=claude?{"x-api-key":key,"anthropic-version":"2026-10-21","Content-Type":"application/json"}:{"Authorization":"Bearer "+key,"Content-Type":"application/json"};
    const messages=[{role:"user",content:"Reply with exactly OK."}];
    const payload=claude?{model,max_tokens:16,messages,temperature:0}:{model,messages,temperature:0,max_tokens:16};
    const response=await fetch(p.url,{method:"POST",headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)});
