@@ -6,7 +6,7 @@ const providers = [
  {name:"grok",key:"AI_KEY_1",url:"https://api.x.ai/v1/chat/completions",model:Deno.env.get("GROK_MODEL")??"grok-4.7",fallbackModels:["grok-4.7","grok-4.6","grok-4.5"]},
  {name:"openrouter",key:"AI_KEY_2",url:"https://openrouter.ai/api/v1/chat/completions",model:Deno.env.get("OPENROUTER_MODEL")??"openai/gpt-4o-mini"},
  {name:"gemini",key:"AI_KEY_3",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:Deno.env.get("GEMINI_MODEL")??"gemini-3.8-flash",fallbackModels:["gemini-3.8-flash","gemini-3.5-flash-lite"]},
- {name:"provider4_optional",key:"AI_KEY_4",url:Deno.env.get("AI_PROVIDER_4_URL")??"",model:Deno.env.get("AI_PROVIDER_4_MODEL")??""},
+ {name:"claude",key:"AI_KEY_4",url:"https://api.anthropic.com/v1/messages",model:Deno.env.get("CLAUDE_MODEL")??"claude-opus-5-5"},
  {name:"nvidia",key:"AI_KEY_5",url:"https://integrate.api.nvidia.com/v1/chat/completions",model:Deno.env.get("NVIDIA_MODEL")??"nvidia/nemotron-3.5-super-vl-120b-a12b",fallbackModels:["nvidia/nemotron-3.5-super-vl-120b-a12b","nvidia/llama-3.1-nemotron-nano-8b-v1"]}
 ];
 type Msg={role:"system"|"user"|"assistant";content:string};
@@ -14,7 +14,7 @@ async function askAI(messages:Msg[],preferredIndex=0) {
  const failures:string[]=[];
  const ordered=providers.map((_,i)=>providers[(preferredIndex+i)%providers.length]);
  for(const p of ordered){
-  const key=Deno.env.get(p.key);if(!key||!p.url){if(p.key==="AI_KEY_4")continue;failures.push(p.name+": secret or endpoint missing");continue;}
+  const key=Deno.env.get(p.key);if(!key||!p.url){failures.push(p.name+": secret or endpoint missing");continue;}
   const models=[...new Set([p.model,...(p.fallbackModels??[])])];
   let providerUnavailable=false;
   for(const model of models){
@@ -41,7 +41,7 @@ async function askAI(messages:Msg[],preferredIndex=0) {
  throw new Error("All configured AI providers failed: "+failures.join(" | "));
 }
 async function testProvider(p:any){
- const key=Deno.env.get(p.key);if(!key)return {name:p.name,configured:false,ok:false,error:p.key==="AI_KEY_4"?"Optional provider not configured":"Secret missing"};
+ const key=Deno.env.get(p.key);if(!key)return {name:p.name,configured:false,ok:false,error:"Secret missing"};
  const started=Date.now(),claude=p.name==="claude";
  const models=[...new Set([p.model,...(p.fallbackModels??[])])],attempts:any[]=[];
  for(const model of models){
