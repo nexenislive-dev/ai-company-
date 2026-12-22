@@ -4,14 +4,32 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import {Screen,Heading,Card,Muted,styles} from '../components/Screen';
 import {runCompanyAction} from '../lib/ai';
+import {supabase} from '../lib/supabase';
 import {palette} from '../lib/ui';
 type ReferenceImage={uri:string;name:string;mimeType:string};
 export default function Media(){
  const [name,setName]=useState(''),[result,setResult]=useState(''),[busy,setBusy]=useState(false),[prompt,setPrompt]=useState(''),[imageUrl,setImageUrl]=useState('');
  const [videoPrompt,setVideoPrompt]=useState(''),[videoRequestId,setVideoRequestId]=useState(''),[videoUrl,setVideoUrl]=useState(''),[videoStatus,setVideoStatus]=useState(''),[videoDuration,setVideoDuration]=useState('8'),[videoAspect,setVideoAspect]=useState('9:16'),[videoResolution,setVideoResolution]=useState('720p'),[reference,setReference]=useState<ReferenceImage|null>(null);
- const analyze=async()=>{const pick=await DocumentPicker.getDocumentAsync({type:['application/pdf','image/*'],copyToCacheDirectory:true});if(pick.canceled)return;const file=pick.assets[0];setName(file.name);setBusy(true);setResult('Reading file and sending to Gemini Vision...');setImageUrl('');
-  try{const base64=await FileSystem.readAsStringAsync(file.uri,{encoding:FileSystem.EncodingType.Base64});const response:any=await runCompanyAction('media.analyze',{filename:file.name,mime_type:file.mimeType??'application/octet-stream',base64});setResult(response.output??'No analysis returned');}
-  catch(e){setResult(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
+ const analyze=async()=>{const pick=await DocumentPicker.getDocumentAsync({type:['application/pdf','image/*','application/vnd.android.package-archive'],copyToCacheDirectory:true});if(pick.canceled)return;const file=pick.assets[0];setName(file.name);setBusy(true);setResult('Reading selected file...');setImageUrl('');
+  try{
+   if(file.name.toLowerCase().endsWith('.apk')||(file.mimeType??'').includes('android.package-archive')){
+    if(file.size&&file.size>50*1024*1024)throw new Error('APK exceeds the 50MB analysis limit.');
+    const {data:{user}}=await supabase.auth.getUser();if(!user)throw new Error('Private workspace session is unavailable.');
+    setResult('Uploading APK to private Supabase Storage...');
+    const blob=await (await fetch(file.uri)).blob();
+    const path=user.id+'/uploads/apk/'+Date.now()+'-'+file.name.replace(/[^A-Za-z0-9._-]/g,'_');
+    const {error}=await supabase.storage.from('company-files').upload(path,blob,{contentType:'application/vnd.android.package-archive',upsert:false});if(error)throw error;
+    setResult('APK saved in cloud. Running static archive and DEX security checks...');
+    const response:any=await runCompanyAction('mobile.audit',{storage_path:path});
+    if(!response.ok)throw new Error(response.error??'APK static audit failed');
+    const lines=['APK static audit complete', 'File: '+file.name, 'Findings: '+(response.findings?.length??0), ...(response.findings??[]).map((x:any)=>x.severity.toUpperCase()+' · '+x.title+' — '+x.evidence), '', response.analysis??'', '', 'Limitations: '+(response.limitations??[]).join(' '), response.report_url?'Cloud report: '+response.report_url:''];
+    setResult(lines.join('\\n'));
+   }else{
+    const base64=await FileSystem.readAsStringAsync(file.uri,{encoding:FileSystem.EncodingType.Base64});
+    const response:any=await runCompanyAction('media.analyze',{filename:file.name,mime_type:file.mimeType??'application/octet-stream',base64});
+    setResult(response.output??'No analysis returned');
+   }
+  }catch(e){setResult(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  };
  const generate=async()=>{if(!prompt.trim())return;setBusy(true);setResult('Generating image...');setImageUrl('');try{const r:any=await runCompanyAction('media.generate',{prompt});setImageUrl(r.url??'');setResult(r.path?'Generated image saved in private cloud storage.':'No image returned.');}catch(e){setResult(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
  const chooseReference=async()=>{const pick=await DocumentPicker.getDocumentAsync({type:['image/png','image/jpeg','image/webp'],copyToCacheDirectory:true});if(pick.canceled)return;const file=pick.assets[0];if(file.size&&file.size>10*1024*1024){setResult('Reference image must be under 10 MB.');return;}setReference({uri:file.uri,name:file.name,mimeType:file.mimeType??'image/jpeg'});};
@@ -30,6 +48,6 @@ export default function Media(){
  {videoRequestId?<><Text style={styles.text}>Render status: {videoStatus}</Text><Pressable onPress={checkVideo} style={styles.button} disabled={busy}><Text style={styles.buttonText}>Check video status / save completed video</Text></Pressable></>:null}
  {videoUrl?<Pressable onPress={()=>Linking.openURL(videoUrl)} style={styles.button}><Text style={styles.buttonText}>Open generated video</Text></Pressable>:null}</Card>
  <Card><Text style={styles.text}>Generate an image</Text><TextInput value={prompt} onChangeText={setPrompt} multiline style={[styles.input,{minHeight:80}]} placeholder="Describe the image..." placeholderTextColor={palette.muted}/><Pressable onPress={generate} style={styles.button} disabled={busy}><Text style={styles.buttonText}>Generate image</Text></Pressable>{imageUrl?<Image source={{uri:imageUrl}} style={{width:'100%',height:260,borderRadius:12}} resizeMode="contain"/>:null}</Card>
- <Card><Text style={styles.text}>Analyze PDF or image</Text><Pressable onPress={analyze} style={styles.button} disabled={busy}><Text style={styles.buttonText}>{busy?'Working...':'Choose file and analyze'}</Text></Pressable><Text style={styles.text}>{name}</Text></Card>
+ <Card><Text style={styles.text}>Analyze PDF, photo or APK</Text><Pressable onPress={analyze} style={styles.button} disabled={busy}><Text style={styles.buttonText}>{busy?'Working...':'Choose PDF, photo or APK'}</Text></Pressable><Text style={styles.text}>{name}</Text></Card>
  <Card><Text style={styles.text}>Result</Text><Text selectable style={styles.text}>{result||'No media task yet.'}</Text></Card></Screen>;
 }
