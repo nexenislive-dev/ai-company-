@@ -579,15 +579,34 @@ Deno.serve(async(req)=>{
    let review:any;try{review=JSON.parse(reviewMatch[0]);}catch{return json({ok:false,error:"Independent review could not be parsed; patch blocked"},502);}
    if(typeof review.approved!=="boolean"||!["none","low","medium","high","critical"].includes(review.severity)||typeof review.summary!=="string"||!Array.isArray(review.findings))return json({ok:false,error:"Independent review schema invalid; patch blocked"},502);
    if(!review.approved||review.severity==="high"||review.severity==="critical")return json({ok:false,error:"Independent reviewer rejected the proposed repair; no ZIP created",diagnosis:repair.diagnosis,root_cause:repair.root_cause,review,approval_required:true,tests_executed:false},422);
+   let repairPullRequest:any=null,repairGitHubError:string|null=null;
+   const gh=Deno.env.get("GITHUB_TOKEN");
+   if(gh){
+    try{
+     const repo="nexenislive-dev/ai-company-",api="https://api.github.com/repos/"+repo;
+     const encodedPath=filePath.split("/").map(encodeURIComponent).join("/");
+     const remote=await githubWrite(api+"/contents/"+encodedPath+"?ref=main",gh,"GET");
+     const remoteSource=remote.encoding==="base64"?atob(String(remote.content??"").replace(/\\s/g,"")):String(remote.content??"");
+     if(remoteSource!==source)throw new Error("Repair blocked because the source file changed on main; refresh the file and rerun Self Repair.");
+     const mainRef=await githubWrite(api+"/git/ref/heads/main",gh,"GET"),parentSha=String(mainRef.object?.sha??"");
+     const parent=await githubWrite(api+"/git/commits/"+parentSha,gh,"GET");
+     const blob=await githubWrite(api+"/git/blobs",gh,"POST",{content:repair.patched_code,encoding:"utf-8"});
+     const tree=await githubWrite(api+"/git/trees",gh,"POST",{base_tree:parent.tree.sha,tree:[{path:filePath,mode:"100644",type:"blob",sha:blob.sha}]});
+     const repairId=crypto.randomUUID(),commit=await githubWrite(api+"/git/commits",gh,"POST",{message:"Self Repair: "+filePath,tree:tree.sha,parents:[parentSha]});
+     const branch="ai-company/self-repair-"+repairId;
+     await githubWrite(api+"/git/refs",gh,"POST",{ref:"refs/heads/"+branch,sha:commit.sha});
+     repairPullRequest=await githubWrite(api+"/pulls",gh,"POST",{title:"Self Repair: "+filePath,head:branch,base:"main",body:"## Self Repair patch\n\n"+repair.diagnosis+"\n\nRoot cause: "+repair.root_cause+"\n\nIndependent review: "+review.summary+"\n\nSuggested tests: "+repair.tests.join("; ")+"\n\nThis patch is isolated in a branch. CI/review is required before merge. Tests have not been executed by the Self Repair function."});
+    }catch(e){repairGitHubError=String(e instanceof Error?e.message:e).slice(0,500);}
+   }else repairGitHubError="GITHUB_TOKEN missing; repair ZIP was saved but no GitHub PR was created.";
    const zip=new JSZip();zip.file("original/"+filePath,source);zip.file("patched/"+filePath,repair.patched_code);
-   zip.file("repair-report.json",JSON.stringify({file_path:filePath,diagnosis:repair.diagnosis,root_cause:repair.root_cause,tests:repair.tests,risks:repair.risks,review,generated_by:generated.provider,reviewed_by:reviewer.provider,tests_executed:false,approval_required:true},null,2));
-   zip.file("README.txt","Safe Self Repair package. Independent review verdict: "+review.severity+" ("+(review.approved?"approved for manual review":"rejected")+"). Compare original/ and patched/ before applying. The app does not push or execute this patch. Tests were not executed; run the listed tests in CI before merging.\n");
+   zip.file("repair-report.json",JSON.stringify({file_path:filePath,diagnosis:repair.diagnosis,root_cause:repair.root_cause,tests:repair.tests,risks:repair.risks,review,github_pull_request:repairPullRequest?.html_url??null,github_error:repairGitHubError,generated_by:generated.provider,reviewed_by:reviewer.provider,tests_executed:false,approval_required:true},null,2));
+   zip.file("README.txt","Safe Self Repair package. Independent review verdict: "+review.severity+". "+(repairPullRequest?"A GitHub pull request was created: "+repairPullRequest.html_url:"No GitHub pull request was created: "+(repairGitHubError??"unknown error"))+". The patch is isolated on a branch and is not merged automatically. Tests were not executed by the repair function.\n");
    const archive=await zip.generateAsync({type:"uint8array",compression:"DEFLATE",compressionOptions:{level:6}});
    const id=crypto.randomUUID(),storagePath=ownerId+"/repairs/"+id+"/self-repair.zip";
    const {error:uploadError}=await db.storage.from("company-files").upload(storagePath,archive,{contentType:"application/zip",upsert:false});if(uploadError)throw uploadError;
    const {data:record,error:recordError}=await db.from("company_artifacts").insert({id,owner_id:ownerId,name:"Self Repair "+filePath+".zip",kind:"self_repair",storage_path:storagePath,mime_type:"application/zip",size_bytes:archive.length}).select().single();if(recordError)throw recordError;
    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(storagePath,3600);if(signedError)throw signedError;
-   return json({ok:true,artifact:record,url:signed.signedUrl,diagnosis:repair.diagnosis,root_cause:repair.root_cause,tests:repair.tests,risks:repair.risks,review,approval_required:true,tests_executed:false});
+   return json({ok:true,artifact:record,url:signed.signedUrl,diagnosis:repair.diagnosis,root_cause:repair.root_cause,tests:repair.tests,risks:repair.risks,review,github_pull_request:repairPullRequest?{url:repairPullRequest.html_url,number:repairPullRequest.number,branch:repairPullRequest.head?.ref}:null,github_error:repairGitHubError,approval_required:false,tests_executed:false});
   }
   if(action==="mobile.audit"){
    const storagePath=String(body.storage_path??"");
