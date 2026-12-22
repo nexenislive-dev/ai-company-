@@ -4,6 +4,7 @@ import {AudioRecorder,AudioContext,AudioManager} from 'react-native-audio-api';
 import {Screen,Heading,Card,Muted,styles} from '../components/Screen';
 import {runCompanyAction} from '../lib/ai';
 import {palette} from '../lib/ui';
+import {termuxListFiles,termuxReadFile,termuxWriteFile,termuxRun} from '../lib/termuxBridge';
 async function executeVoiceTool(name:string,args:any){
  let result:any;
  switch(name){
@@ -12,6 +13,10 @@ async function executeVoiceTool(name:string,args:any){
   case 'hunt_website': result=await runCompanyAction('website.audit',{url:String(args.url??'')});break;
   case 'audit_apk': result=await runCompanyAction('mobile.audit',{storage_path:String(args.storage_path??'')});break;
   case 'generate_blender_scene': result=await runCompanyAction('blender.generate',{prompt:String(args.prompt??'')});break;
+  case 'termux_list_files': result=await termuxListFiles(args.path?String(args.path):undefined);break;
+  case 'termux_read_file': result=await termuxReadFile(String(args.path??''));break;
+  case 'termux_write_file': result=await termuxWriteFile(String(args.path??''),String(args.content??''));break;
+  case 'termux_run': result=await termuxRun(Array.isArray(args.argv)?args.argv.map(String):[],args.cwd?String(args.cwd):undefined,Number(args.timeout_seconds??30));break;
   case 'generate_image': result=await runCompanyAction('media.generate',{prompt:String(args.prompt??'')});break;
   case 'generate_video': result=await runCompanyAction('media.video.generate',{prompt:String(args.prompt??''),duration:Number(args.duration??8),aspect_ratio:String(args.aspect_ratio??'9:16'),resolution:String(args.resolution??'720p')});break;
   case 'check_video_status': result=await runCompanyAction('media.video.status',{request_id:String(args.request_id??'')});break;
@@ -68,6 +73,10 @@ export default function Voice(){
     {name:'hunt_website',description:'Perform a passive defensive review of a public website page and save a report. Do not exploit or bypass controls.',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
     {name:'audit_apk',description:'Run a static security inspection on an APK already uploaded to the owner private cloud. Provide its private storage path.',parameters:{type:'OBJECT',properties:{storage_path:{type:'STRING'}},required:['storage_path']}},
     {name:'generate_blender_scene',description:'Generate a constrained 3D scene and animation using the temporary Blender cloud runner. This starts a compute job only when explicitly requested.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'}},required:['prompt']}},
+    {name:'termux_list_files',description:'List files inside the paired local Termux workspace or shared storage. Never assume a path; list first.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'}},required:[]}},
+    {name:'termux_read_file',description:'Read a text file from the paired local Termux workspace or shared storage.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'}},required:['path']}},
+    {name:'termux_write_file',description:'Write or update a text file only inside the paired Termux AI Company workspace.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'},content:{type:'STRING'}},required:['path','content']}},
+    {name:'termux_run',description:'Run an allowlisted build or Git command inside the paired Termux AI Company workspace. Never use destructive commands, shell interpreters, or run commands outside the workspace.',parameters:{type:'OBJECT',properties:{argv:{type:'ARRAY',items:{type:'STRING'}},cwd:{type:'STRING'},timeout_seconds:{type:'INTEGER'}},required:['argv']}},
     {name:'generate_image',description:'Generate an image and save it to the owner private cloud storage.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING',description:'Detailed image prompt'}},required:['prompt']}},
     {name:'generate_video',description:'Start a Grok Imagine video generation job. This uses paid xAI video credits. Only call when the owner explicitly asks to generate a video.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'},duration:{type:'INTEGER'},aspect_ratio:{type:'STRING'},resolution:{type:'STRING'}},required:['prompt']}},
     {name:'check_video_status',description:'Check a previously created Grok video job using its request ID and save completed video to cloud storage.',parameters:{type:'OBJECT',properties:{request_id:{type:'STRING'}},required:['request_id']}},
