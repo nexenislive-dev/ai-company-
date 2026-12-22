@@ -1,4 +1,4 @@
-import os, subprocess, tempfile, urllib.request, urllib.parse
+import os, subprocess, tempfile, urllib.request, urllib.parse, base64
 from pathlib import Path
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
