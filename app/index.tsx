@@ -105,10 +105,15 @@ export default function Chat(){
      attachmentContext+='\nSource archive review: '+analyzed.summary+'\nFiles inspected: '+analyzed.files_inspected+'. Sensitive files were excluded.';
     }else{
      const textExtensions=/\.(?:txt|md|json|js|jsx|ts|tsx|py|sh|yml|yaml|xml|html|css|sql|toml|ini|cfg|csv|java|kt|gradle|properties|swift|go|rs|c|cpp|h|hpp|log)$/i;
-     if((mime.startsWith('text/')||textExtensions.test(file.name))&&(!file.size||file.size<=2*1024*1024)){
+     const sensitiveName=/(^|[._-])(?:env|secrets?|credentials?|private[-_]?key|passwords?)(?:[._-]|$)/i.test(file.name);
+     if(!sensitiveName&&(mime.startsWith('text/')||textExtensions.test(file.name))&&(!file.size||file.size<=2*1024*1024)){
       setAttachmentStatus('Reading text/source file for the shared agents...');
       const content=await FileSystem.readAsStringAsync(file.uri,{encoding:FileSystem.EncodingType.UTF8});
-      attachmentContext+='\nText/source file content for analysis (summarize; do not echo source): '+content.slice(0,180000);
+      if(/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|(?:api[_-]?key|secret|password|token)\s*[:=]\s*["'][A-Za-z0-9_\-]{24,}["']/i.test(content)){
+       attachmentContext+='\nText/source file stored privately, but secret-like content was detected and excluded from AI analysis.';
+      }else{
+       attachmentContext+='\nText/source file content for analysis (summarize; do not echo source): '+content.slice(0,180000);
+      }
      }else{
       attachmentContext+='\nFile is safely stored in private Supabase Storage. This file type is not currently parsed in chat; the agents can still use its filename and metadata.';
      }
