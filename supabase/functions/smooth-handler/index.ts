@@ -481,5 +481,9 @@ Deno.serve(async(req)=>{
    return json({ok:true,message:"GitHub EAS workflow dispatch accepted. Check Actions for build status."});
   }
   return json({error:"Unknown action: "+action},404);
- }catch(e){return json({error:e instanceof Error?e.message:String(e)},500);}
+ }catch(e){
+  const err=e as any;
+  console.error("smooth-handler unhandled error", {message:err?.message??String(e),code:err?.code??null,details:err?.details??null,hint:err?.hint??null,stack:err?.stack??null});
+  return json({error:err?.message??String(e),code:err?.code??null,details:err?.details??null,hint:err?.hint??null},500);
+ }
 });
