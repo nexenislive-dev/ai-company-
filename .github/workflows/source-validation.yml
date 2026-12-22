@@ -39,7 +39,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Validate Termux bridge syntax
-        run: python -m py_compile termux-bridge/server.py
+        run: |
+          python -m py_compile termux-bridge/server.py
+          bash -n termux-bridge/start.sh
   blender-scene:
     runs-on: ubuntu-latest
     steps:
