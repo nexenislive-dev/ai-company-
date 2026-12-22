@@ -11,7 +11,7 @@ function pcm16Base64(samples:Float32Array){
  const bytes=new Uint8Array(pcm.buffer);let binary='';for(let i=0;i<bytes.length;i+=0x4000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x4000));return btoa(binary);
 }
 export default function Voice(){
- const [status,setStatus]=useState('Disconnected'),[transcript,setTranscript]=useState(''),[busy,setBusy]=useState(false);
+ const [status,setStatus]=useState('Disconnected'),[transcript,setTranscript]=useState(''),[busy,setBusy]=useState(false),[voiceName,setVoiceName]=useState('Aoede');
  const socket=useRef<WebSocket|null>(null),recorder=useRef<AudioRecorder|null>(null),context=useRef<AudioContext|null>(null),queue=useRef<any>(null),ready=useRef(false),playing=useRef(false),decodeChain=useRef(Promise.resolve());
  const stop=async()=>{
   ready.current=false;
@@ -41,7 +41,7 @@ export default function Voice(){
    setStatus('Connecting to Gemini Live...');
    const ws=new WebSocket(token.websocket_url+'?access_token='+encodeURIComponent(token.token));socket.current=ws;
    ws.onopen=()=>{
-    ws.send(JSON.stringify({setup:{model:token.model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Aoede'}}}},inputAudioTranscription:{},outputAudioTranscription:{},systemInstruction:{parts:[{text:'You are AI Company Ultimate voice assistant. Speak naturally, answer directly, and help the owner manage software projects, agents, code and deployment. Never claim a tool action happened unless confirmed.'}]}}}));
+    ws.send(JSON.stringify({setup:{model:token.model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}}}},inputAudioTranscription:{},outputAudioTranscription:{},systemInstruction:{parts:[{text:'You are AI Company Ultimate, a senior-level multilingual voice assistant and operating partner. Always reply in the same language and mix of languages the owner uses, including natural Hindi, Hinglish, and English code-switching. Speak clearly and naturally, keep spoken answers concise unless asked for detail, and help with advanced research, software engineering, debugging, architecture, media, video, voice, 3D, automation, and project execution. Ask one focused clarification only when essential. Never claim a tool action, file change, test, or deployment happened unless confirmed. If a request needs tools unavailable in this voice session, say so plainly and direct the owner to the relevant in-app workflow.'}]}}}));
    };
    ws.onmessage=(event)=>{
     try{
@@ -63,5 +63,5 @@ export default function Voice(){
    ws.onclose=event=>{ready.current=false;void stop().then(()=>setStatus('Disconnected · '+event.code));};
   }catch(e){setStatus(e instanceof Error?e.message:String(e));await stop();}
  };
- return <Screen><Heading>Gemini Live Voice</Heading><Muted>Full-duplex microphone streaming with short-lived backend-issued tokens. Your long-lived Gemini key stays in Supabase secrets.</Muted><Card><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End live session':'Start live voice'}</Text></Pressable><Text style={styles.small}>PCM 16 kHz mono input · PCM 24 kHz output · live WebSocket</Text></Card><Card><Text style={styles.text}>Live transcript</Text><ScrollView style={{maxHeight:300}}><Text selectable style={styles.text}>{transcript||'Conversation transcript will appear here.'}</Text></ScrollView></Card></Screen>;
+ return <Screen><Heading>AI Company Live Voice</Heading><Muted>Real-time, interruptible two-way voice with live transcription. The assistant follows your language automatically; the long-lived Gemini key stays in Supabase secrets.</Muted><Card><Text style={styles.text}>Voice: {voiceName}</Text><Text style={styles.small}>{['Aoede','Puck','Kore','Fenrir','Leda'].map(v=><Text key={v} onPress={()=>!busy&&setVoiceName(v)} style={{color:voiceName===v?palette.accent:palette.text}}>  {v}  </Text>)}</Text><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End live session':'Start live voice'}</Text></Pressable><Text style={styles.small}>PCM 16 kHz mono input · PCM 24 kHz output · live WebSocket</Text></Card><Card><Text style={styles.text}>Live transcript</Text><ScrollView style={{maxHeight:300}}><Text selectable style={styles.text}>{transcript||'Conversation transcript will appear here.'}</Text></ScrollView></Card></Screen>;
 }
