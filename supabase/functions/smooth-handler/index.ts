@@ -515,6 +515,8 @@ Deno.serve(async(req)=>{
    const bytes=await file.arrayBuffer();
    let archive:any;try{archive=await JSZip.loadAsync(bytes,{checkCRC32:false});}catch{return json({ok:false,error:"The selected file is not a readable APK/ZIP archive"},415);}
    const entries=Object.values(archive.files).filter((x:any)=>!x.dir);
+   const expandedBytes=entries.reduce((sum:number,x:any)=>sum+Number(x._data?.uncompressedSize??0),0);
+   if(expandedBytes>250_000_000)return json({ok:false,error:"APK expands beyond the 250MB safety limit"},413);
    const names=entries.map((x:any)=>String(x.name));
    const dexEntries=entries.filter((x:any)=>/^classes(?:\\d+)?\\.dex$/i.test(String(x.name)));
    const findings:any[]=[];
