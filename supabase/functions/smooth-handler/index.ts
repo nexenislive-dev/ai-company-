@@ -573,6 +573,38 @@ Deno.serve(async(req)=>{
    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(signedError)throw signedError;
    return json({ok:true,status:"done",url:signed.signedUrl,storage_path:outputPath,size_bytes:videoBytes.length,saved:true});
   }
+  if(action==="media.video.analyze"){
+   const storagePath=String(body.storage_path??"");
+   if(!storagePath.startsWith(ownerId+"/chat-attachments/"))return json({ok:false,error:"Only your own uploaded chat videos can be analyzed"},403);
+   const key=Deno.env.get("AI_KEY_3");if(!key)return json({ok:false,error:"AI_KEY_3 Gemini key is missing"},503);
+   const {data:video,error:downloadError}=await db.storage.from("company-files").download(storagePath);
+   if(downloadError||!video)return json({ok:false,error:"Video could not be downloaded from private cloud storage"},404);
+   if(video.size>40_000_000)return json({ok:false,error:"Video exceeds the 40MB analysis limit. The file is safely stored in Supabase; use a shorter/compressed clip."},413);
+   const mime=String(body.mime_type??"video/mp4");
+   if(!["video/mp4","video/webm","video/quicktime","video/mpeg"].includes(mime))return json({ok:false,error:"Unsupported video format"},415);
+   const bytes=new Uint8Array(await video.arrayBuffer());
+   const start=await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files",{method:"POST",headers:{"x-goog-api-key":key,"X-Goog-Upload-Protocol":"resumable","X-Goog-Upload-Command":"start","X-Goog-Upload-Header-Content-Length":String(bytes.length),"X-Goog-Upload-Header-Content-Type":mime,"Content-Type":"application/json"},body:JSON.stringify({file:{display_name:storagePath.split("/").pop()??"AI Company video"}}),signal:AbortSignal.timeout(20000)});
+   if(!start.ok)return json({ok:false,error:"Gemini video upload initialization failed",details:(await start.text()).slice(0,500)},502);
+   const uploadUrl=start.headers.get("x-goog-upload-url");if(!uploadUrl)return json({ok:false,error:"Gemini did not return a resumable upload URL"},502);
+   const uploaded=await fetch(uploadUrl,{method:"POST",headers:{"x-goog-api-key":key,"X-Goog-Upload-Offset":"0","X-Goog-Upload-Command":"upload, finalize","Content-Type":mime},body:bytes,signal:AbortSignal.timeout(60000)});
+   if(!uploaded.ok)return json({ok:false,error:"Gemini video upload failed",details:(await uploaded.text()).slice(0,500)},502);
+   const uploadedData=await uploaded.json(),fileName=String(uploadedData.file?.name??"");
+   if(!fileName||!uploadedData.file?.uri)return json({ok:false,error:"Gemini video upload returned incomplete file metadata"},502);
+   let fileState=String(uploadedData.file.state??"PROCESSING"),fileData=uploadedData.file;
+   for(let attempt=0;attempt<18&&fileState!=="ACTIVE";attempt++){
+    if(fileState==="FAILED")return json({ok:false,error:"Gemini could not process this video file"},502);
+    await new Promise(resolve=>setTimeout(resolve,5000));
+    const status=await fetch("https://generativelanguage.googleapis.com/v1beta/"+fileName,{headers:{"x-goog-api-key":key},signal:AbortSignal.timeout(12000)});
+    if(!status.ok)break;
+    fileData=await status.json();fileState=String(fileData.state??"PROCESSING");
+   }
+   if(fileState!=="ACTIVE")return json({ok:false,status:"processing",error:"Video is still being processed by Gemini. Retry the analysis shortly.",gemini_file:fileName},202);
+   const analyzed=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",{method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:"Analyze the complete user-provided video. Describe the main events and visual sequence, important objects/actions, any readable on-screen text, and summarize spoken dialogue/audio when available. Include timestamps when possible. Distinguish observation from uncertainty. Answer in the same language as the user. Do not infer identity or sensitive traits."},{file_data:{mime_type:mime,file_uri:fileData.uri}}]}],generationConfig:{temperature:0.2}}),signal:AbortSignal.timeout(60000)});
+   if(!analyzed.ok)return json({ok:false,error:"Gemini video understanding failed",details:(await analyzed.text()).slice(0,500)},502);
+   const result=await analyzed.json(),output=(result.candidates?.[0]?.content?.parts??[]).map((p:any)=>p.text??"").join("\n");
+   await fetch("https://generativelanguage.googleapis.com/v1beta/"+fileName+"?key="+encodeURIComponent(key),{method:"DELETE",signal:AbortSignal.timeout(10000)}).catch(()=>null);
+   return json({ok:true,output,provider:"gemini-2.5-flash-video",storage:"private Supabase Storage",analysis:"video understanding"});
+  }
   if(action==="media.analyze"){
    const key=Deno.env.get("AI_KEY_3");if(!key)return json({error:"AI_KEY_3 Gemini secret is missing"},503);
    const base64=String(body.base64??"");const mime=String(body.mime_type??"application/octet-stream");
