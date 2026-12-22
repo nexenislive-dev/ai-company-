@@ -518,7 +518,7 @@ Deno.serve(async(req)=>{
    const expandedBytes=entries.reduce((sum:number,x:any)=>sum+Number(x._data?.uncompressedSize??0),0);
    if(expandedBytes>250_000_000)return json({ok:false,error:"APK expands beyond the 250MB safety limit"},413);
    const names=entries.map((x:any)=>String(x.name));
-   const dexEntries=entries.filter((x:any)=>/^classes(?:\\d+)?\\.dex$/i.test(String(x.name)));
+   const dexEntries=entries.filter((x:any)=>/^classes(?:\d+)?\.dex$/i.test(String(x.name)));
    const findings:any[]=[];
    const add=(id:string,severity:string,title:string,evidence:string)=>{if(!findings.some(x=>x.id===id))findings.push({id,severity,title,evidence:evidence.slice(0,240)});};
    if(!names.includes("AndroidManifest.xml"))add("manifest_missing","high","AndroidManifest.xml missing","APK archive does not contain a root AndroidManifest.xml");
@@ -527,7 +527,7 @@ Deno.serve(async(req)=>{
    if(manifestEntry){
     const manifestBytes=await manifestEntry.async("uint8array");
     const manifestText=new TextDecoder("latin1").decode(manifestBytes);
-    const permissions=[...new Set([...manifestText.matchAll(/android\\.permission\\.[A-Z0-9_]+/g)].map((m:any)=>m[0]))];
+    const permissions=[...new Set([...manifestText.matchAll(/android\.permission\.[A-Z0-9_]+/g)].map((m:any)=>m[0]))];
     for(const p of permissions){
      if(/READ_SMS|RECEIVE_SMS|SEND_SMS|READ_CALL_LOG|WRITE_CALL_LOG|RECORD_AUDIO|CAMERA|ACCESS_FINE_LOCATION|ACCESS_BACKGROUND_LOCATION|READ_CONTACTS|WRITE_CONTACTS|SYSTEM_ALERT_WINDOW|BIND_ACCESSIBILITY_SERVICE|REQUEST_INSTALL_PACKAGES|MANAGE_EXTERNAL_STORAGE/.test(p))add("permission:"+p,"medium","Sensitive Android permission declared",p);
     }
@@ -540,21 +540,21 @@ Deno.serve(async(req)=>{
     const checks:[
      RegExp,string,string,string
     ][]=[
-     [/Landroid\\/webkit\\/WebView;->addJavascriptInterface/,"webview_js_bridge","high","WebView JavaScript bridge API found; review exposed native methods"],
+     [/Landroid\/webkit\/WebView;->addJavascriptInterface/,"webview_js_bridge","high","WebView JavaScript bridge API found; review exposed native methods"],
      [/setJavaScriptEnabled/,"webview_javascript","medium","WebView JavaScript is enabled; inspect origin and content controls"],
-     [/Ljava\\/lang\\/Runtime;->exec|Ljava\\/lang\\/ProcessBuilder;/,"process_execution","high","Application references OS process execution APIs"],
-     [/Ldalvik\\/system\\/DexClassLoader;|Ldalvik\\/system\\/PathClassLoader;/,"dynamic_code_loading","medium","Application references dynamic code loading APIs"],
+     [/Ljava\/lang\/Runtime;->exec|Ljava\/lang\/ProcessBuilder;/,"process_execution","high","Application references OS process execution APIs"],
+     [/Ldalvik\/system\/DexClassLoader;|Ldalvik\/system\/PathClassLoader;/,"dynamic_code_loading","medium","Application references dynamic code loading APIs"],
      [/X509TrustManager|ALLOW_ALL_HOSTNAME_VERIFIER|checkServerTrusted/,"tls_validation","high","Custom TLS trust validation code detected; inspect for certificate-validation bypass"],
-     [/http:\\/\\//,"cleartext_http","medium","Cleartext HTTP URL string found in bytecode"],
+     [/http:\/\//,"cleartext_http","medium","Cleartext HTTP URL string found in bytecode"],
      [/getDeviceId|getImei|getMeid/,"device_identifier","medium","Application references persistent device identifier APIs"],
      [/SmsManager;->sendTextMessage|sendMultipartTextMessage/,"sms_sending","high","Application references SMS sending APIs"],
-     [/DexClassLoader|Base64\\.decode|Cipher\\.getInstance/,"obfuscation_crypto","info","Dynamic loading or crypto primitives found; manual review recommended"],
-     [/(?:api[_-]?key|secret|password|token)[=: ]{1,8}[A-Za-z0-9_\\-]{24,}/i,"possible_embedded_secret","high","Possible embedded credential-like string found in DEX bytecode"]
+     [/DexClassLoader|Base64\.decode|Cipher\.getInstance/,"obfuscation_crypto","info","Dynamic loading or crypto primitives found; manual review recommended"],
+     [/(?:api[_-]?key|secret|password|token)[=: ]{1,8}[A-Za-z0-9_\-]{24,}/i,"possible_embedded_secret","high","Possible embedded credential-like string found in DEX bytecode"]
     ];
     for(const [pattern,id,severity,title] of checks){const match=text.match(pattern);if(match)add(id,severity,title,match[0]);}
    }
-   const fileSummary={apk_entries:entries.length,dex_files:dexEntries.map((x:any)=>x.name),native_libraries:names.filter(x=>/^lib\\/[^/]+\\.so$/.test(x)).slice(0,40),assets:names.filter(x=>/^assets\\//.test(x)).length};
-   const ai=await askAI([{role:"system",content:"You are a mobile application security reviewer. Interpret static APK findings conservatively. Explain confirmed archive observations separately from hypotheses. Do not claim dynamic analysis, decompilation, malware verdict, or execution. Give safe remediation priorities. Return a concise report without source code."},{role:"user",content:"APK archive summary: "+JSON.stringify(fileSummary)+"\\nStatic indicators: "+JSON.stringify(findings)+"\\nExplain the likely risks and what additional manual/dynamic tests are needed."}]);
+   const fileSummary={apk_entries:entries.length,dex_files:dexEntries.map((x:any)=>x.name),native_libraries:names.filter(x=>/^lib\/[^/]+\.so$/.test(x)).slice(0,40),assets:names.filter(x=>/^assets\//.test(x)).length};
+   const ai=await askAI([{role:"system",content:"You are a mobile application security reviewer. Interpret static APK findings conservatively. Explain confirmed archive observations separately from hypotheses. Do not claim dynamic analysis, decompilation, malware verdict, or execution. Give safe remediation priorities. Return a concise report without source code."},{role:"user",content:"APK archive summary: "+JSON.stringify(fileSummary)+"\nStatic indicators: "+JSON.stringify(findings)+"\nExplain the likely risks and what additional manual/dynamic tests are needed."}]);
    const report={ok:true,mode:"static APK archive and DEX string inspection only",filename:storagePath.split("/").pop(),summary:fileSummary,findings,analysis:ai.content,provider:ai.provider,limitations:["Binary AndroidManifest.xml is not fully decoded; permission extraction is best-effort string inspection.","DEX files are scanned for strings/API references, not fully decompiled or executed.","No dynamic sandbox, malware signature database, certificate verification or network traffic analysis was run."]};
    const reportPath=ownerId+"/reports/apk-"+crypto.randomUUID()+".json";
    const {error:reportError}=await db.storage.from("company-files").upload(reportPath,new TextEncoder().encode(JSON.stringify(report,null,2)),{contentType:"application/json",upsert:false});if(reportError)throw reportError;
