@@ -64,7 +64,7 @@ async function ensureAgents(db:any,ownerId:string){
  return agents??[];
 }
 async function storeAgentMessage(db:any,ownerId:string,name:string,content:string){
- const {error}=await db.from("messages").insert({owner_id:ownerId,room_id:"company",sender_id:name.toLowerCase().replace(/[^a-z0-9]+/g,"-"),sender_name:name,content,kind:"agent"});
+ const {error}=await db.from("messages").insert({owner_id:ownerId,room_id:"company",sender_id:null,sender_name:name,content,kind:"agent"});
  if(error)throw error;
 }
 Deno.serve(async(req)=>{
