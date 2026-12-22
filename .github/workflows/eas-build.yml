@@ -1,6 +1,8 @@
 name: EAS Android APK Build
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '30 4 1 1 *'
 
 concurrency:
   group: eas-android-build
