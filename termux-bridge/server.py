@@ -82,6 +82,17 @@ class Handler(BaseHTTPRequestHandler):
                 executable = Path(argv[0]).name
                 if executable in BLOCKED or executable not in ALLOWED:
                     return self.send_json(403, {"ok": False, "error": "Command is not allowlisted"})
+                args = argv[1:]
+                if executable == "git" and (not args or args[0] in {"clean", "reset", "filter-branch", "rebase", "gc", "submodule"} or "--force" in args or "--hard" in args or "-D" in args):
+                    return self.send_json(403, {"ok": False, "error": "Destructive Git operation blocked"})
+                if executable == "pkg" and args and args[0] in {"uninstall", "remove", "autoremove"}:
+                    return self.send_json(403, {"ok": False, "error": "System package removal blocked"})
+                if executable in {"pip", "pip3"} and args and args[0] == "uninstall":
+                    return self.send_json(403, {"ok": False, "error": "Package removal blocked"})
+                if executable == "npm" and args and args[0] in {"uninstall", "un"}:
+                    return self.send_json(403, {"ok": False, "error": "Package removal blocked"})
+                if executable in {"python", "python3", "node"} and any(x in args for x in {"-c", "-e", "--eval", "--exec"}):
+                    return self.send_json(403, {"ok": False, "error": "Inline interpreter execution is blocked; run a reviewed workspace file instead"})
                 cwd = Path(str(data.get("cwd", WORKSPACE))).expanduser().resolve()
                 if not within(cwd, [WORKSPACE]) or not cwd.is_dir():
                     return self.send_json(403, {"ok": False, "error": "Commands can only run inside AI Company workspace"})
