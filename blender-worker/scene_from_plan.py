@@ -1,4 +1,4 @@
-import argparse, json, math
+import argparse, json, math, sys
 from pathlib import Path
 import bpy
 from mathutils import Vector
@@ -19,7 +19,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan-file", required=True)
     parser.add_argument("--output", required=True)
-    args = parser.parse_args()
+    blender_args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    args = parser.parse_args(blender_args)
     plan = json.loads(Path(args.plan_file).read_text())
     if not isinstance(plan, dict): fail("Scene plan must be an object")
     objects = plan.get("objects", [])
