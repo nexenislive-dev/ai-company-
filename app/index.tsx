@@ -98,6 +98,20 @@ export default function Chat(){
      }else{
       attachmentContext+='\nVideo is saved in private cloud storage. It exceeds the current 40MB analysis limit, so it was not sent to Gemini for analysis.';
      }
+    }else if(file.name.toLowerCase().endsWith('.zip')||mime==='application/zip'||mime==='application/x-zip-compressed'){
+     setAttachmentStatus('Inspecting source archive in private cloud...');
+     const analyzed:any=await runCompanyAction('media.archive.analyze',{storage_path:path});
+     if(!analyzed.ok)throw new Error(analyzed.error??'Source archive analysis failed');
+     attachmentContext+='\nSource archive review: '+analyzed.summary+'\nFiles inspected: '+analyzed.files_inspected+'. Sensitive files were excluded.';
+    }else{
+     const textExtensions=/\.(?:txt|md|json|js|jsx|ts|tsx|py|sh|yml|yaml|xml|html|css|sql|toml|ini|cfg|csv|java|kt|gradle|properties|swift|go|rs|c|cpp|h|hpp|log)$/i;
+     if((mime.startsWith('text/')||textExtensions.test(file.name))&&(!file.size||file.size<=2*1024*1024)){
+      setAttachmentStatus('Reading text/source file for the shared agents...');
+      const content=await FileSystem.readAsStringAsync(file.uri,{encoding:FileSystem.EncodingType.UTF8});
+      attachmentContext+='\nText/source file content for analysis (summarize; do not echo source): '+content.slice(0,180000);
+     }else{
+      attachmentContext+='\nFile is safely stored in private Supabase Storage. This file type is not currently parsed in chat; the agents can still use its filename and metadata.';
+     }
     }
     q=(q?q+'\n\n':'Please review this attachment and help me with it.')+attachmentContext;
     setAttachment(null);setAttachmentStatus('Uploaded: '+file.name);
