@@ -117,7 +117,7 @@ export default function Chat(){
    await postMessage(request,'user');
    const result:any=await runCompanyAction('repair.suggest',{file_path:repairPath.trim(),source_code:repairCode,error_log:repairError});
    if(!result?.ok)throw new Error(result?.error??'Self Repair could not produce a safe patch');
-   const summary='Self Repair diagnosis: '+result.diagnosis+'\nRoot cause: '+result.root_cause+'\nIndependent review: '+(result.review?.approved?'Approved for manual review':'Rejected')+' ('+(result.review?.severity??'unknown')+')\n'+(result.review?.summary??'')+'\nTests executed: No. Manual approval is required before applying.\nSuggested tests: '+(result.tests??[]).join('; ')+'\nRisks: '+(result.risks??[]).join('; ')+'\nRepair ZIP: '+(result.url??'not available');
+   const summary='Self Repair diagnosis: '+result.diagnosis+'\nRoot cause: '+result.root_cause+'\nIndependent review: '+(result.review?.approved?'Approved':'Rejected')+' ('+(result.review?.severity??'unknown')+')\n'+(result.review?.summary??'')+'\n'+(result.github_pull_request?.url?'Automatic GitHub repair PR: '+result.github_pull_request.url:'GitHub PR not created: '+(result.github_error??'not available'))+'\nTests executed: No. CI and review are required before merge.\nSuggested tests: '+(result.tests??[]).join('; ')+'\nRisks: '+(result.risks??[]).join('; ')+'\nRepair ZIP: '+(result.url??'not available');
    await postMessage(summary,'agent');
    setRepairMode(false);setRepairCode('');setRepairError('');setRepairPath('');
    await refresh();
