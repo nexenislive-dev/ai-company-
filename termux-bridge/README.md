@@ -13,8 +13,7 @@ mkdir -p ~/ai-company-workspace
 Copy `server.py` to Termux, then start it with a strong random token:
 
 ```sh
-export AICOMPANY_BRIDGE_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-python server.py
+bash start.sh
 ```
 
 The app-side connector must use the same token stored in the device's secure local settings. Do not put it in a public GitHub repository or Supabase table.
