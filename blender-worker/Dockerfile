@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 ENV DEBIAN_FRONTEND=noninteractive PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-RUN apt-get update && apt-get install -y --no-install-recommends blender ca-certificates libgl1 libxrender1 libxi6 libxfixes3 libxkbcommon0 libsm6 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends blender ca-certificates libegl1 libgl1 libxrender1 libxi6 libxfixes3 libxkbcommon0 libsm6 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
