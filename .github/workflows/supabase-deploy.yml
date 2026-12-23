@@ -46,7 +46,17 @@ jobs:
           supabase config push --remote=dqilmgqhgzgxygwtpcgo --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Detect migration changes in this release
+        id: migration_changes
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" -- supabase/migrations | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Apply database migration
+        if: steps.migration_changes.outputs.changed == 'true'
         run: supabase db push --remote --yes --password "$SUPABASE_DB_PASSWORD"
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
