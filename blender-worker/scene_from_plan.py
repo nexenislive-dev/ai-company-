@@ -35,8 +35,9 @@ def main():
     except TypeError:
         scene.render.engine = "BLENDER_EEVEE"
     test_mode = os.environ.get("AI_COMPANY_RENDER_TEST") == "1"
+    test_segments = os.environ.get("AI_COMPANY_RENDER_TEST_SEGMENTS") == "1"
     scene.render.resolution_x = 320 if test_mode else 1280; scene.render.resolution_y = 180 if test_mode else 720; scene.render.resolution_percentage = 100
-    scene.render.fps = fps; scene.frame_start = 1; total_frames = 2 if test_mode else duration * fps; scene.frame_end = total_frames
+    scene.render.fps = fps; scene.frame_start = 1; total_frames = (fps * 10 + 2) if test_segments else (2 if test_mode else duration * fps); scene.frame_end = total_frames
     scene.world.color = (0.035, 0.045, 0.07)
     for index, item in enumerate(objects):
         if not isinstance(item, dict) or item.get("type") not in ALLOWED: fail("Unsupported object at index " + str(index))
