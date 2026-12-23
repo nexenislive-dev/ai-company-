@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.89.0";
 import JSZip from "jszip";
+import { SECURITY_TOOL_CATALOG } from "./security_tool_catalog.ts";
 const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 const json = (body: unknown, status=200) => new Response(JSON.stringify(body), { status, headers:{...cors,"Content-Type":"application/json"} });
 const providers = [
@@ -106,21 +107,23 @@ async function searchPublicGitHub(query:string){
 }
 
 async function loadRedTeamCatalog(task:string){
- const relevant=/\b(red.?team|penetration|pentest|security|vulnerabilit|attack surface|reconnaissance|recon|audit|hardening|threat|blue.?team|incident response)\b/i.test(task);
+ const relevant=/\\b(red.?team|blue.?team|penetration|pentest|security|vulnerabilit|attack surface|reconnaissance|recon|audit|hardening|threat|incident response|malware|forensics)\\b/i.test(task);
  if(!relevant)return "Not relevant to this task.";
- try{
-  const response=await fetch("https://raw.githubusercontent.com/A-poc/RedTeam-Tools/main/README.md",{headers:{"User-Agent":"AI-Company-Ultimate"},signal:AbortSignal.timeout(12000)});
-  if(!response.ok)throw new Error("Catalog HTTP "+response.status);
-  const markdown=await response.text();
-  const sections=[...markdown.matchAll(/<summary><b>(.*?)<\/b>\s*([^<]+)<\/summary>([\s\S]*?)<\/details>/g)];
-  const categories=sections.map((section:any)=>{
-   const names=[...String(section[3]).matchAll(/<li>[\s\S]*?<a href="#[^"]+">([\s\S]*?)<\/a>/g)]
-    .map((match:any)=>String(match[1]).replace(/<[^>]+>/g," ").replace(/&amp;/g,"&").replace(/\s+/g," ").trim()).filter(Boolean);
-   return {category:String(section[1]).trim(),declared:String(section[2]).trim(),tools:[...new Set(names)]};
-  });
-  return JSON.stringify({source:"https://github.com/A-poc/RedTeam-Tools",license:"No license file/recognized license metadata found; this is a names-and-category resource index only. Do not copy source code.",catalog:categories});
- }catch(error){return "RedTeam-Tools catalog could not be loaded: "+String(error).slice(0,160);}
+ const compact={
+  counts:SECURITY_TOOL_CATALOG.counts,
+  sources:SECURITY_TOOL_CATALOG.sources,
+  execution_policy:SECURITY_TOOL_CATALOG.execution_policy,
+  catalogs:SECURITY_TOOL_CATALOG.catalogs.map((catalog:any)=>({
+   id:catalog.id,source:catalog.source,
+   categories:catalog.categories.map((category:any)=>({
+    category:category.category,entry_type:category.entry_type,policy:category.policy,
+    tools:category.tools.map((tool:any)=>({name:tool.name,description:tool.description,execution:tool.execution,adapter:tool.adapter}))
+   }))
+  }))
+ };
+ return JSON.stringify(compact);
 }
+
 const defaults=[
  {name:"Owner",role:"leader",sector:"generalist",personality:"Independent, decisive generalist. Can directly perform any task across any field.",is_owner:true,score:100},
  {name:"Client Agent",role:"client",sector:"generalist",personality:"Curious, user-focused generalist. Can perform any task; brings a requirements and user-impact perspective."},
