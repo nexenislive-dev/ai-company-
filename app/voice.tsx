@@ -39,10 +39,10 @@ function pcm16Base64(samples:Float32Array){
  const bytes=new Uint8Array(pcm.buffer);let binary='';for(let i=0;i<bytes.length;i+=0x4000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x4000));return btoa(binary);
 }
 export default function Voice(){
- const [status,setStatus]=useState('Disconnected'),[transcript,setTranscript]=useState(''),[busy,setBusy]=useState(false),[voiceName,setVoiceName]=useState('Aoede');
- const socket=useRef<WebSocket|null>(null),recorder=useRef<AudioRecorder|null>(null),context=useRef<AudioContext|null>(null),queue=useRef<any>(null),ready=useRef(false),playing=useRef(false),decodeChain=useRef(Promise.resolve());
+ const [status,setStatus]=useState('Disconnected'),[transcript,setTranscript]=useState(''),[busy,setBusy]=useState(false),[voiceName,setVoiceName]=useState('Aoede'),[listening,setListening]=useState(false),[speechMuted,setSpeechMuted]=useState(false);
+ const socket=useRef<WebSocket|null>(null),recorder=useRef<AudioRecorder|null>(null),context=useRef<AudioContext|null>(null),queue=useRef<any>(null),ready=useRef(false),playing=useRef(false),mutedRef=useRef(false),listeningRef=useRef(false),decodeChain=useRef(Promise.resolve());
  const stop=async()=>{
-  ready.current=false;
+  ready.current=false;listeningRef.current=false;mutedRef.current=false;setListening(false);setSpeechMuted(false);
   try{recorder.current?.clearOnAudioReady();if(recorder.current?.isRecording())await recorder.current.stop();}catch{}
   try{if(socket.current&&socket.current.readyState===WebSocket.OPEN)socket.current.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}));socket.current?.close();}catch{}
   socket.current=null;
@@ -51,6 +51,8 @@ export default function Voice(){
   setStatus('Disconnected');setBusy(false);
  };
  useEffect(()=>()=>{void stop();},[]);
+ const toggleListening=async()=>{if(!recorder.current||!ready.current)return;try{if(listeningRef.current){await recorder.current.stop();listeningRef.current=false;setListening(false);setStatus('Microphone paused · voice session remains connected');}else{await recorder.current.start();listeningRef.current=true;setListening(true);setStatus('Live · microphone streaming');}}catch(e){setStatus(e instanceof Error?e.message:String(e));}};
+ const toggleSpeech=()=>{const next=!mutedRef.current;mutedRef.current=next;setSpeechMuted(next);if(next){queue.current?.clearBuffers();playing.current=false;}};
  const start=async()=>{
   setBusy(true);setTranscript('');setStatus('Requesting secure Gemini Live token...');
   try{
@@ -91,7 +93,7 @@ export default function Voice(){
    ws.onmessage=(event)=>{
     try{
      const message=JSON.parse(String(event.data));
-     if(message.setupComplete){ready.current=true;setStatus('Live · microphone streaming');void audioContext.resume();void audioRecorder.start().catch(error=>{setStatus(String(error));void stop();});return;}
+     if(message.setupComplete){ready.current=true;setStatus('Live · microphone streaming');void audioContext.resume();void audioRecorder.start().then(()=>{listeningRef.current=true;setListening(true);}).catch(error=>{setStatus(String(error));void stop();});return;}
      if(message.toolCall?.functionCalls?.length){
       void (async()=>{
        const responses=[];
@@ -109,7 +111,7 @@ export default function Voice(){
      for(const part of content?.modelTurn?.parts??[]){
       const audio=part.inlineData??part.inline_data;
       if(audio?.data){
-       decodeChain.current=decodeChain.current.then(async()=>{const rate=Number((audio.mimeType??audio.mime_type??'').match(/rate=(\d+)/)?.[1]??24000);const buffer=await audioContext.decodePCMInBase64(audio.data,rate,1);queue.current?.enqueueBuffer(buffer);if(!playing.current){queue.current?.start();playing.current=true;}});
+       decodeChain.current=decodeChain.current.then(async()=>{const rate=Number((audio.mimeType??audio.mime_type??'').match(/rate=(\d+)/)?.[1]??24000);const buffer=await audioContext.decodePCMInBase64(audio.data,rate,1);if(!mutedRef.current){queue.current?.enqueueBuffer(buffer);if(!playing.current){queue.current?.start();playing.current=true;}}});
       }
      }
     }catch(e){setTranscript(v=>v+'\n[Message parse error] '+String(e));}
@@ -118,5 +120,5 @@ export default function Voice(){
    ws.onclose=event=>{ready.current=false;void stop().then(()=>setStatus('Disconnected · '+event.code));};
   }catch(e){setStatus(e instanceof Error?e.message:String(e));await stop();}
  };
- return <Screen><Heading>AI Company Live Voice</Heading><Muted>Real-time, interruptible two-way voice with live transcription. The assistant follows your language automatically; the long-lived Gemini key stays in Supabase secrets.</Muted><Card><Text style={styles.text}>Voice: {voiceName}</Text><Text style={styles.small}>{['Aoede','Puck','Kore','Fenrir','Leda'].map(v=><Text key={v} onPress={()=>!busy&&setVoiceName(v)} style={{color:voiceName===v?palette.accent:palette.text}}>  {v}  </Text>)}</Text><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End live session':'Start live voice'}</Text></Pressable><Text style={styles.small}>PCM 16 kHz mono input · PCM 24 kHz output · live WebSocket</Text></Card><Card><Text style={styles.text}>Live transcript</Text><ScrollView style={{maxHeight:300}}><Text selectable style={styles.text}>{transcript||'Conversation transcript will appear here.'}</Text></ScrollView></Card></Screen>;
+ return <Screen><Heading>AI Company Live Voice</Heading><Muted>Real-time, interruptible two-way voice with live transcription. The assistant follows your language automatically; the long-lived Gemini key stays in Supabase secrets.</Muted><Card><Text style={styles.text}>Voice: {voiceName}</Text><Text style={styles.small}>{['Aoede','Puck','Kore','Fenrir','Leda'].map(v=><Text key={v} onPress={()=>!busy&&setVoiceName(v)} style={{color:voiceName===v?palette.accent:palette.text}}>  {v}  </Text>)}</Text><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End live session':'Start live voice'}</Text></Pressable>{busy?<><Pressable style={styles.button} onPress={toggleListening}><Text style={styles.buttonText}>{listening?'Pause microphone':'Resume microphone'}</Text></Pressable><Pressable style={styles.button} onPress={toggleSpeech}><Text style={styles.buttonText}>{speechMuted?'Resume assistant speech':'Stop assistant speech'}</Text></Pressable><Text style={styles.small}>Pausing the microphone keeps the live session open. Stopping speech mutes playback only; your task and connection continue. Speak while listening is active to interrupt the assistant.</Text></>:null}<Text style={styles.small}>PCM 16 kHz mono input · PCM 24 kHz output · live WebSocket</Text></Card><Card><Text style={styles.text}>Live transcript</Text><ScrollView style={{maxHeight:300}}><Text selectable style={styles.text}>{transcript||'Conversation transcript will appear here.'}</Text></ScrollView></Card></Screen>;
 }
