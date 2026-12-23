@@ -3,11 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/android-native-build.yml'
 concurrency:
   group: android-native-apk-build
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
