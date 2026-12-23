@@ -1,11 +1,19 @@
 /**
- * Curated metadata index for the A-poc RedTeam-Tools and BlueTeam-Tools README catalogues.
+ * Curated metadata index for A-poc RedTeam-Tools and BlueTeam-Tools README catalogues.
  * Names/descriptions/anchors only. No upstream implementation code is copied or executed.
  * Keep adapter execution separate from catalogue discovery and require authorization.
  */
 export const SECURITY_TOOL_CATALOG = {
   "version": 1,
   "generated_at": "2026-12-23",
+  "counts": {
+    "red_team_entries": 152,
+    "red_team_tools": 133,
+    "red_team_tips": 19,
+    "blue_team_entries": 75,
+    "blue_team_tools": 70,
+    "blue_team_tips": 5
+  },
   "sources": [
     {
       "repository": "A-poc/RedTeam-Tools",
@@ -59,6 +67,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Red Team Tips",
           "declared": "19 tips",
+          "entry_type": "tips",
           "tools": [
             {
               "name": "Improved HTML smuggling with mouse move eventlistener",
@@ -218,6 +227,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Reconnaissance",
           "declared": "24 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "spiderfoot",
@@ -417,6 +427,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Resource Development",
           "declared": "12 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "remoteinjector",
@@ -520,6 +531,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Initial Access",
           "declared": "10 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "CredMaster",
@@ -607,6 +619,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Execution",
           "declared": "13 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "Responder",
@@ -718,6 +731,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Persistence",
           "declared": "4 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "Impacket",
@@ -757,6 +771,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Privilege Escalation",
           "declared": "11 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "Crassus",
@@ -852,6 +867,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Defense Evasion",
           "declared": "8 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "Invoke-Obfuscation",
@@ -923,6 +939,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Credential Access",
           "declared": "11 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "Mimikatz",
@@ -1018,6 +1035,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Discovery",
           "declared": "6 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "PCredz",
@@ -1073,6 +1091,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Lateral Movement",
           "declared": "12 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "crackmapexec",
@@ -1184,6 +1203,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Collection",
           "declared": "3 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "BloodHound",
@@ -1215,6 +1235,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Command and Control",
           "declared": "9 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "Living Off Trusted Sites Project",
@@ -1294,6 +1315,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Exfiltration",
           "declared": "6 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "Dnscat2",
@@ -1341,6 +1363,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Impact",
           "declared": "4 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "Conti Pentester Guide Leak",
@@ -1386,6 +1409,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Blue Team Tips",
           "declared": "5 tips",
+          "entry_type": "tips",
           "tools": [
             {
               "name": "Payload extraction with Process Hacker",
@@ -1433,6 +1457,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Threat Hunting",
           "declared": "3 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "threathunt.app",
@@ -1464,6 +1489,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Network Discovery and Mapping",
           "declared": "6 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "Nmap",
@@ -1519,6 +1545,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Vulnerability Management",
           "declared": "5 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "OpenVAS",
@@ -1566,6 +1593,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Security Monitoring",
           "declared": "11 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "Sysmon",
@@ -1661,6 +1689,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Threat Tools and Techniques",
           "declared": "12 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "lolbas-project.github.io",
@@ -1764,6 +1793,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Threat Intelligence",
           "declared": "4 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "Maltego",
@@ -1803,6 +1833,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Incident Response Planning",
           "declared": "5 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "NIST",
@@ -1850,6 +1881,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Malware Detection and Analysis",
           "declared": "11 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "VirusTotal",
@@ -1945,6 +1977,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Data Recovery",
           "declared": "3 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "Recuva",
@@ -1976,6 +2009,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Digital Forensics",
           "declared": "3 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "SANS SIFT",
@@ -2007,6 +2041,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Security Awareness Training",
           "declared": "5 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "TryHackMe",
@@ -2054,6 +2089,7 @@ export const SECURITY_TOOL_CATALOG = {
         {
           "category": "Communication and Collaboration",
           "declared": "2 tools",
+          "entry_type": "tools",
           "tools": [
             {
               "name": "Twitter",
