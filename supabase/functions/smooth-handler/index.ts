@@ -854,7 +854,7 @@ Deno.serve(async(req)=>{
      const repairId=crypto.randomUUID(),commit=await githubWrite(api+"/git/commits",gh,"POST",{message:"Self Repair: "+filePath,tree:tree.sha,parents:[parentSha]});
      const branch="ai-company/self-repair-"+repairId;
      await githubWrite(api+"/git/refs",gh,"POST",{ref:"refs/heads/"+branch,sha:commit.sha});
-     repairPullRequest=await githubWrite(api+"/pulls",gh,"POST",{title:"Self Repair: "+filePath,head:branch,base:"main",body:"## Self Repair patch\n\n"+repair.diagnosis+"\n\nRoot cause: "+repair.root_cause+"\n\nIndependent review: "+review.summary+"\n\nSuggested tests: "+repair.tests.join("; ")+"\n\nThis patch is isolated in a branch. CI/review is required before merge. Tests have not been executed by the Self Repair function."});
+     repairPullRequest=await githubWrite(api+"/pulls",gh,"POST",{title:"Self Repair: "+filePath,head:branch,base:"main",body:"## Self Repair patch\n\nAI Company Owner: "+ownerId+"\n\n"+repair.diagnosis+"\n\nRoot cause: "+repair.root_cause+"\n\nIndependent review: "+review.summary+"\n\nSuggested tests: "+repair.tests.join("; ")+"\n\nThis patch is isolated in a branch. CI/review is required before merge. Tests have not been executed by the Self Repair function."});
     }catch(e){repairGitHubError=String(e instanceof Error?e.message:e).slice(0,500);}
    }else repairGitHubError="GITHUB_TOKEN missing; repair ZIP was saved but no GitHub PR was created.";
    const zip=new JSZip();zip.file("original/"+filePath,source);zip.file("patched/"+filePath,repair.patched_code);
@@ -875,6 +875,7 @@ Deno.serve(async(req)=>{
    const pr=await githubWrite(api+"/pulls/"+pullNumber,gh,"GET");
    const branch=String(pr.head?.ref??"");
    if(!branch.startsWith("ai-company/self-repair-"))return json({ok:false,error:"This pull request was not created by Self Repair"},403);
+   if(!String(pr.body??"").includes("AI Company Owner: "+ownerId))return json({ok:false,error:"This Self Repair pull request belongs to another workspace"},403);
    const sha=String(pr.head?.sha??"");if(!/^[0-9a-f]{40}$/i.test(sha))return json({ok:false,error:"GitHub pull request has no valid head commit"},502);
    const [checks,status]=await Promise.all([
     githubWrite(api+"/commits/"+sha+"/check-runs?per_page=100",gh,"GET"),
@@ -895,6 +896,7 @@ Deno.serve(async(req)=>{
    const api="https://api.github.com/repos/nexenislive-dev/ai-company-";
    const pr=await githubWrite(api+"/pulls/"+pullNumber,gh,"GET");
    if(!String(pr.head?.ref??"").startsWith("ai-company/self-repair-"))return json({ok:false,error:"Only Self Repair pull requests can be merged through this action"},403);
+   if(!String(pr.body??"").includes("AI Company Owner: "+ownerId))return json({ok:false,error:"This Self Repair pull request belongs to another workspace"},403);
    if(pr.state!=="open"||pr.merged)return json({ok:false,error:"Pull request is not open or is already merged",merged:!!pr.merged},409);
    if(pr.draft===true||pr.mergeable!==true)return json({ok:false,error:"GitHub has not confirmed that this pull request is ready to merge",draft:!!pr.draft,mergeable:pr.mergeable},409);
    const sha=String(pr.head?.sha??"");if(!/^[0-9a-f]{40}$/i.test(sha))return json({ok:false,error:"Pull request head SHA is invalid"},502);
