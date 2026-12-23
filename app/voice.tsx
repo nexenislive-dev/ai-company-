@@ -143,5 +143,6 @@ export default function Voice(){
    ws.onclose=event=>{ready.current=false;void stop().then(()=>setStatus('Disconnected · '+event.code));};
   }catch(e){setStatus(e instanceof Error?e.message:String(e));await stop();}
  };
+ useEffect(()=>{void start();},[]);
  return <Screen><Heading>AI Company Voice</Heading><Muted>One live voice control for your shared AI team. Speak naturally; the five agents use the same company chat and available tools.</Muted><Card><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End voice':'🎙 Start voice'}</Text></Pressable><Text style={styles.small}>Live transcription · interruptible speech · Gemini Live WebSocket</Text></Card><Card><Text style={styles.text}>Conversation</Text><ScrollView style={{maxHeight:300}}><Text selectable style={styles.text}>{transcript||'Your voice conversation will appear here.'}</Text></ScrollView></Card></Screen>;
 }
