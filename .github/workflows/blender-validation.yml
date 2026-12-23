@@ -22,6 +22,8 @@ jobs:
         run: python -m compileall -q blender-worker
       - name: Build Blender worker image
         run: docker build -t ai-company-blender-worker ./blender-worker
+      - name: Install FFmpeg for MP4 verification
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Run a real 2-second animated Blender render
         run: |
           cat > /tmp/ai-company-scene-plan.json <<'JSON'
