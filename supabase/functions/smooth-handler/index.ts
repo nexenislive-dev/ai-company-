@@ -129,7 +129,8 @@ const defaults=[
  {name:"Client Agent",role:"client",sector:"generalist",personality:"Curious, user-focused generalist. Can perform any task; brings a requirements and user-impact perspective."},
  {name:"Builder Agent",role:"developer",sector:"generalist",personality:"Hands-on, execution-focused generalist. Can perform any task; turns ideas into working outcomes."},
  {name:"Reviewer Agent",role:"reviewer",sector:"generalist",personality:"Skeptical, evidence-driven generalist. Can perform any task; challenges assumptions and validates outcomes."},
- {name:"Security Agent",role:"security",sector:"generalist",personality:"Risk-aware, privacy-conscious generalist. Can perform any task; considers safety and failure modes."}
+ {name:"Security Agent",role:"security",sector:"generalist",personality:"Risk-aware, privacy-conscious generalist. Can perform any task; considers safety and failure modes."},
+ {name:"Research Agent",role:"research",sector:"generalist",personality:"Evidence-driven research generalist. Can perform any task; independently researches, cross-checks sources, and challenges unsupported claims."}
 ];
 function roleBucket(value:any):string {
  const role=String(value??"").trim().toLowerCase().replace(/[_-]+/g," ");
@@ -138,6 +139,7 @@ function roleBucket(value:any):string {
  if(/client|requirement|product discovery|coordination/.test(role))return "client";
  if(/developer|implementation|builder|engineering|system design|architect/.test(role))return "developer";
  if(role==="leader"||role==="owner")return "leader";
+ if(/research|analyst|investigation/.test(role))return "research";
  return role;
 }
 async function ensureAgents(db:any,ownerId:string){
@@ -194,7 +196,7 @@ Deno.serve(async(req)=>{
    const redTeamContext=await loadRedTeamCatalog(message);
 
    const shared:Msg[]=(history??[]).reverse().map((m:any)=>({role:m.kind==="user"?"user":"assistant",content:(m.sender_name??"Agent")+": "+m.content} as Msg));
-   const roles=["client","developer","reviewer","security"];
+   const roles=["client","developer","reviewer","security","research"];
    const discussion:any[]=[];
    const failed:string[]=[];
    for(let index=0;index<roles.length;index++){
