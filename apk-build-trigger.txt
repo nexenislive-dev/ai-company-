@@ -1,1 +1,1 @@
-One-shot explicit build trigger for the installable Android APK.
+APK build trigger after fixing Android SDK setup; source includes Blender 5 video output compatibility.
