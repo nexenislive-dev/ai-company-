@@ -14,7 +14,7 @@ jobs:
     permissions:
       contents: write
     env:
-      EXPO_TOKEN: \${{ secrets.EXPO_TOKEN || secrets.EAS_TOKEN }}
+      EXPO_TOKEN: \${{ secrets.EAS_TOKEN || secrets.EXPO_TOKEN }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
