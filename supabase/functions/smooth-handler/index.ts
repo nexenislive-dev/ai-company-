@@ -886,6 +886,28 @@ Deno.serve(async(req)=>{
    const successful=complete&&!failed&&checkRuns.every((x:any)=>x.conclusion==="success")&&statuses.every((x:any)=>x.state==="success");
    return json({ok:true,pull_request_number:pullNumber,url:pr.html_url,branch,head_sha:sha,state:successful?"passed":failed?"failed":"pending",checks:checkRuns,statuses,mergeable:pr.mergeable===true,merged:pr.merged===true,merge_required:!pr.merged,approval_required:true});
   }
+  if(action==="repair.merge"){
+   const pullNumber=Number(body.pull_request_number);
+   if(!Number.isInteger(pullNumber)||pullNumber<1)return json({ok:false,error:"A valid Self Repair pull request number is required"},400);
+   if(body.confirm_owner_approval!==true)return json({ok:false,error:"Explicit owner approval is required before merging"},403);
+   const gh=Deno.env.get("GITHUB_TOKEN");if(!gh)return json({ok:false,error:"GITHUB_TOKEN is not configured"},503);
+   const api="https://api.github.com/repos/nexenislive-dev/ai-company-";
+   const pr=await githubWrite(api+"/pulls/"+pullNumber,gh,"GET");
+   if(!String(pr.head?.ref??"").startsWith("ai-company/self-repair-"))return json({ok:false,error:"Only Self Repair pull requests can be merged through this action"},403);
+   if(pr.state!=="open"||pr.merged)return json({ok:false,error:"Pull request is not open or is already merged",merged:!!pr.merged},409);
+   if(pr.draft===true||pr.mergeable!==true)return json({ok:false,error:"GitHub has not confirmed that this pull request is ready to merge",draft:!!pr.draft,mergeable:pr.mergeable},409);
+   const sha=String(pr.head?.sha??"");if(!/^[0-9a-f]{40}$/i.test(sha))return json({ok:false,error:"Pull request head SHA is invalid"},502);
+   const [checks,status]=await Promise.all([
+    githubWrite(api+"/commits/"+sha+"/check-runs?per_page=100",gh,"GET"),
+    githubWrite(api+"/commits/"+sha+"/status",gh,"GET")
+   ]);
+   const checkRuns=checks.check_runs??[],statuses=status.statuses??[];
+   const failed=checkRuns.some((x:any)=>x.status!=="completed"||x.conclusion!=="success")||statuses.some((x:any)=>x.state!=="success");
+   if(!checkRuns.length||failed)return json({ok:false,error:"Merge blocked: at least one required CI check has not completed successfully",checks:checkRuns.map((x:any)=>({name:x.name,status:x.status,conclusion:x.conclusion})),statuses:statuses.map((x:any)=>({context:x.context,state:x.state}))},409);
+   const merged=await githubWrite(api+"/pulls/"+pullNumber+"/merge",gh,"PUT",{merge_method:"squash",sha});
+   if(merged.merged!==true)return json({ok:false,error:"GitHub did not confirm the merge",details:merged.message??"Unknown merge error"},502);
+   return json({ok:true,merged:true,pull_request_number:pullNumber,sha,merge_commit_sha:merged.sha,url:pr.html_url,owner_approved:true,ci_verified:true});
+  }
   if(action==="mobile.audit"){
    const storagePath=String(body.storage_path??"");
    if(!storagePath.startsWith(ownerId+"/uploads/apk/")||!storagePath.toLowerCase().endsWith(".apk"))return json({ok:false,error:"Only your own uploaded APK files can be inspected"},400);
