@@ -73,6 +73,7 @@ def main():
         obj = bpy.data.objects.new(name, data); scene.collection.objects.link(obj); obj.location = location
         obj.rotation_euler = (Vector((0,0,0))-obj.location).to_track_quat("-Z","Y").to_euler()
     area("Key Light", (4,-4,8), 1600, 6); area("Fill Light", (-5,-2,4), 900, 5); area("Rim Light", (0,5,6), 1300, 4)
+    if hasattr(scene.render.image_settings, "media_type"): scene.render.image_settings.media_type = "VIDEO"
     scene.render.image_settings.file_format = "FFMPEG"; scene.render.ffmpeg.format = "MPEG4"; scene.render.ffmpeg.codec = "H264"; scene.render.ffmpeg.constant_rate_factor = "MEDIUM"; scene.render.filepath = args.output
     scene.render.threads_mode = "FIXED"; scene.render.threads = 2
     try:
