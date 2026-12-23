@@ -111,7 +111,7 @@ def main():
         parts[0].replace(output)
     else:
         concat_file = output.with_suffix(".concat.txt")
-        concat_file.write_text("".join("file '" + str(part).replace("'", "'\\''") + "'\\n" for part in parts))
+        concat_file.write_text("".join("file '" + str(part).replace("'", "'\\''") + "'\n" for part in parts))
         try:
             result = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", "-movflags", "+faststart", str(output)], capture_output=True, text=True, timeout=600)
         except subprocess.TimeoutExpired:
