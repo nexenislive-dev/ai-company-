@@ -29,7 +29,6 @@ const roleLabel=(name:string,kind:string)=>{
  if(n.includes('builder')||n.includes('developer'))return 'Builder Agent';
  if(n.includes('reviewer'))return 'Reviewer Agent';
  if(n.includes('security'))return 'Security Agent';
- if(n.includes('leader'))return 'Company Leader';
  if(n.includes('repair'))return 'Self Repair';
  return name||'Company Agent';
 };
@@ -190,18 +189,17 @@ export default function Chat(){
   <View style={{paddingBottom:10,borderBottomWidth:1,borderBottomColor:palette.line}}>
    <Text style={{color:palette.text,fontSize:23,fontWeight:'800'}}>AI Company</Text>
    <Text style={{color:palette.muted,fontSize:12}}>One shared chat · 5 AI participants</Text>
-   <Pressable onPress={()=>router.push('/phone')} style={{alignSelf:'flex-start',marginTop:8,backgroundColor:palette.panel2,borderWidth:1,borderColor:palette.line,borderRadius:12,paddingHorizontal:12,paddingVertical:8}}><Text style={{color:palette.accent,fontWeight:'700'}}>＋ Phone camera & recording</Text></Pressable>
-  </View>
-  <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>You + Client + Builder + Reviewer + Security + Company Leader</Text>
+   </View>
+  <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>You + five independent AI teammates · one shared conversation</Text>
   <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={{gap:12,paddingVertical:8}} keyboardShouldPersistTaps="handled" onContentSizeChange={()=>scrollRef.current?.scrollToEnd({animated:true})}>
   {visible.length===0&&!chatBusy&&!repairBusy?<View style={{minHeight:300,justifyContent:'center',alignItems:'center',paddingHorizontal:18}}>
    <Text style={{fontSize:30,fontWeight:'800',color:palette.text,textAlign:'center'}}>What can we build today?</Text>
    <Text style={{color:palette.muted,textAlign:'center',marginTop:10,lineHeight:22}}>Ask anything, build something, or repair code. The agents respond together in this conversation.</Text>
   </View>:null}
   {visible.map(m=>{
-   const user=m.kind==='user';const label=roleLabel(m.sender_name??'',m.kind);const leader=label==='Company Leader';
-   return <View key={m.id} style={{alignSelf:user?'flex-end':'stretch',maxWidth:user?'90%':'100%',backgroundColor:user?palette.panel2:leader?'#172B2B':palette.panel,borderColor:leader?palette.green:palette.line,borderWidth:1,borderRadius:18,padding:14,gap:7}}>
-    <Text style={{color:user?palette.accent:leader?palette.green:palette.text,fontWeight:'800',fontSize:13}}>{label}</Text>
+   const user=m.kind==='user';const label=roleLabel(m.sender_name??'',m.kind);
+   return <View key={m.id} style={{alignSelf:user?'flex-end':'stretch',maxWidth:user?'90%':'100%',backgroundColor:user?palette.panel2:palette.panel,borderColor:palette.line,borderWidth:1,borderRadius:18,padding:14,gap:7}}>
+    <Text style={{color:user?palette.accent:palette.text,fontWeight:'800',fontSize:13}}>{label}</Text>
     <ChatMarkdown content={m.content}/>
     <Text style={{color:palette.muted,fontSize:10,alignSelf:'flex-end'}}>{new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</Text>
    </View>;
@@ -209,27 +207,16 @@ export default function Chat(){
   {chatBusy||repairBusy?<View style={{backgroundColor:palette.panel,borderRadius:14,padding:14,flexDirection:'row',alignItems:'center',gap:10}}><ActivityIndicator color={palette.accent}/><Text style={{color:palette.muted,flex:1}}>{repairBusy?'Self Repair is working…':'AI Company is replying…'}</Text></View>:null}
   </ScrollView>
   {err?<Text style={{color:palette.red}}>{err}</Text>:null}
-  {repairPrNumber?<View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:16,padding:12,gap:7}}><Text style={{color:palette.text,fontWeight:'800'}}>Self Repair GitHub CI · PR #{repairPrNumber}</Text><Text style={{color:palette.muted}}>{repairCi||'CI status not checked yet'}</Text>{repairCiDetails.map((line,i)=><Text key={i} style={{color:palette.muted,fontSize:11}}>{line}</Text>)}<Pressable onPress={checkRepairCi} disabled={repairCiBusy} style={{backgroundColor:palette.accent,borderRadius:12,padding:10,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'800'}}>{repairCiBusy?'Checking GitHub…':'Check Self Repair tests'}</Text></Pressable>{repairCi.startsWith('passed')?<Pressable onPress={mergeRepair} disabled={repairCiBusy} style={{backgroundColor:palette.green,borderRadius:12,padding:10,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'800'}}>Approve and merge PR</Text></Pressable>:null}</View>:null}
   <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>
    <Pressable onPress={chooseAttachment} disabled={chatBusy||repairBusy} style={{alignSelf:'flex-start',borderWidth:1,borderColor:palette.line,borderRadius:14,paddingHorizontal:12,paddingVertical:8}}><Text style={{color:palette.accent,fontWeight:'700'}}>＋ Attach file / photo / video / APK</Text></Pressable>
    {attachment?<Text style={{color:palette.text,fontSize:12}}>{attachment.name} · {attachment.size?Math.round(attachment.size/1024)+' KB':'size unknown'} <Text onPress={()=>{setAttachment(null);setAttachmentStatus('');}} style={{color:palette.red}}> Remove</Text></Text>:null}\n   {attachmentStatus?<Text style={{color:palette.muted,fontSize:11}}>{attachmentStatus}</Text>:null}
-   {repairMode?<View style={{gap:6}}>
-    <Text style={{color:palette.accent,fontWeight:'800'}}>Repair code · inside this chat</Text>
-    <TextInput value={repairPath} onChangeText={setRepairPath} placeholder="File path (e.g. src/app.ts)" placeholderTextColor={palette.muted} style={{color:palette.text,backgroundColor:palette.panel2,borderRadius:12,padding:12}}/>
-    <TextInput value={repairError} onChangeText={setRepairError} placeholder="Paste error or failing test output" placeholderTextColor={palette.muted} multiline style={{color:palette.text,backgroundColor:palette.panel2,borderRadius:12,padding:12,minHeight:65,textAlignVertical:'top'}}/>
-    <TextInput value={repairCode} onChangeText={setRepairCode} placeholder="Paste complete source file" placeholderTextColor={palette.muted} multiline autoCapitalize="none" style={{color:palette.text,backgroundColor:palette.panel2,borderRadius:12,padding:12,minHeight:125,textAlignVertical:'top',fontFamily:'monospace'}}/>
-   </View>:null}
    <TextInput value={input} onChangeText={setInput} placeholder="Message AI Company…" placeholderTextColor={palette.muted} multiline style={{color:palette.text,minHeight:54,maxHeight:150,paddingHorizontal:8,paddingTop:8,textAlignVertical:'top',fontSize:16}}/>
-   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
-    <Pressable onPress={()=>setRepairMode(v=>!v)} style={{borderWidth:1,borderColor:palette.line,borderRadius:16,paddingHorizontal:12,paddingVertical:9}}>
-     <Text style={{color:palette.accent,fontSize:12,fontWeight:'700'}}>{repairMode?'Close repair':'＋ Repair code'}</Text>
-    </Pressable>
-    <Pressable onPress={repairMode?repair:send} disabled={repairMode?(repairBusy||!repairPath.trim()||!repairError.trim()||!repairCode.trim()):(chatBusy||(!input.trim()&&!attachment))} style={{backgroundColor:palette.accent,borderRadius:18,paddingHorizontal:22,paddingVertical:11,opacity:(repairMode?repairBusy:chatBusy)?0.5:1}}>
-     <Text style={{color:'#fff',fontWeight:'800'}}>{repairMode?(repairBusy?'Repairing…':'Repair'):(chatBusy?'Sending…':'Send')}</Text>
+   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'flex-end',gap:8}}>
+    <Pressable onPress={send} disabled={chatBusy||(!input.trim()&&!attachment)} style={{backgroundColor:palette.accent,borderRadius:18,paddingHorizontal:22,paddingVertical:11,opacity:chatBusy?0.5:1}}>
+     <Text style={{color:'#fff',fontWeight:'800'}}>{chatBusy?'Sending…':'Send'}</Text>
     </Pressable>
    </View>
   </View>
-  <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>Chat and Self Repair have separate activity states. /do queues background work.</Text>
  </KeyboardAvoidingView>
  </Screen>;
 }
