@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
 concurrency:
-  group: source-validation-${{ github.ref }}
+  group: source-validation-v2-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   app:
