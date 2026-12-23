@@ -1,4 +1,6 @@
-import { chromium } from 'playwright';
+import { createRequire } from 'node:module';
+const require = createRequire('/tmp/browser/package.json');
+const { chromium } = require('playwright');
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { readFile, writeFile } from 'node:fs/promises';
