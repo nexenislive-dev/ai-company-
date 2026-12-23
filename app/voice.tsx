@@ -30,7 +30,8 @@ async function executeVoiceTool(name:string,args:any){
   }
   default: throw new Error('This voice tool is not allowed');
  }
- if(name==='company_group_chat')return String(result?.reply??'The five agents did not return a reply.').slice(0,12000);\n return JSON.stringify(result).slice(0,12000);
+ if(name==='company_group_chat')return String(result?.reply??'The five agents did not return a reply.').slice(0,12000);
+ return JSON.stringify(result).slice(0,12000);
 }
 function resample(samples:Float32Array,sourceRate:number,targetRate:number){if(sourceRate===targetRate)return samples;const length=Math.max(1,Math.floor(samples.length*targetRate/sourceRate));const out=new Float32Array(length);for(let i=0;i<length;i++){const pos=i*sourceRate/targetRate,left=Math.floor(pos),right=Math.min(samples.length-1,left+1),fraction=pos-left;out[i]=samples[left]*(1-fraction)+samples[right]*fraction;}return out;}
 function pcm16Base64(samples:Float32Array){
