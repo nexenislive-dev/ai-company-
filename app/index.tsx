@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {router} from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import {Text,TextInput,Pressable,ActivityIndicator,View} from 'react-native';
@@ -170,6 +171,7 @@ export default function Chat(){
   <View style={{paddingBottom:10,borderBottomWidth:1,borderBottomColor:palette.line}}>
    <Text style={{color:palette.text,fontSize:23,fontWeight:'800'}}>AI Company</Text>
    <Text style={{color:palette.muted,fontSize:12}}>One shared chat · 5 AI participants</Text>
+   <Pressable onPress={()=>router.push('/phone')} style={{alignSelf:'flex-start',marginTop:8,backgroundColor:palette.panel2,borderWidth:1,borderColor:palette.line,borderRadius:12,paddingHorizontal:12,paddingVertical:8}}><Text style={{color:palette.accent,fontWeight:'700'}}>＋ Phone camera & recording</Text></Pressable>
   </View>
   <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>You + Client + Builder + Reviewer + Security + Company Leader</Text>
   {visible.length===0&&!chatBusy&&!repairBusy?<View style={{minHeight:300,justifyContent:'center',alignItems:'center',paddingHorizontal:18}}>
