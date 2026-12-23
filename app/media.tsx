@@ -24,7 +24,7 @@ export default function Media(){
     if(!response.ok)throw new Error(response.error??'APK static audit failed');
     const lines=['APK static audit complete', 'File: '+file.name, 'Findings: '+(response.findings?.length??0), ...(response.findings??[]).map((x:any)=>x.severity.toUpperCase()+' · '+x.title+' — '+x.evidence), '', response.analysis??'', '', 'Limitations: '+(response.limitations??[]).join(' '), response.report_url?'Cloud report: '+response.report_url:''];
     setResult(lines.join('\\n'));
-   }else if(/\\.(?:docx|xlsx|pptx|odt|ods|odp|rtf)$/i.test(file.name)){
+   }else if(/\.(?:docx|xlsx|pptx|odt|ods|odp|rtf)$/i.test(file.name)){
     if(file.size&&file.size>25*1024*1024)throw new Error('Document exceeds the 25MB analysis limit.');
     const {data:{user}}=await supabase.auth.getUser();if(!user)throw new Error('Private workspace session is unavailable.');
     const safeName=file.name.replace(/[^A-Za-z0-9._-]/g,'_');const path=user.id+'/chat-attachments/'+Date.now()+'-'+safeName;
