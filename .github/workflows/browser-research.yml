@@ -57,7 +57,6 @@ jobs:
           await writeFile('/tmp/browser-job.json',JSON.stringify({url:u.href}));
           NODE
       - name: Run passive browser extraction
-        env:
         run: node browser-worker/scrape.mjs
       - name: Upload report to private Supabase Storage
         if: always()
