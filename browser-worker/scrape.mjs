@@ -57,6 +57,9 @@ try {
   });
   const response=await page.goto(initial.href,{waitUntil:'domcontentloaded',timeout:30000});
   await page.waitForTimeout(1200);
+  const responseHeaders=response?await response.allHeaders():{};
+  const networkIssues=[];
+  page.on('requestfailed',req=>{if(networkIssues.length<80)networkIssues.push({url:req.url().slice(0,500),reason:String(req.failure()?.errorText??'request failed').slice(0,180)});});
   const result=await page.evaluate(()=>{
     const clean=s=>(s||'').replace(/\\s+/g,' ').trim();
     const title=clean(document.title);
@@ -65,9 +68,23 @@ try {
     const text=clean(document.body?.innerText||'').slice(0,180000);
     const links=[...document.querySelectorAll('a[href]')].slice(0,400).map(a=>({url:a.href,text:clean(a.innerText||a.getAttribute('aria-label')||'').slice(0,180)})).filter(x=>/^https?:/.test(x.url));
     const metadata=[...document.querySelectorAll('meta[name],meta[property]')].slice(0,60).map(m=>({name:m.getAttribute('name')||m.getAttribute('property'),content:clean(m.getAttribute('content')||'').slice(0,500)})).filter(x=>x.content);
-    return {title,description,headings,text,links,metadata};
+    const forms=[...document.forms].slice(0,50).map(f=>({method:(f.method||'get').toLowerCase(),action:f.action||location.href,password_fields:f.querySelectorAll('input[type="password"]').length,fields:f.querySelectorAll('input,select,textarea').length}));
+    const scripts=[...document.scripts].slice(0,100).map(x=>x.src).filter(Boolean);
+    const mixedContent=[...document.querySelectorAll('[src],[href]')].map(x=>x.getAttribute('src')||x.getAttribute('href')).filter(x=>x&&x.startsWith('http://')).slice(0,80);
+    const iframes=[...document.querySelectorAll('iframe[src]')].slice(0,40).map(x=>x.src);
+    return {title,description,headings,text,links,metadata,forms,scripts,mixedContent,iframes};
   });
-  const output={ok:true,requested_url:initial.href,final_url:page.url(),http_status:response?.status()??null,...result,request_count:requestCount,blocked_requests:blocked,limitations:['Public unauthenticated page only; no login, cookies, form submission or state-changing actions.','Images, media, fonts and WebSockets are blocked; extracted content is DOM text and metadata.','Maximum 120 network requests and 180,000 characters of page text.'],captured_at:new Date().toISOString()};
+  const headerNames=['content-security-policy','strict-transport-security','x-content-type-options','referrer-policy','permissions-policy','cross-origin-opener-policy','cross-origin-resource-policy'];
+  const securityHeaders=Object.fromEntries(headerNames.map(name=>[name,responseHeaders[name]??null]));
+  const findings=[];
+  if(initial.protocol==='https:'&&!securityHeaders['strict-transport-security'])findings.push({severity:'medium',title:'HSTS header missing',evidence:'HTTPS response did not include Strict-Transport-Security.'});
+  if(!securityHeaders['content-security-policy'])findings.push({severity:'medium',title:'Content Security Policy missing',evidence:'No Content-Security-Policy response header was observed.'});
+  if(!securityHeaders['x-content-type-options'])findings.push({severity:'low',title:'X-Content-Type-Options missing',evidence:'No nosniff response header was observed.'});
+  if(!securityHeaders['referrer-policy'])findings.push({severity:'low',title:'Referrer-Policy missing',evidence:'No explicit Referrer-Policy response header was observed.'});
+  if(result.mixedContent.length)findings.push({severity:'medium',title:'HTTP resources referenced by page',evidence:result.mixedContent.length+' insecure HTTP resource references were found in rendered DOM.'});
+  const insecureForms=result.forms.filter(f=>initial.protocol==='https:'&&String(f.action).startsWith('http://'));
+  if(insecureForms.length)findings.push({severity:'high',title:'HTTPS page contains insecure form actions',evidence:insecureForms.length+' form(s) submit to HTTP destinations.'});
+  const output={ok:true,requested_url:initial.href,final_url:page.url(),http_status:response?.status()??null,...result,security_headers:securityHeaders,passive_security_findings:findings,network_issues:networkIssues,request_count:requestCount,blocked_requests:blocked,limitations:['Passive, unauthenticated review only; no login, cookies, form submission, fuzzing, exploitation or state-changing actions.','Security header and DOM checks are heuristic signals, not proof of exploitable vulnerabilities.','Images, media, fonts and WebSockets are blocked; maximum 120 network requests and 180,000 characters of page text.'],captured_at:new Date().toISOString()};
   await writeFile('/tmp/browser-result.json',JSON.stringify(output));
 } catch(error) {
   await writeFile('/tmp/browser-result.json',JSON.stringify({ok:false,error:String(error).slice(0,700),captured_at:new Date().toISOString()}));
