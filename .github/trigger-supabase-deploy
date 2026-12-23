@@ -18,3 +18,4 @@ Add structured error logging to smooth-handler for 500 diagnosis.
 
 Restore missing agents.status column and reload PostgREST schema.
 # deploy equal-agent chat and provider routing
+# retry backend deploy without unrelated remote migration reconciliation
