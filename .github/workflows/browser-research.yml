@@ -1,0 +1,80 @@
+name: On-demand Browser Research
+run-name: Browser scrape ${{ inputs.job_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      owner_id:
+        description: Owner UUID
+        required: true
+        type: string
+      job_id:
+        description: Unique browser job ID
+        required: true
+        type: string
+      url:
+        description: Public HTTP(S) page to inspect
+        required: true
+        type: string
+      output_path:
+        description: Private Supabase output path
+        required: true
+        type: string
+      upload_token:
+        description: One-time signed upload token
+        required: true
+        type: string
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated Chromium browser
+        run: |
+          mkdir -p /tmp/browser
+          npm install --prefix /tmp/browser --no-save playwright@1.55.0
+          /tmp/browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Validate job scope and save request
+        env:
+          OWNER_ID: ${{ inputs.owner_id }}
+          JOB_ID: ${{ inputs.job_id }}
+          TARGET_URL: ${{ inputs.url }}
+          OUTPUT_PATH: ${{ inputs.output_path }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {writeFile} from 'node:fs/promises';
+          import {isUUID} from 'node:util';
+          const owner=process.env.OWNER_ID, job=process.env.JOB_ID, url=process.env.TARGET_URL, path=process.env.OUTPUT_PATH;
+          if(!/^[0-9a-f-]{36}$/i.test(owner)||!/^[0-9a-f-]{36}$/i.test(job)) throw new Error('Invalid job identity');
+          const u=new URL(url);
+          if(!['http:','https:'].includes(u.protocol)||u.username||u.password) throw new Error('Only public HTTP(S) URLs are accepted');
+          if(!path.startsWith(owner+'/browser/')||!path.endsWith('.json')) throw new Error('Invalid private output path');
+          await writeFile('/tmp/browser-job.json',JSON.stringify({url:u.href}));
+          NODE
+      - name: Run passive browser extraction
+        env:
+          NODE_PATH: /tmp/browser/node_modules
+        run: node browser-worker/scrape.mjs
+      - name: Upload report to private Supabase Storage
+        if: always()
+        env:
+          SUPABASE_URL: https://dqilmgqhgzgxygwtpcgo.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_4PQ9b-gHc3EPevViakozmA_lkE_32-T
+          OUTPUT_PATH: ${{ inputs.output_path }}
+          UPLOAD_TOKEN: ${{ inputs.upload_token }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$UPLOAD_TOKEN"
+          FILE=/tmp/browser-result.json
+          test -s "$FILE"
+          SIZE="$(stat -c%s "$FILE")"
+          test "$SIZE" -le 1200000
+          curl --fail --silent --show-error --retry 2 -X PUT "$SUPABASE_URL/storage/v1/object/upload/sign/company-files/$OUTPUT_PATH?token=$UPLOAD_TOKEN" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Content-Type: application/json" --data-binary "@$FILE"
