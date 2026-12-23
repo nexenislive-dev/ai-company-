@@ -26,11 +26,25 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: TypeScript validation
         run: npm run typecheck
-      - name: Validate Expo project and EAS config
+      - name: Validate Expo access token
+        env:
+          EAS_TOKEN_CANDIDATE: ${{ secrets.EAS_TOKEN }}
+          EXPO_TOKEN_CANDIDATE: ${{ secrets.EXPO_TOKEN }}
+        shell: bash
         run: |
-          test -n "$EXPO_TOKEN" || { echo "Missing EXPO_TOKEN (or EAS_TOKEN) repository secret"; exit 1; }
-          npx --yes eas-cli@latest whoami
-          npx expo config --type public
+          set +x
+          for candidate in "$EAS_TOKEN_CANDIDATE" "$EXPO_TOKEN_CANDIDATE"; do
+            if [ -n "$candidate" ] && EXPO_TOKEN="$candidate" npx --yes eas-cli@latest whoami >/tmp/eas-whoami.log 2>&1; then
+              echo "::add-mask::$candidate"
+              echo "EXPO_TOKEN=$candidate" >> "$GITHUB_ENV"
+              cat /tmp/eas-whoami.log
+              exit 0
+            fi
+          done
+          echo "Expo rejected both repository secrets. Create a fresh access token in the Expo account that owns this EAS project and save it as EAS_TOKEN or EXPO_TOKEN under GitHub Actions repository secrets."
+          exit 1
+      - name: Validate Expo project config
+        run: npx expo config --type public
       - name: Build APK on Expo EAS
         run: |
           npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait --json > /tmp/eas-build.json
