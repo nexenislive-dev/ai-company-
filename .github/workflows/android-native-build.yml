@@ -1,9 +1,13 @@
 name: Android APK Build (GitHub Actions Native)
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-native-build.yml'
 concurrency:
   group: android-native-apk-build
-  cancel-in-progress: false
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
