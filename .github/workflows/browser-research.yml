@@ -48,7 +48,6 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import {writeFile} from 'node:fs/promises';
-          import {isUUID} from 'node:util';
           const owner=process.env.OWNER_ID, job=process.env.JOB_ID, url=process.env.TARGET_URL, path=process.env.OUTPUT_PATH;
           if(!/^[0-9a-f-]{36}$/i.test(owner)||!/^[0-9a-f-]{36}$/i.test(job)) throw new Error('Invalid job identity');
           const u=new URL(url);
