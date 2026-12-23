@@ -44,7 +44,7 @@ jobs:
         run: |
           python -m py_compile termux-bridge/server.py tests/termux_bridge_integration_test.py
           bash -n termux-bridge/start.sh
-          python -m unittest tests/termux_bridge_integration_test.py -v
+          python tests/termux_bridge_integration_test.py -v
   blender-scene:
     runs-on: ubuntu-latest
     steps:
