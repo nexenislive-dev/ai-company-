@@ -29,6 +29,7 @@ const roleLabel=(name:string,kind:string)=>{
  if(n.includes('builder')||n.includes('developer'))return 'Builder Agent';
  if(n.includes('reviewer'))return 'Reviewer Agent';
  if(n.includes('security'))return 'Security Agent';
+ if(n.includes('leader'))return 'Team';
  if(n.includes('repair'))return 'Self Repair';
  return name||'Company Agent';
 };
