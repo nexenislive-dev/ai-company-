@@ -1,0 +1,65 @@
+name: Android APK Build (GitHub Actions Native)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+concurrency:
+  group: android-native-apk-build
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android platform and build tools
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - name: Install Expo dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript validation
+        run: npm run typecheck
+      - name: Validate Expo config
+        run: npx expo config --type public
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build installable debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Verify APK and checksum
+        run: |
+          mkdir -p artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/AI-Company-Ultimate.apk
+          test -s artifacts/AI-Company-Ultimate.apk
+          unzip -t artifacts/AI-Company-Ultimate.apk
+          sha256sum artifacts/AI-Company-Ultimate.apk | tee artifacts/SHA256SUMS.txt
+          file artifacts/AI-Company-Ultimate.apk
+      - name: Upload installable APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Company-Ultimate-APK
+          path: |
+            artifacts/AI-Company-Ultimate.apk
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
