@@ -78,10 +78,7 @@ def main():
         obj.keyframe_insert(data_path="location", frame=1); obj.keyframe_insert(data_path="rotation_euler", frame=1); obj.keyframe_insert(data_path="scale", frame=1)
         obj.location = tuple(float(x) for x in end_loc); obj.rotation_euler = tuple(math.radians(float(x)) for x in end_rot); obj.scale = tuple(float(x) for x in end_scale)
         obj.keyframe_insert(data_path="location", frame=scene.frame_end); obj.keyframe_insert(data_path="rotation_euler", frame=scene.frame_end); obj.keyframe_insert(data_path="scale", frame=scene.frame_end)
-        if obj.animation_data and obj.animation_data.action:
-            for curve in obj.animation_data.action.fcurves:
-                for point in curve.keyframe_points: point.interpolation = "BEZIER"
-    camera_data = bpy.data.cameras.new("AI Company Camera"); camera = bpy.data.objects.new("AI Company Camera", camera_data); scene.collection.objects.link(camera)
+        # Blender defaults new keyframes to Bezier interpolation; avoid version-specific Action.fcurves APIs.\n    camera_data = bpy.data.cameras.new("AI Company Camera"); camera = bpy.data.objects.new("AI Company Camera", camera_data); scene.collection.objects.link(camera)
     camera.location = (8, -11, 7); camera.rotation_euler = (Vector((0, 0, 0)) - camera.location).to_track_quat("-Z", "Y").to_euler(); camera_data.lens = 45; scene.camera = camera
     def area(name, location, power, size):
         data = bpy.data.lights.new(name, "AREA"); data.energy = power; data.shape = "DISK"; data.size = size
