@@ -103,6 +103,11 @@ export default function Chat(){
      const analyzed:any=await runCompanyAction('media.archive.analyze',{storage_path:path});
      if(!analyzed.ok)throw new Error(analyzed.error??'Source archive analysis failed');
      attachmentContext+='\nSource archive review: '+analyzed.summary+'\nFiles inspected: '+analyzed.files_inspected+'. Sensitive files were excluded.';
+    }else if(/\.(?:docx|xlsx|pptx|odt|ods|odp|rtf)$/i.test(file.name)){
+     setAttachmentStatus('Extracting and analyzing document contents in private cloud...');
+     const analyzed:any=await runCompanyAction('media.document.analyze',{storage_path:path});
+     if(!analyzed.ok)throw new Error(analyzed.error??'Document analysis failed');
+     attachmentContext+='\nDocument analysis ('+file.name+'): '+(analyzed.output??'No analysis text returned')+'\nDocument structure: '+JSON.stringify(analyzed.structure??{})+'\nLimitations: '+(analyzed.limitations??[]).join(' ');
     }else{
      const textExtensions=/\.(?:txt|md|json|js|jsx|ts|tsx|py|sh|yml|yaml|xml|html|css|sql|toml|ini|cfg|csv|java|kt|gradle|properties|swift|go|rs|c|cpp|h|hpp|log)$/i;
      const sensitiveName=/(^|[._-])(?:env|secrets?|credentials?|private[-_]?key|passwords?)(?:[._-]|$)/i.test(file.name);
