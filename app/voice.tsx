@@ -1,4 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
+import * as ImagePicker from 'expo-image-picker';
+import {supabase} from '../lib/supabase';
 import {Text,Pressable,ScrollView} from 'react-native';
 import {AudioRecorder,AudioContext,AudioManager} from 'react-native-audio-api';
 import {Screen,Heading,Card,Muted,styles} from '../components/Screen';
@@ -8,6 +10,27 @@ import {termuxListFiles,termuxReadFile,termuxWriteFile,termuxRun} from '../lib/t
 async function executeVoiceTool(name:string,args:any){
  let result:any;
  switch(name){
+  case 'select_gallery_media': {
+   const picked=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images','videos'] as any,allowsMultipleSelection:false,quality:0.8,base64:true});
+   if(picked.canceled||!picked.assets?.[0])return 'The owner cancelled the gallery picker; no media was accessed.';
+   const asset=picked.assets[0],mime=asset.mimeType??(asset.type==='video'?'video/mp4':'image/jpeg');
+   const {data:{user}}=await supabase.auth.getUser();if(!user)throw new Error('Private workspace session is unavailable.');
+   const name=(asset.fileName??('gallery-'+Date.now()+(mime.startsWith('video/')?'.mp4':'.jpg'))).replace(/[^A-Za-z0-9._-]/g,'_');
+   const path=user.id+'/phone-media/'+Date.now()+'-'+name;
+   const blob=await (await fetch(asset.uri)).blob();
+   const {error:uploadError}=await supabase.storage.from('company-files').upload(path,blob,{contentType:mime,upsert:false});
+   if(uploadError)throw uploadError;
+   let analysis='Media saved to private Supabase Storage.';
+   if(mime.startsWith('image/')){
+    if(!asset.base64||blob.size>10*1024*1024)analysis+=' Image is larger than the current vision-analysis limit; it is ready in private storage but was not sent for analysis.';
+    else {const a:any=await runCompanyAction('media.analyze',{filename:name,mime_type:mime,base64:asset.base64});if(!a.ok)throw new Error(a.error??'Image analysis failed');analysis+=' Image analysis: '+String(a.output??'No visual analysis returned').slice(0,9000);}
+   }else if(mime.startsWith('video/')){
+    if(blob.size>40*1024*1024)analysis+=' Video exceeds the current 40MB analysis limit; it is saved privately but was not analyzed.';
+    else {const a:any=await runCompanyAction('media.video.analyze',{storage_path:path,mime_type:mime});if(!a.ok)throw new Error(a.error??'Video analysis failed');analysis+=' Video analysis: '+String(a.output??'No video analysis returned').slice(0,9000);}
+   }else throw new Error('Only gallery photos and videos are supported.');
+   const shared:any=await runCompanyAction('chat',{message:'The owner selected this gallery media for the current task: '+name+'. Private storage path: '+path+'. '+analysis+' Do not print code; report findings and continue the requested task.'});
+   return String(shared?.reply??analysis).slice(0,12000);
+  }
   case 'search_web': result=await runCompanyAction('tools.search',{query:String(args.query??'')});break;
   case 'scrape_website': result=await runCompanyAction('tools.scrape',{url:String(args.url??'')});break;
   case 'hunt_website': result=await runCompanyAction('website.audit',{url:String(args.url??'')});break;
@@ -71,6 +94,7 @@ export default function Voice(){
    const ws=new WebSocket(token.websocket_url+'?access_token='+encodeURIComponent(token.token));socket.current=ws;
    ws.onopen=()=>{
     ws.send(JSON.stringify({setup:{model:token.model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Aoede'}}}},inputAudioTranscription:{},outputAudioTranscription:{},tools:[{function_declarations:[
+    {name:'select_gallery_media',description:'Open the Android system photo picker only when the owner explicitly asks you to choose or use a photo or video from the phone gallery. The owner chooses the exact media; upload it to private Supabase Storage, analyze it when within limits, then share the findings in the same five-agent chat.',parameters:{type:'OBJECT',properties:{},required:[]}},
     {name:'search_web',description:'Search the public web for current information. Use when the owner asks to research or find information.',parameters:{type:'OBJECT',properties:{query:{type:'STRING',description:'Search query'}},required:['query']}},
     {name:'scrape_website',description:'Fetch and extract text from a public website page with SSRF and redirect protections.',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
     {name:'hunt_website',description:'Perform a passive defensive review of a public website page and save a report. Do not exploit or bypass controls.',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
@@ -87,7 +111,7 @@ export default function Voice(){
     {name:'execute_code',description:'Execute a short code snippet in the remote sandbox and return stdout/stderr.',parameters:{type:'OBJECT',properties:{language:{type:'STRING'},code:{type:'STRING'},stdin:{type:'STRING'}},required:['language','code']}},
     {name:'company_group_chat',description:'Send the owner request into the same persistent AI Company shared chat. All five company agents will read the shared history, discuss sequentially, save their own replies in the shared room, and all five agents contribute independently to the same chat. Use for normal questions, planning, analysis and collaboration. Do not create a background task unless the owner explicitly asks for execution.',parameters:{type:'OBJECT',properties:{message:{type:'STRING',description:'The exact owner request or question'}},required:['message']}},
     {name:'execute_task',description:'Create and actually execute a multi-step task using the company AI agents. Use only when the owner explicitly asks you to perform work.',parameters:{type:'OBJECT',properties:{title:{type:'STRING'},description:{type:'STRING'}},required:['title','description']}}
-   ]}],systemInstruction:{parts:[{text:'You are AI Company Ultimate, a senior-level multilingual voice assistant and operating partner. Always reply in the same language and mix of languages the owner uses, including natural Hindi, Hinglish, and English code-switching. Speak clearly and naturally, keep spoken answers concise unless asked for detail, and help with advanced research, software engineering, debugging, architecture, media, video, voice, 3D, automation, and project execution. For normal questions, planning or team discussion, call company_group_chat so all five independent agents participate in the persistent shared room; do not act as a leader or manager, and speak naturally about the combined team findings without exposing code or raw JSON. Use execute_task only when the owner explicitly asks you to perform background work. Ask one focused clarification only when essential. Never claim a tool action, file change, test, or deployment happened unless confirmed. If a request needs tools unavailable in this voice session, say so plainly and direct the owner to the relevant in-app workflow.'}]}}}));
+   ]}],systemInstruction:{parts:[{text:'You are AI Company Ultimate, a senior-level multilingual voice assistant and operating partner. Always reply in the same language and mix of languages the owner uses, including natural Hindi, Hinglish, and English code-switching. Speak clearly and naturally, keep spoken answers concise unless asked for detail, and help with advanced research, software engineering, debugging, architecture, media, video, voice, 3D, automation, and project execution. For normal questions, planning or team discussion, call company_group_chat so all five independent agents participate in the persistent shared room; do not act as a leader or manager, and speak naturally about the combined team findings without exposing code or raw JSON. Use select_gallery_media only when the owner explicitly asks to use or choose a photo/video from the phone gallery. Never browse the gallery silently. Use execute_task only when the owner explicitly asks you to perform background work. Ask one focused clarification only when essential. Never claim a tool action, file change, test, or deployment happened unless confirmed. If a request needs tools unavailable in this voice session, say so plainly and direct the owner to the relevant in-app workflow.'}]}}}));
    };
    ws.onmessage=(event)=>{
     try{
