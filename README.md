@@ -7,10 +7,10 @@ Private owner-operated Expo Router Android application with Supabase Edge Functi
 - Client Agent chat with sequential Client, Builder, Reviewer, Security and Company Leader contributions.
 - Agent hiring, sectors, personalities, persistent owner preferences/memories, performance scores, committee voting, score-based leader selection and protected owner joke-voting.
 - Task queue with background worker. Build/create tasks can produce reviewed multi-file source ZIP artifacts.
-- Multi-file Project Builder, Bug Hunter (static checks + AI analysis + optional Piston test snippet), and Self Repair (original/patched source ZIP with independent review; never auto-pushes).
+- Multi-file Project Builder, Bug Hunter (static checks + AI analysis, evidence-gated seven-question triage, secret/PII redaction and optional Piston test snippet), and Self Repair (independent review, isolated GitHub branch/PR, CI status surfaced in the shared chat, and a downloadable comparison ZIP; owner approval is required before merge).
 - Real Piston code execution, DuckDuckGo web search and server-side HTML scraping with URL/redirect/IP checks.
 - Gemini Live voice using short-lived tokens and streamed PCM audio.
-- Gemini Vision PDF/image analysis, Gemini Nano Banana image generation, private Storage uploads.
+- Gemini Vision PDF/image analysis, Office/OpenDocument text/table/slide extraction (DOCX/XLSX/PPTX/ODT/ODS/ODP/RTF), video understanding, Gemini Nano Banana image generation, private Storage uploads.
 - Blender scene upload and headless render worker.
 - Cloud NPM dependency manager, backups/restore, analytics, integration health and GitHub/EAS build dispatch.
 
@@ -20,7 +20,7 @@ Project ref: `dqilmgqhgzgxygwtpcgo`.
 1. Enable Email/Password in Supabase Auth.
 2. Apply `supabase/migrations/202612160001_ai_company.sql`.
 3. Deploy `supabase/functions/smooth-handler`.
-4. Keep provider keys only in Supabase Edge Function secrets: `AI_KEY_1` through `AI_KEY_5`. Defaults: Groq, OpenRouter, Gemini, Claude, DeepSeek. Optional provider overrides: `AI_PROVIDER_4_URL`, `AI_PROVIDER_4_MODEL`, `AI_PROVIDER_5_URL`, `AI_PROVIDER_5_MODEL`.
+4. Keep provider keys only in Supabase Edge Function secrets: `AI_KEY_1` through `AI_KEY_5`. Defaults: Groq, OpenRouter, Gemini, Claude, NVIDIA. Optional provider overrides: `AI_PROVIDER_4_URL`, `AI_PROVIDER_4_MODEL`, `AI_PROVIDER_5_URL`, `AI_PROVIDER_5_MODEL`.
 5. Set `GITHUB_TOKEN` as an Edge Function secret if the in-app Deploy button should dispatch the GitHub Actions EAS workflow.
 6. Set `CLOUD_RUNNER_URL` and `CLOUD_RUNNER_TOKEN` after deploying the cloud module service.
 7. Set `BLENDER_WORKER_URL` and `BLENDER_WORKER_TOKEN` after deploying the Blender worker.
@@ -63,9 +63,12 @@ GitHub Actions → **Deploy Supabase Backend** → Run workflow. Required GitHub
 
 ## Building and downloading the Android APK/source ZIP
 GitHub Actions → **EAS Android APK** → Run workflow. Required GitHub Actions secret:
-- `EXPO_TOKEN`
+- `EAS_TOKEN` (preferred) or `EXPO_TOKEN` (fallback)
 
 The workflow creates/links the EAS project, builds an APK using the preview profile, then publishes the source ZIP and (if the build succeeds) APK as GitHub Release assets. The in-app Deploy button additionally requires the Supabase Edge Function secret `GITHUB_TOKEN`.
+
+## Security tool catalogues
+The Edge Function includes a local metadata index of 133 Red Team tools + 19 tips and 70 Blue Team tools + 5 tips from `A-poc/RedTeam-Tools` and `A-poc/BlueTeam-Tools`. These upstream repositories currently have no recognized licence metadata, so only names, short descriptions and source links are indexed; no source code is copied. Catalogue entries are references, not installed tools. Existing safe adapters are the only executable integrations; offensive actions are blocked and active testing requires explicit authorization.
 
 ## Verification status — read before calling this production-ready
 Source code exists for all features listed above. CI checks the Expo TypeScript project, Edge Function types, task worker syntax/dependencies and Blender worker container build.
@@ -74,9 +77,9 @@ Not verified as live yet until deployed and exercised against the user's service
 - Supabase migration and Edge Function deployment.
 - Blender worker hosting and a real .blend render.
 - Cloud NPM runner and background task worker hosting.
-- Gemini Live session on a physical Android device with microphone/speaker.
+- Gemini Live session on a physical Android device with microphone/speaker and five-agent shared-chat tool routing.
 - Web scraping against real target websites; some sites block automated requests or require JavaScript rendering.
 - APK cloud build and install/on-device testing.
-- Generated source ZIPs are reviewed but not compiled/tested automatically. Self Repair requires owner review and manual application.
+- Self Repair creates an isolated GitHub PR and the PR workflow runs the repository validation suite; the app can query CI status. A green CI run is not a substitute for runtime/device testing, and merge still requires owner approval.
 
 Do not treat a source commit or a green static CI run as proof that a cloud service is deployed or that an APK exists.
