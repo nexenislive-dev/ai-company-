@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {router} from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import {Text,TextInput,Pressable,ActivityIndicator,View} from 'react-native';
+import {Text,TextInput,Pressable,ActivityIndicator,View,ScrollView,KeyboardAvoidingView,Platform} from 'react-native';
 import {Screen} from '../components/Screen';
 import {ChatMarkdown} from '../components/ChatMarkdown';
 import {palette} from '../lib/ui';
@@ -50,6 +50,7 @@ export default function Chat(){
  const [repairCiDetails,setRepairCiDetails]=useState<string[]>([]);
  const [repairCiBusy,setRepairCiBusy]=useState(false);
  const sending=useRef(false);
+ const scrollRef=useRef<ScrollView>(null);
  const repairing=useRef(false);
  const refresh=async()=>{try{setMessages(await listMessages());}catch(e){setErr(errorText(e));}};
  useEffect(()=>{
@@ -167,13 +168,15 @@ export default function Chat(){
   finally{setRepairBusy(false);repairing.current=false;}
  };
  const visible=messages.filter(m=>m.room_id==='company');
- return <Screen style={{paddingHorizontal:14,paddingTop:10,gap:12}}>
+ return <Screen scrollable={false} style={{paddingHorizontal:14,paddingTop:10,gap:12,flex:1}}>
+  <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}>
   <View style={{paddingBottom:10,borderBottomWidth:1,borderBottomColor:palette.line}}>
    <Text style={{color:palette.text,fontSize:23,fontWeight:'800'}}>AI Company</Text>
    <Text style={{color:palette.muted,fontSize:12}}>One shared chat · 5 AI participants</Text>
    <Pressable onPress={()=>router.push('/phone')} style={{alignSelf:'flex-start',marginTop:8,backgroundColor:palette.panel2,borderWidth:1,borderColor:palette.line,borderRadius:12,paddingHorizontal:12,paddingVertical:8}}><Text style={{color:palette.accent,fontWeight:'700'}}>＋ Phone camera & recording</Text></Pressable>
   </View>
   <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>You + Client + Builder + Reviewer + Security + Company Leader</Text>
+  <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={{gap:12,paddingVertical:8}} keyboardShouldPersistTaps="handled" onContentSizeChange={()=>scrollRef.current?.scrollToEnd({animated:true})}>
   {visible.length===0&&!chatBusy&&!repairBusy?<View style={{minHeight:300,justifyContent:'center',alignItems:'center',paddingHorizontal:18}}>
    <Text style={{fontSize:30,fontWeight:'800',color:palette.text,textAlign:'center'}}>What can we build today?</Text>
    <Text style={{color:palette.muted,textAlign:'center',marginTop:10,lineHeight:22}}>Ask anything, build something, or repair code. The agents respond together in this conversation.</Text>
@@ -187,6 +190,7 @@ export default function Chat(){
    </View>;
   })}
   {chatBusy||repairBusy?<View style={{backgroundColor:palette.panel,borderRadius:14,padding:14,flexDirection:'row',alignItems:'center',gap:10}}><ActivityIndicator color={palette.accent}/><Text style={{color:palette.muted,flex:1}}>{repairBusy?'Self Repair is working…':'AI Company is replying…'}</Text></View>:null}
+  </ScrollView>
   {err?<Text style={{color:palette.red}}>{err}</Text>:null}
   {repairPrNumber?<View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:16,padding:12,gap:7}}><Text style={{color:palette.text,fontWeight:'800'}}>Self Repair GitHub CI · PR #{repairPrNumber}</Text><Text style={{color:palette.muted}}>{repairCi||'CI status not checked yet'}</Text>{repairCiDetails.map((line,i)=><Text key={i} style={{color:palette.muted,fontSize:11}}>{line}</Text>)}<Pressable onPress={checkRepairCi} disabled={repairCiBusy} style={{backgroundColor:palette.accent,borderRadius:12,padding:10,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'800'}}>{repairCiBusy?'Checking GitHub…':'Check Self Repair tests'}</Text></Pressable></View>:null}
   <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>\n   <Pressable onPress={chooseAttachment} disabled={chatBusy||repairBusy} style={{alignSelf:'flex-start',borderWidth:1,borderColor:palette.line,borderRadius:14,paddingHorizontal:12,paddingVertical:8}}><Text style={{color:palette.accent,fontWeight:'700'}}>＋ Attach file / photo / video / APK</Text></Pressable>\n   {attachment?<Text style={{color:palette.text,fontSize:12}}>{attachment.name} · {attachment.size?Math.round(attachment.size/1024)+' KB':'size unknown'} <Text onPress={()=>{setAttachment(null);setAttachmentStatus('');}} style={{color:palette.red}}> Remove</Text></Text>:null}\n   {attachmentStatus?<Text style={{color:palette.muted,fontSize:11}}>{attachmentStatus}</Text>:null}
