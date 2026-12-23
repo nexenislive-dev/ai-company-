@@ -187,10 +187,11 @@ export default function Chat(){
  const visible=messages.filter(m=>m.room_id==='company');
  return <Screen scrollable={false} style={{paddingHorizontal:14,paddingTop:10,gap:12,flex:1}}>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}>
-  <View style={{paddingBottom:10,borderBottomWidth:1,borderBottomColor:palette.line}}>
-   <Text style={{color:palette.text,fontSize:23,fontWeight:'800'}}>AI Company</Text>
-   <Text style={{color:palette.muted,fontSize:12}}>One shared chat · 5 AI participants</Text>
-   </View>
+  <View style={{paddingBottom:10,borderBottomWidth:1,borderBottomColor:palette.line,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+   <View><Text style={{color:palette.text,fontSize:23,fontWeight:'800'}}>AI Company</Text>
+   <Text style={{color:palette.muted,fontSize:12}}>One shared chat · five equal AI teammates</Text></View>
+   <Pressable accessibilityLabel="Start live voice" onPress={()=>router.push('/voice')} style={{backgroundColor:palette.accent,borderRadius:24,width:48,height:48,alignItems:'center',justifyContent:'center'}}><Text style={{color:'#fff',fontSize:22}}>🎙</Text></Pressable>
+  </View>
   <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>You + five independent AI teammates · one shared conversation</Text>
   <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={{gap:12,paddingVertical:8}} keyboardShouldPersistTaps="handled" onContentSizeChange={()=>scrollRef.current?.scrollToEnd({animated:true})}>
   {visible.length===0&&!chatBusy&&!repairBusy?<View style={{minHeight:300,justifyContent:'center',alignItems:'center',paddingHorizontal:18}}>
