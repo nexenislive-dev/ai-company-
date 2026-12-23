@@ -212,6 +212,5 @@ export default function Chat(){
   </View>
   <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>Chat and Self Repair have separate activity states. /do queues background work.</Text>
  </KeyboardAvoidingView>
- </KeyboardAvoidingView>
  </Screen>;
 }
