@@ -820,7 +820,7 @@ Deno.serve(async(req)=>{
    const {error:uploadError}=await db.storage.from("company-files").upload(storagePath,archive,{contentType:"application/zip",upsert:false});if(uploadError)throw uploadError;
    const {data:record,error:recordError}=await db.from("company_artifacts").insert({id,owner_id:ownerId,name:"Self Repair "+filePath+".zip",kind:"self_repair",storage_path:storagePath,mime_type:"application/zip",size_bytes:archive.length}).select().single();if(recordError)throw recordError;
    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(storagePath,3600);if(signedError)throw signedError;
-   return json({ok:true,artifact:record,url:signed.signedUrl,diagnosis:repair.diagnosis,root_cause:repair.root_cause,tests:repair.tests,risks:repair.risks,review,github_pull_request:repairPullRequest?{url:repairPullRequest.html_url,number:repairPullRequest.number,branch:repairPullRequest.head?.ref}:null,github_error:repairGitHubError,approval_required:false,tests_executed:false});
+   return json({ok:true,artifact:record,url:signed.signedUrl,diagnosis:repair.diagnosis,root_cause:repair.root_cause,tests:repair.tests,risks:repair.risks,review,github_pull_request:repairPullRequest?{url:repairPullRequest.html_url,number:repairPullRequest.number,branch:repairPullRequest.head?.ref}:null,github_error:repairGitHubError,github_commit_sha:repairPullRequest?.head?.sha??null,approval_required:true,tests_executed:false});
   }
   if(action==="repair.status"){
    const pullNumber=Number(body.pull_request_number);
