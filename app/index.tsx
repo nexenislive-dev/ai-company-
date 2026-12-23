@@ -43,6 +43,10 @@ export default function Chat(){
  const [chatBusy,setChatBusy]=useState(false);
  const [repairBusy,setRepairBusy]=useState(false);
  const [err,setErr]=useState('');
+ const [repairPrNumber,setRepairPrNumber]=useState<number|null>(null);
+ const [repairCi,setRepairCi]=useState('');
+ const [repairCiDetails,setRepairCiDetails]=useState<string[]>([]);
+ const [repairCiBusy,setRepairCiBusy]=useState(false);
  const sending=useRef(false);
  const repairing=useRef(false);
  const refresh=async()=>{try{setMessages(await listMessages());}catch(e){setErr(errorText(e));}};
@@ -133,6 +137,17 @@ export default function Chat(){
   }catch(e){setErr(errorText(e));await refresh();}
   finally{setChatBusy(false);sending.current=false;}
  };
+ const checkRepairCi=async()=>{
+  if(!repairPrNumber||repairCiBusy)return;
+  setRepairCiBusy(true);
+  try{
+   const result:any=await runCompanyAction('repair.status',{pull_request_number:repairPrNumber});
+   if(!result?.ok)throw new Error(result?.error??'Could not read GitHub CI status');
+   setRepairCi(result.state==='passed'?'passed · all GitHub checks green':result.state==='failed'?'failed · inspect GitHub checks before merge':'pending · GitHub Actions still running');
+   setRepairCiDetails((result.checks??[]).map((x:any)=>x.name+': '+(x.conclusion??x.status)));
+  }catch(e){setErr(errorText(e));}
+  finally{setRepairCiBusy(false);}
+ };
  const repair=async()=>{
   if(repairing.current||!repairPath.trim()||!repairError.trim()||!repairCode.trim())return;
   repairing.current=true;setRepairBusy(true);setErr('');
@@ -141,7 +156,8 @@ export default function Chat(){
    await postMessage(request,'user');
    const result:any=await runCompanyAction('repair.suggest',{file_path:repairPath.trim(),source_code:repairCode,error_log:repairError});
    if(!result?.ok)throw new Error(result?.error??'Self Repair could not produce a safe patch');
-   const summary='Self Repair diagnosis: '+result.diagnosis+'\nRoot cause: '+result.root_cause+'\nIndependent review: '+(result.review?.approved?'Approved':'Rejected')+' ('+(result.review?.severity??'unknown')+')\n'+(result.review?.summary??'')+'\n'+(result.github_pull_request?.url?'Automatic GitHub repair PR: '+result.github_pull_request.url:'GitHub PR not created: '+(result.github_error??'not available'))+'\nTests executed: No. CI and review are required before merge.\nSuggested tests: '+(result.tests??[]).join('; ')+'\nRisks: '+(result.risks??[]).join('; ')+'\nRepair ZIP: '+(result.url??'not available');
+   if(result.github_pull_request?.number)setRepairPrNumber(Number(result.github_pull_request.number));
+   const summary='Self Repair diagnosis: '+result.diagnosis+'\nRoot cause: '+result.root_cause+'\nIndependent review: '+(result.review?.approved?'Approved':'Rejected')+' ('+(result.review?.severity??'unknown')+')\n'+(result.review?.summary??'')+'\n'+(result.github_pull_request?.url?'GitHub commit/PR created: '+result.github_pull_request.url:'GitHub PR not created: '+(result.github_error??'not available'))+'\nGitHub CI: pending status check. Tests run in the PR workflow; merge remains subject to owner approval.\nSuggested tests: '+(result.tests??[]).join('; ')+'\nRisks: '+(result.risks??[]).join('; ')+'\nRepair ZIP: '+(result.url??'not available');
    await postMessage(summary,'agent');
    setRepairMode(false);setRepairCode('');setRepairError('');setRepairPath('');
    await refresh();
@@ -169,6 +185,7 @@ export default function Chat(){
   })}
   {chatBusy||repairBusy?<View style={{backgroundColor:palette.panel,borderRadius:14,padding:14,flexDirection:'row',alignItems:'center',gap:10}}><ActivityIndicator color={palette.accent}/><Text style={{color:palette.muted,flex:1}}>{repairBusy?'Self Repair is working…':'AI Company is replying…'}</Text></View>:null}
   {err?<Text style={{color:palette.red}}>{err}</Text>:null}
+  {repairPrNumber?<View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:16,padding:12,gap:7}}><Text style={{color:palette.text,fontWeight:'800'}}>Self Repair GitHub CI · PR #{repairPrNumber}</Text><Text style={{color:palette.muted}}>{repairCi||'CI status not checked yet'}</Text>{repairCiDetails.map((line,i)=><Text key={i} style={{color:palette.muted,fontSize:11}}>{line}</Text>)}<Pressable onPress={checkRepairCi} disabled={repairCiBusy} style={{backgroundColor:palette.accent,borderRadius:12,padding:10,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'800'}}>{repairCiBusy?'Checking GitHub…':'Check Self Repair tests'}</Text></Pressable></View>:null}
   <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>\n   <Pressable onPress={chooseAttachment} disabled={chatBusy||repairBusy} style={{alignSelf:'flex-start',borderWidth:1,borderColor:palette.line,borderRadius:14,paddingHorizontal:12,paddingVertical:8}}><Text style={{color:palette.accent,fontWeight:'700'}}>＋ Attach file / photo / video / APK</Text></Pressable>\n   {attachment?<Text style={{color:palette.text,fontSize:12}}>{attachment.name} · {attachment.size?Math.round(attachment.size/1024)+' KB':'size unknown'} <Text onPress={()=>{setAttachment(null);setAttachmentStatus('');}} style={{color:palette.red}}> Remove</Text></Text>:null}\n   {attachmentStatus?<Text style={{color:palette.muted,fontSize:11}}>{attachmentStatus}</Text>:null}
    {repairMode?<View style={{gap:6}}>
     <Text style={{color:palette.accent,fontWeight:'800'}}>Repair code · inside this chat</Text>
