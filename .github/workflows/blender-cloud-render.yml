@@ -26,7 +26,7 @@ on:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -73,7 +73,7 @@ jobs:
           FILE="/tmp/ai-company-render/scene.mp4"
           test -s "$FILE"
           SIZE="$(stat -c%s "$FILE")"
-          test "$SIZE" -le 120000000
+          test "$SIZE" -le 300000000
           curl --fail --silent --show-error --retry 3 -X PUT "$SUPABASE_URL/storage/v1/object/upload/sign/company-files/$OUTPUT_PATH?token=$UPLOAD_TOKEN" \
             -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
             -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
