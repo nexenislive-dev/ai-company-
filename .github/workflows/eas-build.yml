@@ -1,4 +1,4 @@
-name: Android APK Build (GitHub Actions)
+name: Android APK Build (Expo EAS)
 on:
   workflow_dispatch:
   push:
@@ -10,8 +10,11 @@ jobs:
   build:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Trigger Android APK build')
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     permissions:
       contents: write
+    env:
+      EXPO_TOKEN: \${{ secrets.EXPO_TOKEN || secrets.EAS_TOKEN }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -19,40 +22,37 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Setup Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
-      - name: Install Android platform and build tools
-        env:
-          ANDROID_HOME: /usr/local/lib/android/sdk
-          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-        run: |
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
-          test -x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
       - name: Install Expo dependencies
         run: npm install --no-audit --no-fund
       - name: TypeScript validation
         run: npm run typecheck
-      - name: Validate Expo config
-        run: npx expo config --type public
-      - name: Generate native Android project
-        run: npx expo prebuild --platform android --no-install --clean
-      - name: Build installable signed debug APK
+      - name: Validate Expo project and EAS config
         run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
-      - name: Prepare and checksum APK
+          test -n "$EXPO_TOKEN" || { echo "Missing EXPO_TOKEN (or EAS_TOKEN) repository secret"; exit 1; }
+          npx --yes eas-cli@latest whoami
+          npx expo config --type public
+      - name: Build APK on Expo EAS
+        run: |
+          npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait --json > /tmp/eas-build.json
+          node - <<'NODE'
+          const fs = require('fs');
+          const raw = fs.readFileSync('/tmp/eas-build.json', 'utf8');
+          const start = raw.indexOf('{');
+          const end = raw.lastIndexOf('}');
+          if (start < 0 || end <= start) throw new Error('EAS did not return build JSON');
+          const data = JSON.parse(raw.slice(start, end + 1));
+          const build = Array.isArray(data) ? data[0] : (data.build ?? data);
+          if (!build?.id) throw new Error('EAS response did not contain a build ID');
+          fs.writeFileSync('/tmp/eas-build-id', build.id);
+          console.log('EAS build completed: ' + build.id);
+          NODE
+      - name: Download and verify APK
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/AI-Company-Ultimate.apk
+          npx --yes eas-cli@latest build:download --id "$(cat /tmp/eas-build-id)" --path artifacts/AI-Company-Ultimate.apk
           test -s artifacts/AI-Company-Ultimate.apk
+          unzip -t artifacts/AI-Company-Ultimate.apk
           sha256sum artifacts/AI-Company-Ultimate.apk | tee artifacts/SHA256SUMS.txt
-          file artifacts/AI-Company-Ultimate.apk
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
