@@ -10,7 +10,7 @@ type ReferenceImage={uri:string;name:string;mimeType:string};
 export default function Media(){
  const [name,setName]=useState(''),[result,setResult]=useState(''),[busy,setBusy]=useState(false),[prompt,setPrompt]=useState(''),[imageUrl,setImageUrl]=useState('');
  const [videoPrompt,setVideoPrompt]=useState(''),[videoRequestId,setVideoRequestId]=useState(''),[videoUrl,setVideoUrl]=useState(''),[videoStatus,setVideoStatus]=useState(''),[videoDuration,setVideoDuration]=useState('8'),[videoAspect,setVideoAspect]=useState('9:16'),[videoResolution,setVideoResolution]=useState('720p'),[reference,setReference]=useState<ReferenceImage|null>(null);
- const analyze=async()=>{const pick=await DocumentPicker.getDocumentAsync({type:['application/pdf','image/*','application/vnd.android.package-archive'],copyToCacheDirectory:true});if(pick.canceled)return;const file=pick.assets[0];setName(file.name);setBusy(true);setResult('Reading selected file...');setImageUrl('');
+ const analyze=async()=>{const pick=await DocumentPicker.getDocumentAsync({type:['application/pdf','image/*','application/vnd.android.package-archive','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/rtf'],copyToCacheDirectory:true});if(pick.canceled)return;const file=pick.assets[0];setName(file.name);setBusy(true);setResult('Reading selected file...');setImageUrl('');
   try{
    if(file.name.toLowerCase().endsWith('.apk')||(file.mimeType??'').includes('android.package-archive')){
     if(file.size&&file.size>50*1024*1024)throw new Error('APK exceeds the 50MB analysis limit.');
@@ -24,6 +24,14 @@ export default function Media(){
     if(!response.ok)throw new Error(response.error??'APK static audit failed');
     const lines=['APK static audit complete', 'File: '+file.name, 'Findings: '+(response.findings?.length??0), ...(response.findings??[]).map((x:any)=>x.severity.toUpperCase()+' · '+x.title+' — '+x.evidence), '', response.analysis??'', '', 'Limitations: '+(response.limitations??[]).join(' '), response.report_url?'Cloud report: '+response.report_url:''];
     setResult(lines.join('\\n'));
+   }else if(/\\.(?:docx|xlsx|pptx|odt|ods|odp|rtf)$/i.test(file.name)){
+    if(file.size&&file.size>25*1024*1024)throw new Error('Document exceeds the 25MB analysis limit.');
+    const {data:{user}}=await supabase.auth.getUser();if(!user)throw new Error('Private workspace session is unavailable.');
+    const safeName=file.name.replace(/[^A-Za-z0-9._-]/g,'_');const path=user.id+'/chat-attachments/'+Date.now()+'-'+safeName;
+    const blob=await (await fetch(file.uri)).blob();const {error}=await supabase.storage.from('company-files').upload(path,blob,{contentType:file.mimeType??'application/octet-stream',upsert:false});if(error)throw error;
+    setResult('Document uploaded. Extracting text, tables and slide content...');
+    const analyzed:any=await runCompanyAction('media.document.analyze',{storage_path:path});if(!analyzed.ok)throw new Error(analyzed.error??'Document analysis failed');
+    setResult(analyzed.output??'No document analysis returned');
    }else{
     const base64=await FileSystem.readAsStringAsync(file.uri,{encoding:FileSystem.EncodingType.Base64});
     const response:any=await runCompanyAction('media.analyze',{filename:file.name,mime_type:file.mimeType??'application/octet-stream',base64});
