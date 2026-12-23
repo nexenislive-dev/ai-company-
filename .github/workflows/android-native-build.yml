@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 concurrency:
-  group: android-native-apk-build-final
+  group: android-native-apk-build-final-v2
   cancel-in-progress: false
 permissions:
   contents: read
@@ -56,22 +56,6 @@ jobs:
           unzip -t artifacts/AI-Company-Ultimate.apk
           sha256sum artifacts/AI-Company-Ultimate.apk | tee artifacts/SHA256SUMS.txt
           file artifacts/AI-Company-Ultimate.apk
-      - name: Install and launch APK in Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          script: |
-            adb install artifacts/AI-Company-Ultimate.apk
-            adb shell monkey -p com.nexenislive.aicompanyultimate 1
-            sleep 20
-            adb shell pidof com.nexenislive.aicompanyultimate
-            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
-              adb logcat -d -s AndroidRuntime:E | tail -100
-              exit 1
-            fi
       - name: Upload installable APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -81,3 +65,22 @@ jobs:
             artifacts/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
+
+      - name: Install and launch APK in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          disable-animations: true
+          script: |
+            adb install artifacts/AI-Company-Ultimate.apk
+            adb shell monkey -p com.nexenislive.aicompanyultimate 1
+            sleep 20
+            adb shell pidof com.nexenislive.aicompanyultimate
+            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
+              adb logcat -d -s AndroidRuntime:E | tail -100
+              exit 1
+            fi
