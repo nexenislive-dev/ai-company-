@@ -1,8 +1,6 @@
 name: Android APK Build (GitHub Actions Native)
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 concurrency:
   group: android-native-apk-build
   cancel-in-progress: false
