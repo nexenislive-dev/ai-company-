@@ -24,10 +24,10 @@ def main():
     plan = json.loads(Path(args.plan_file).read_text())
     if not isinstance(plan, dict): fail("Scene plan must be an object")
     objects = plan.get("objects", [])
-    if not isinstance(objects, list) or not 1 <= len(objects) <= 60: fail("Scene must contain 1 to 40 objects")
+    if not isinstance(objects, list) or not 1 <= len(objects) <= 60: fail("Scene must contain 1 to 60 objects")
     duration = int(plan.get("duration_seconds", 5))
     fps = int(plan.get("fps", 24))
-    if not 2 <= duration <= 20 or fps not in (24, 30): fail("Duration must be 2-10 seconds and FPS 24 or 30")
+    if not 2 <= duration <= 20 or fps not in (24, 30): fail("Duration must be 2-20 seconds and FPS 24 or 30")
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
     scene = bpy.context.scene
     try:
@@ -78,7 +78,8 @@ def main():
         obj.keyframe_insert(data_path="location", frame=1); obj.keyframe_insert(data_path="rotation_euler", frame=1); obj.keyframe_insert(data_path="scale", frame=1)
         obj.location = tuple(float(x) for x in end_loc); obj.rotation_euler = tuple(math.radians(float(x)) for x in end_rot); obj.scale = tuple(float(x) for x in end_scale)
         obj.keyframe_insert(data_path="location", frame=scene.frame_end); obj.keyframe_insert(data_path="rotation_euler", frame=scene.frame_end); obj.keyframe_insert(data_path="scale", frame=scene.frame_end)
-        # Blender defaults new keyframes to Bezier interpolation; avoid version-specific Action.fcurves APIs.\n    camera_data = bpy.data.cameras.new("AI Company Camera"); camera = bpy.data.objects.new("AI Company Camera", camera_data); scene.collection.objects.link(camera)
+        # Blender defaults new keyframes to Bezier interpolation; avoid version-specific Action.fcurves APIs.
+    camera_data = bpy.data.cameras.new("AI Company Camera"); camera = bpy.data.objects.new("AI Company Camera", camera_data); scene.collection.objects.link(camera)
     camera.location = (8, -11, 7); camera.rotation_euler = (Vector((0, 0, 0)) - camera.location).to_track_quat("-Z", "Y").to_euler(); camera_data.lens = 45; scene.camera = camera
     def area(name, location, power, size):
         data = bpy.data.lights.new(name, "AREA"); data.energy = power; data.shape = "DISK"; data.size = size
