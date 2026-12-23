@@ -63,7 +63,7 @@ GitHub Actions → **Deploy Supabase Backend** → Run workflow. Required GitHub
 
 ## Building and downloading the Android APK/source ZIP
 GitHub Actions → **EAS Android APK** → Run workflow. Required GitHub Actions secret:
-- `EXPO_TOKEN`
+- `EAS_TOKEN` (preferred) or `EXPO_TOKEN` (fallback)
 
 The workflow creates/links the EAS project, builds an APK using the preview profile, then publishes the source ZIP and (if the build succeeds) APK as GitHub Release assets. The in-app Deploy button additionally requires the Supabase Edge Function secret `GITHUB_TOKEN`.
 
