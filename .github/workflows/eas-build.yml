@@ -12,7 +12,7 @@ jobs:
     permissions:
       contents: write
     env:
-      EXPO_TOKEN: \${{ secrets.EAS_TOKEN || secrets.EXPO_TOKEN }}
+      EXPO_TOKEN: ${{ secrets.EAS_TOKEN || secrets.EXPO_TOKEN }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -77,12 +77,12 @@ jobs:
       - name: Publish APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ai-company-ultimate-\${{ github.run_number }}
-          name: AI Company Ultimate APK \${{ github.run_number }}
+          tag_name: ai-company-ultimate-${{ github.run_number }}
+          name: AI Company Ultimate APK ${{ github.run_number }}
           files: |
             artifacts/AI-Company-Ultimate.apk
             artifacts/SHA256SUMS.txt
           fail_on_unmatched_files: true
           generate_release_notes: true
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
