@@ -106,16 +106,16 @@ async function searchPublicGitHub(query:string){
 }
 
 async function loadRedTeamCatalog(task:string){
- const relevant=/\\b(red.?team|penetration|pentest|security|vulnerabilit|attack surface|reconnaissance|recon|audit|hardening|threat|blue.?team|incident response)\\b/i.test(task);
+ const relevant=/\b(red.?team|penetration|pentest|security|vulnerabilit|attack surface|reconnaissance|recon|audit|hardening|threat|blue.?team|incident response)\b/i.test(task);
  if(!relevant)return "Not relevant to this task.";
  try{
   const response=await fetch("https://raw.githubusercontent.com/A-poc/RedTeam-Tools/main/README.md",{headers:{"User-Agent":"AI-Company-Ultimate"},signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw new Error("Catalog HTTP "+response.status);
   const markdown=await response.text();
-  const sections=[...markdown.matchAll(/<summary><b>(.*?)<\\/b>\\s*([^<]+)<\\/summary>([\\s\\S]*?)<\\/details>/g)];
+  const sections=[...markdown.matchAll(/<summary><b>(.*?)<\/b>\s*([^<]+)<\/summary>([\s\S]*?)<\/details>/g)];
   const categories=sections.map((section:any)=>{
-   const names=[...String(section[3]).matchAll(/<li>[\\s\\S]*?<a href="#[^"]+">([\\s\\S]*?)<\\/a>/g)]
-    .map((match:any)=>String(match[1]).replace(/<[^>]+>/g," ").replace(/&amp;/g,"&").replace(/\\s+/g," ").trim()).filter(Boolean);
+   const names=[...String(section[3]).matchAll(/<li>[\s\S]*?<a href="#[^"]+">([\s\S]*?)<\/a>/g)]
+    .map((match:any)=>String(match[1]).replace(/<[^>]+>/g," ").replace(/&amp;/g,"&").replace(/\s+/g," ").trim()).filter(Boolean);
    return {category:String(section[1]).trim(),declared:String(section[2]).trim(),tools:[...new Set(names)]};
   });
   return JSON.stringify({source:"https://github.com/A-poc/RedTeam-Tools",license:"No license file/recognized license metadata found; this is a names-and-category resource index only. Do not copy source code.",catalog:categories});
