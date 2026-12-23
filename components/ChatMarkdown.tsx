@@ -2,7 +2,7 @@ import React from 'react';
 import { Linking, Text, View } from 'react-native';
 import { palette } from '../lib/ui';
 
-const inlineToken = /(\*\*[^*]+\*\*|`[^`]+`|(?<!\*)\*[^*]+\*|https?:\/\/[^\s)]+)/g;
+const inlineToken = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|https?:\/\/[^\s)]+)/g;
 
 function Inline({ text }: { text: string }) {
   const parts = text.split(inlineToken).filter(Boolean);
