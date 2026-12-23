@@ -24,6 +24,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Configure Gradle build cache
+        uses: gradle/actions/setup-gradle@v4
       - name: Install Android platform and build tools
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
@@ -34,7 +36,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
       - name: Install Expo dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: TypeScript validation
         run: npm run typecheck
       - name: Validate Expo config

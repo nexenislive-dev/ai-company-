@@ -17,7 +17,10 @@ export default function Scraper(){
     if(cancelled)return;
     if(r.status==='completed'&&r.report){
      const report=r.report;
-     setData({url:report.final_url,title:report.title,content:report.text,links:report.links??[],bytes:report.text?.length??0,status:report.http_status});
+     const findings=(report.passive_security_findings??[]).map((x:any)=>x.severity.toUpperCase()+' · '+x.title+' — '+x.evidence).join('\n');
+     const headers=Object.entries(report.security_headers??{}).map(([k,v])=>k+': '+(v??'missing')).join('\n');
+     const formSummary=(report.forms??[]).map((x:any)=>x.method.toUpperCase()+' '+x.action+' · '+x.fields+' fields · '+x.password_fields+' password fields').join('\n');
+     setData({url:report.final_url,title:report.title,content:String(report.text??'')+'\n\nPASSIVE SECURITY REVIEW\n'+(findings||'No heuristic findings from the enabled checks.')+'\n\nSECURITY HEADERS\n'+headers+'\n\nFORMS (metadata only)\n'+formSummary,links:report.links??[],bytes:report.text?.length??0,status:report.http_status});
      setBrowserStatus('Browser extraction complete · '+(report.request_count??0)+' requests · '+(report.blocked_requests??0)+' blocked.');
      setBrowserJob('');
     }else if(r.status==='failed'){

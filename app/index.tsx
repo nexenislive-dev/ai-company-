@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {router} from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import {Text,TextInput,Pressable,ActivityIndicator,View,ScrollView,KeyboardAvoidingView,Platform} from 'react-native';
+import {Alert,Text,TextInput,Pressable,ActivityIndicator,View,ScrollView,KeyboardAvoidingView,Platform} from 'react-native';
 import {Screen} from '../components/Screen';
 import {ChatMarkdown} from '../components/ChatMarkdown';
 import {palette} from '../lib/ui';
@@ -151,6 +151,23 @@ export default function Chat(){
   }catch(e){setErr(errorText(e));}
   finally{setRepairCiBusy(false);}
  };
+ const mergeRepair=()=>{
+  if(!repairPrNumber||repairCiBusy||!repairCi.startsWith('passed'))return;
+  Alert.alert('Approve Self Repair merge?','GitHub CI is green. This will squash-merge Self Repair PR #'+repairPrNumber+' into main.',[
+   {text:'Cancel',style:'cancel'},
+   {text:'Approve and merge',style:'destructive',onPress:async()=>{
+    setRepairCiBusy(true);
+    try{
+     const result:any=await runCompanyAction('repair.merge',{pull_request_number:repairPrNumber,confirm_owner_approval:true});
+     if(!result?.ok||result.merged!==true)throw new Error(result?.error??'GitHub did not confirm merge');
+     setRepairCi('merged · '+(result.merge_commit_sha??'GitHub confirmed'));
+     setRepairCiDetails(v=>[...v,'Owner approved merge: '+(result.url??'PR #'+repairPrNumber)]);
+     await refresh();
+    }catch(e){setErr(errorText(e));}
+    finally{setRepairCiBusy(false);}
+   }}
+  ]);
+ };
  const repair=async()=>{
   if(repairing.current||!repairPath.trim()||!repairError.trim()||!repairCode.trim())return;
   repairing.current=true;setRepairBusy(true);setErr('');
@@ -192,7 +209,7 @@ export default function Chat(){
   {chatBusy||repairBusy?<View style={{backgroundColor:palette.panel,borderRadius:14,padding:14,flexDirection:'row',alignItems:'center',gap:10}}><ActivityIndicator color={palette.accent}/><Text style={{color:palette.muted,flex:1}}>{repairBusy?'Self Repair is working…':'AI Company is replying…'}</Text></View>:null}
   </ScrollView>
   {err?<Text style={{color:palette.red}}>{err}</Text>:null}
-  {repairPrNumber?<View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:16,padding:12,gap:7}}><Text style={{color:palette.text,fontWeight:'800'}}>Self Repair GitHub CI · PR #{repairPrNumber}</Text><Text style={{color:palette.muted}}>{repairCi||'CI status not checked yet'}</Text>{repairCiDetails.map((line,i)=><Text key={i} style={{color:palette.muted,fontSize:11}}>{line}</Text>)}<Pressable onPress={checkRepairCi} disabled={repairCiBusy} style={{backgroundColor:palette.accent,borderRadius:12,padding:10,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'800'}}>{repairCiBusy?'Checking GitHub…':'Check Self Repair tests'}</Text></Pressable></View>:null}
+  {repairPrNumber?<View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:16,padding:12,gap:7}}><Text style={{color:palette.text,fontWeight:'800'}}>Self Repair GitHub CI · PR #{repairPrNumber}</Text><Text style={{color:palette.muted}}>{repairCi||'CI status not checked yet'}</Text>{repairCiDetails.map((line,i)=><Text key={i} style={{color:palette.muted,fontSize:11}}>{line}</Text>)}<Pressable onPress={checkRepairCi} disabled={repairCiBusy} style={{backgroundColor:palette.accent,borderRadius:12,padding:10,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'800'}}>{repairCiBusy?'Checking GitHub…':'Check Self Repair tests'}</Text></Pressable>{repairCi.startsWith('passed')?<Pressable onPress={mergeRepair} disabled={repairCiBusy} style={{backgroundColor:palette.green,borderRadius:12,padding:10,alignItems:'center'}}><Text style={{color:'#fff',fontWeight:'800'}}>Approve and merge PR</Text></Pressable>:null}</View>:null}
   <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>
    <Pressable onPress={chooseAttachment} disabled={chatBusy||repairBusy} style={{alignSelf:'flex-start',borderWidth:1,borderColor:palette.line,borderRadius:14,paddingHorizontal:12,paddingVertical:8}}><Text style={{color:palette.accent,fontWeight:'700'}}>＋ Attach file / photo / video / APK</Text></Pressable>
    {attachment?<Text style={{color:palette.text,fontSize:12}}>{attachment.name} · {attachment.size?Math.round(attachment.size/1024)+' KB':'size unknown'} <Text onPress={()=>{setAttachment(null);setAttachmentStatus('');}} style={{color:palette.red}}> Remove</Text></Text>:null}\n   {attachmentStatus?<Text style={{color:palette.muted,fontSize:11}}>{attachmentStatus}</Text>:null}

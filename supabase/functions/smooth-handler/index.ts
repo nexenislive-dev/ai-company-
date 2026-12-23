@@ -569,17 +569,18 @@ Deno.serve(async(req)=>{
    const githubToken=Deno.env.get("GITHUB_TOKEN");
    if(!githubToken)return json({ok:false,error:"GITHUB_TOKEN is not configured in Supabase secrets"},503);
    const planning=await askAI([
-    {role:"system",content:"You are a professional Blender scene planner. Convert the user's scene description into a safe, constrained JSON scene plan for an isolated Blender renderer. Return ONLY JSON with keys title, duration_seconds (2-10), fps (24 or 30), objects (1-40 items). Each object: type one of cube,sphere,cylinder,cone,torus,monkey,text; name; text (only for text); location [x,y,z] within -20..20; scale [x,y,z] within 0.05..8; rotation [degrees x,y,z]; color [r,g,b,a] in 0..1; metallic 0..1; roughness 0.05..1. Use a visually coherent composition, clear foreground/background, and purposeful objects. No scripts, expressions, external files, plugins, textures, or arbitrary code. No markdown."},
+    {role:"system",content:"You are a professional Blender art director and animation planner. Convert the user description into a safe, detailed JSON scene plan for an isolated Blender renderer. Return ONLY JSON: title, duration_seconds (2-20), fps (24 or 30), objects (1-60). Each object has type cube,sphere,cylinder,cone,torus,monkey,text,plane; name; text (text only); location [x,y,z] within -20..20; scale [x,y,z] within 0.05..8; rotation [degrees x,y,z]; color [r,g,b,a] in 0..1; metallic 0..1; roughness 0.05..1; optional motion with start_location/end_location, start_rotation/end_rotation, start_scale/end_scale (each a 3-number array within safe bounds). Design a coherent cinematic scene with deliberate composition, varied objects, foreground/midground/background, lighting-friendly colors, and purposeful movement. Use motion fields to animate objects between start and end transforms. No scripts, expressions, external files, plugins, textures, or arbitrary code. No markdown."},
     {role:"user",content:prompt}
    ]);
    const match=planning.content.match(/\{[\s\S]*\}/);
    if(!match)return json({ok:false,error:"Scene planner returned invalid JSON"},502);
    let plan:any;try{plan=JSON.parse(match[0]);}catch{return json({ok:false,error:"Scene plan could not be parsed"},502);}
-   if(!Array.isArray(plan.objects)||plan.objects.length<1||plan.objects.length>40||!Number.isInteger(Number(plan.duration_seconds))||Number(plan.duration_seconds)<2||Number(plan.duration_seconds)>10||![24,30].includes(Number(plan.fps)))return json({ok:false,error:"Scene plan failed validation"},422);
-   const allowed=new Set(["cube","sphere","cylinder","cone","torus","monkey","text"]);
+   if(!Array.isArray(plan.objects)||plan.objects.length<1||plan.objects.length>60||!Number.isInteger(Number(plan.duration_seconds))||Number(plan.duration_seconds)<2||Number(plan.duration_seconds)>20||![24,30].includes(Number(plan.fps)))return json({ok:false,error:"Scene plan failed validation"},422);
+   const allowed=new Set(["cube","sphere","cylinder","cone","torus","monkey","text","plane"]);
    for(const item of plan.objects){
     if(!item||!allowed.has(item.type)||!Array.isArray(item.location)||item.location.length!==3||!Array.isArray(item.scale)||item.scale.length!==3||!Array.isArray(item.rotation)||item.rotation.length!==3)return json({ok:false,error:"Scene contains an invalid object or transform"},422);
     if([...item.location,...item.scale,...item.rotation].some((v:any)=>!Number.isFinite(Number(v)))||item.location.some((v:any)=>Math.abs(Number(v))>20)||item.scale.some((v:any)=>Math.abs(Number(v))<0.05||Math.abs(Number(v))>8))return json({ok:false,error:"Scene transform outside safe bounds"},422);
+    if(item.motion!==undefined){const motion=item.motion;if(!motion||typeof motion!=="object")return json({ok:false,error:"Invalid animation motion data"},422);for(const key of ["start_location","end_location","start_rotation","end_rotation","start_scale","end_scale"]){if(motion[key]!==undefined&&(!Array.isArray(motion[key])||motion[key].length!==3||motion[key].some((v:any)=>!Number.isFinite(Number(v)))))return json({ok:false,error:"Invalid animation transform"},422);}for(const key of ["start_location","end_location"]){if(motion[key]?.some((v:any)=>Math.abs(Number(v))>20))return json({ok:false,error:"Animation location outside safe bounds"},422);}for(const key of ["start_scale","end_scale"]){if(motion[key]?.some((v:any)=>Math.abs(Number(v))<0.05||Math.abs(Number(v))>8))return json({ok:false,error:"Animation scale outside safe bounds"},422);}for(const key of ["start_rotation","end_rotation"]){if(motion[key]?.some((v:any)=>Math.abs(Number(v))>3600))return json({ok:false,error:"Animation rotation outside safe bounds"},422);}}
    }
    const serialized=JSON.stringify(plan);if(serialized.length>50000)return json({ok:false,error:"Scene plan exceeds cloud runner input limit"},413);
    const renderId=crypto.randomUUID(),outputPath=ownerId+"/blender/generated/"+renderId+".mp4";
@@ -853,7 +854,7 @@ Deno.serve(async(req)=>{
      const repairId=crypto.randomUUID(),commit=await githubWrite(api+"/git/commits",gh,"POST",{message:"Self Repair: "+filePath,tree:tree.sha,parents:[parentSha]});
      const branch="ai-company/self-repair-"+repairId;
      await githubWrite(api+"/git/refs",gh,"POST",{ref:"refs/heads/"+branch,sha:commit.sha});
-     repairPullRequest=await githubWrite(api+"/pulls",gh,"POST",{title:"Self Repair: "+filePath,head:branch,base:"main",body:"## Self Repair patch\n\n"+repair.diagnosis+"\n\nRoot cause: "+repair.root_cause+"\n\nIndependent review: "+review.summary+"\n\nSuggested tests: "+repair.tests.join("; ")+"\n\nThis patch is isolated in a branch. CI/review is required before merge. Tests have not been executed by the Self Repair function."});
+     repairPullRequest=await githubWrite(api+"/pulls",gh,"POST",{title:"Self Repair: "+filePath,head:branch,base:"main",body:"## Self Repair patch\n\nAI Company Owner: "+ownerId+"\n\n"+repair.diagnosis+"\n\nRoot cause: "+repair.root_cause+"\n\nIndependent review: "+review.summary+"\n\nSuggested tests: "+repair.tests.join("; ")+"\n\nThis patch is isolated in a branch. CI/review is required before merge. Tests have not been executed by the Self Repair function."});
     }catch(e){repairGitHubError=String(e instanceof Error?e.message:e).slice(0,500);}
    }else repairGitHubError="GITHUB_TOKEN missing; repair ZIP was saved but no GitHub PR was created.";
    const zip=new JSZip();zip.file("original/"+filePath,source);zip.file("patched/"+filePath,repair.patched_code);
@@ -874,6 +875,7 @@ Deno.serve(async(req)=>{
    const pr=await githubWrite(api+"/pulls/"+pullNumber,gh,"GET");
    const branch=String(pr.head?.ref??"");
    if(!branch.startsWith("ai-company/self-repair-"))return json({ok:false,error:"This pull request was not created by Self Repair"},403);
+   if(!String(pr.body??"").includes("AI Company Owner: "+ownerId))return json({ok:false,error:"This Self Repair pull request belongs to another workspace"},403);
    const sha=String(pr.head?.sha??"");if(!/^[0-9a-f]{40}$/i.test(sha))return json({ok:false,error:"GitHub pull request has no valid head commit"},502);
    const [checks,status]=await Promise.all([
     githubWrite(api+"/commits/"+sha+"/check-runs?per_page=100",gh,"GET"),
@@ -885,6 +887,29 @@ Deno.serve(async(req)=>{
    const complete=checkRuns.length>0&&checkRuns.every((x:any)=>x.status==="completed")&&statuses.every((x:any)=>["success","failure","error"].includes(x.state));
    const successful=complete&&!failed&&checkRuns.every((x:any)=>x.conclusion==="success")&&statuses.every((x:any)=>x.state==="success");
    return json({ok:true,pull_request_number:pullNumber,url:pr.html_url,branch,head_sha:sha,state:successful?"passed":failed?"failed":"pending",checks:checkRuns,statuses,mergeable:pr.mergeable===true,merged:pr.merged===true,merge_required:!pr.merged,approval_required:true});
+  }
+  if(action==="repair.merge"){
+   const pullNumber=Number(body.pull_request_number);
+   if(!Number.isInteger(pullNumber)||pullNumber<1)return json({ok:false,error:"A valid Self Repair pull request number is required"},400);
+   if(body.confirm_owner_approval!==true)return json({ok:false,error:"Explicit owner approval is required before merging"},403);
+   const gh=Deno.env.get("GITHUB_TOKEN");if(!gh)return json({ok:false,error:"GITHUB_TOKEN is not configured"},503);
+   const api="https://api.github.com/repos/nexenislive-dev/ai-company-";
+   const pr=await githubWrite(api+"/pulls/"+pullNumber,gh,"GET");
+   if(!String(pr.head?.ref??"").startsWith("ai-company/self-repair-"))return json({ok:false,error:"Only Self Repair pull requests can be merged through this action"},403);
+   if(!String(pr.body??"").includes("AI Company Owner: "+ownerId))return json({ok:false,error:"This Self Repair pull request belongs to another workspace"},403);
+   if(pr.state!=="open"||pr.merged)return json({ok:false,error:"Pull request is not open or is already merged",merged:!!pr.merged},409);
+   if(pr.draft===true||pr.mergeable!==true)return json({ok:false,error:"GitHub has not confirmed that this pull request is ready to merge",draft:!!pr.draft,mergeable:pr.mergeable},409);
+   const sha=String(pr.head?.sha??"");if(!/^[0-9a-f]{40}$/i.test(sha))return json({ok:false,error:"Pull request head SHA is invalid"},502);
+   const [checks,status]=await Promise.all([
+    githubWrite(api+"/commits/"+sha+"/check-runs?per_page=100",gh,"GET"),
+    githubWrite(api+"/commits/"+sha+"/status",gh,"GET")
+   ]);
+   const checkRuns=checks.check_runs??[],statuses=status.statuses??[];
+   const failed=checkRuns.some((x:any)=>x.status!=="completed"||x.conclusion!=="success")||statuses.some((x:any)=>x.state!=="success");
+   if(!checkRuns.length||failed)return json({ok:false,error:"Merge blocked: at least one required CI check has not completed successfully",checks:checkRuns.map((x:any)=>({name:x.name,status:x.status,conclusion:x.conclusion})),statuses:statuses.map((x:any)=>({context:x.context,state:x.state}))},409);
+   const merged=await githubWrite(api+"/pulls/"+pullNumber+"/merge",gh,"PUT",{merge_method:"squash",sha});
+   if(merged.merged!==true)return json({ok:false,error:"GitHub did not confirm the merge",details:merged.message??"Unknown merge error"},502);
+   return json({ok:true,merged:true,pull_request_number:pullNumber,sha,merge_commit_sha:merged.sha,url:pr.html_url,owner_approved:true,ci_verified:true});
   }
   if(action==="mobile.audit"){
    const storagePath=String(body.storage_path??"");

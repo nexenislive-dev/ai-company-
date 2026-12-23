@@ -49,7 +49,7 @@ jobs:
           uuid.UUID(owner)
           plan=json.loads(os.environ["SCENE_PLAN"])
           assert isinstance(plan,dict) and isinstance(plan.get("objects"),list)
-          assert 1 <= len(plan["objects"]) <= 40
+          assert 1 <= len(plan["objects"]) <= 60
           Path("/tmp/scene-plan.json").write_text(json.dumps(plan))
           Path("/tmp/owner-id").write_text(owner)
           Path("/tmp/render-id").write_text(os.environ["RENDER_ID"])
