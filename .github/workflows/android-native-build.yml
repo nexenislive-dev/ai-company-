@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 concurrency:
-  group: android-native-apk-build-final-v3
+  group: android-native-apk-build-final-v4
   cancel-in-progress: false
 permissions:
   contents: read
@@ -81,8 +81,6 @@ jobs:
             adb install artifacts/AI-Company-Ultimate.apk
             adb shell monkey -p com.nexenislive.aicompanyultimate 1
             sleep 20
-            adb shell pidof com.nexenislive.aicompanyultimate
-            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
-              adb logcat -d -s AndroidRuntime:E | tail -100
-              exit 1
-            fi
+            test -n "$(adb shell pidof com.nexenislive.aicompanyultimate)"
+            adb logcat -d -s AndroidRuntime:E > /tmp/android-runtime.log
+            ! grep -q "FATAL EXCEPTION" /tmp/android-runtime.log
