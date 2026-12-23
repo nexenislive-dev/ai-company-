@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/build-apk.trigger"
+      - "apk-build-trigger.txt"
 concurrency:
   group: android-apk-build
   cancel-in-progress: false
