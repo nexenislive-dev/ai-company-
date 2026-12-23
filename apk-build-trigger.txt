@@ -1,1 +1,1 @@
-Trigger requested installable Android APK build using GitHub-hosted Android SDK. EAS free Android build quota is exhausted until Jan 1, 2027.
+One-shot explicit build trigger for the installable Android APK.
