@@ -442,6 +442,50 @@ Deno.serve(async(req)=>{
    const r=await fetch("https://emkc.org/api/v2/piston/execute",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({language,version:"*",files:[{content:code}],stdin:String(body.stdin??"")}),signal:AbortSignal.timeout(25000)});
    const out=await r.json();return json({ok:r.ok,output:out.run?.output??"",error:out.message??out.run?.stderr??null,data:out});
   }
+  if(action==="tools.browser.start"){
+   const input=String(body.url??"").trim();if(!input||input.length>2048)return json({ok:false,error:"A public HTTP(S) URL is required"},400);
+   let target:URL;try{target=new URL(input);}catch{return json({ok:false,error:"URL is invalid"},400);}
+   if(!["http:","https:"].includes(target.protocol)||target.username||target.password)return json({ok:false,error:"Only HTTP(S) URLs without embedded credentials are allowed"},400);
+   if(/(?:^|[?&])(token|access_token|api[_-]?key|secret|password|session|signature|auth)=/i.test(target.search))return json({ok:false,error:"Credential-like URL query parameters are blocked"},400);
+   const host=target.hostname.toLowerCase();
+   if(host==="localhost"||host.endsWith(".localhost")||host.endsWith(".local")||host.endsWith(".internal")||host==="metadata.google.internal")return json({ok:false,error:"Local and metadata hosts are blocked"},403);
+   const privateIp=(ip:string)=>{
+    if(ip.includes(":")){const v=ip.toLowerCase();return v==="::"||v==="::1"||v.startsWith("fc")||v.startsWith("fd")||v.startsWith("fe8")||v.startsWith("fe9")||v.startsWith("fea")||v.startsWith("feb")||v.startsWith("ff")||v.startsWith("::ffff:")||v.startsWith("2001:db8")||(!v.startsWith("2")&&!v.startsWith("3"));}
+    const n=ip.split(".").map(Number);if(n.length!==4||n.some(x=>!Number.isInteger(x)||x<0||x>255))return true;
+    return n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&(n[1]===168||n[1]===0))||(n[0]===198&&(n[1]===18||n[1]===19))||(n[0]===100&&n[1]>=64&&n[1]<=127);
+   };
+   if(/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(host)){if(privateIp(host))return json({ok:false,error:"Private or reserved IP addresses are blocked"},403);}
+   else {const [a,aaaa]=await Promise.all([Deno.resolveDns(host,"A").catch(()=>[]),Deno.resolveDns(host,"AAAA").catch(()=>[])]);const ips=[...a,...aaaa];if(!ips.length||ips.some(privateIp))return json({ok:false,error:"Host did not resolve exclusively to public IP addresses"},403);}
+   const gh=Deno.env.get("GITHUB_TOKEN");if(!gh)return json({ok:false,error:"GITHUB_TOKEN is not configured"},503);
+   const jobId=crypto.randomUUID(),outputPath=ownerId+"/browser/"+jobId+".json";
+   const {data:upload,error:uploadError}=await db.storage.from("company-files").createSignedUploadUrl(outputPath);
+   if(uploadError||!upload?.token)throw uploadError??new Error("Could not create a one-time private upload token");
+   const dispatch=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/browser-research.yml/dispatches",{method:"POST",headers:{"Authorization":"Bearer "+gh,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"AI-Company-Ultimate"},body:JSON.stringify({ref:"main",inputs:{owner_id:ownerId,job_id:jobId,url:target.href,output_path:outputPath,upload_token:upload.token}}),signal:AbortSignal.timeout(20000)});
+   if(!dispatch.ok)return json({ok:false,error:"GitHub could not start the isolated browser runner",details:(await dispatch.text()).slice(0,500),hint:"GITHUB_TOKEN needs Actions: write permission."},502);
+   return json({ok:true,status:"queued",job_id:jobId,detail:"An isolated Chromium browser has been queued. It will only inspect the public page without logging in or submitting forms."});
+  }
+  if(action==="tools.browser.status"){
+   const jobId=String(body.job_id??"");if(!/^[0-9a-f-]{36}$/i.test(jobId))return json({ok:false,error:"A valid browser job ID is required"},400);
+   const outputPath=ownerId+"/browser/"+jobId+".json";
+   const {data:file,error:downloadError}=await db.storage.from("company-files").download(outputPath);
+   if(file){
+    let report:any;try{report=JSON.parse(await file.text());}catch{return json({ok:false,error:"Browser report is not valid JSON"},502);}
+    if(!report.ok)return json({ok:false,status:"failed",error:report.error??"Browser extraction failed",report});
+    const {data:existing,error:existingError}=await db.from("company_artifacts").select("id,name,storage_path,size_bytes").eq("owner_id",ownerId).eq("storage_path",outputPath).maybeSingle();
+    if(existingError)throw existingError;
+    let artifact=existing;
+    if(!artifact){const {data:created,error:createError}=await db.from("company_artifacts").insert({owner_id:ownerId,name:"Browser research "+new URL(report.final_url??report.requested_url).hostname,kind:"browser_research_report",storage_path:outputPath,mime_type:"application/json",size_bytes:file.size}).select().single();if(createError)throw createError;artifact=created;}
+    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(signedError)throw signedError;
+    return json({ok:true,status:"completed",job_id:jobId,report,artifact,report_url:signed.signedUrl});
+   }
+   const gh=Deno.env.get("GITHUB_TOKEN");if(!gh)return json({ok:false,error:"GITHUB_TOKEN is not configured"},503);
+   const runs=await githubJson("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/browser-research.yml/runs?event=workflow_dispatch&per_page=50",gh);
+   const run=(runs.workflow_runs??[]).find((x:any)=>String(x.display_title??"").includes(jobId));
+   if(!run)return json({ok:true,status:"queued",job_id:jobId,detail:"GitHub is starting the browser runner."});
+   if(run.status!=="completed")return json({ok:true,status:run.status??"queued",job_id:jobId,run_url:run.html_url});
+   if(run.conclusion!=="success")return json({ok:false,status:"failed",job_id:jobId,error:"Isolated browser extraction failed. Open the run report for details.",run_url:run.html_url});
+   return json({ok:true,status:"upload_pending",job_id:jobId,run_url:run.html_url,detail:"Browser finished; waiting for the private report upload."});
+  }
   if(action==="tools.scrape"){
    const input=String(body.url??"").trim();if(!input||input.length>2048)return json({ok:false,error:"A valid URL is required"},400);
    const isPrivate=(ip:string)=>{
