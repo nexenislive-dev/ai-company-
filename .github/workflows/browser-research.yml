@@ -58,7 +58,6 @@ jobs:
           NODE
       - name: Run passive browser extraction
         env:
-          NODE_PATH: /tmp/browser/node_modules
         run: node browser-worker/scrape.mjs
       - name: Upload report to private Supabase Storage
         if: always()
