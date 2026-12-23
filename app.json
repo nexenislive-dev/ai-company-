@@ -20,6 +20,22 @@
             "android.permission.MODIFY_AUDIO_SETTINGS"
           ]
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "AI Company uses your camera only when you open the camera tool.",
+          "microphonePermission": "AI Company uses your microphone only when you record video or start voice chat.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "AI Company can access photos and videos you choose to attach.",
+          "cameraPermission": "AI Company can use the camera when you choose to capture media.",
+          "microphonePermission": false
+        }
       ]
     ],
     "android": {
@@ -28,7 +44,8 @@
       "permissions": [
         "INTERNET",
         "RECORD_AUDIO",
-        "MODIFY_AUDIO_SETTINGS"
+        "MODIFY_AUDIO_SETTINGS",
+        "CAMERA"
       ]
     },
     "extra": {
