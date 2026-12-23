@@ -1,14 +1,12 @@
 name: Android APK Build (Expo EAS)
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 concurrency:
   group: expo-eas-apk-build
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
