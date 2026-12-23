@@ -822,6 +822,26 @@ Deno.serve(async(req)=>{
    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(storagePath,3600);if(signedError)throw signedError;
    return json({ok:true,artifact:record,url:signed.signedUrl,diagnosis:repair.diagnosis,root_cause:repair.root_cause,tests:repair.tests,risks:repair.risks,review,github_pull_request:repairPullRequest?{url:repairPullRequest.html_url,number:repairPullRequest.number,branch:repairPullRequest.head?.ref}:null,github_error:repairGitHubError,approval_required:false,tests_executed:false});
   }
+  if(action==="repair.status"){
+   const pullNumber=Number(body.pull_request_number);
+   if(!Number.isInteger(pullNumber)||pullNumber<1)return json({ok:false,error:"A valid Self Repair pull request number is required"},400);
+   const gh=Deno.env.get("GITHUB_TOKEN");if(!gh)return json({ok:false,error:"GITHUB_TOKEN is not configured"},503);
+   const api="https://api.github.com/repos/nexenislive-dev/ai-company-";
+   const pr=await githubWrite(api+"/pulls/"+pullNumber,gh,"GET");
+   const branch=String(pr.head?.ref??"");
+   if(!branch.startsWith("ai-company/self-repair-"))return json({ok:false,error:"This pull request was not created by Self Repair"},403);
+   const sha=String(pr.head?.sha??"");if(!/^[0-9a-f]{40}$/i.test(sha))return json({ok:false,error:"GitHub pull request has no valid head commit"},502);
+   const [checks,status]=await Promise.all([
+    githubWrite(api+"/commits/"+sha+"/check-runs?per_page=100",gh,"GET"),
+    githubWrite(api+"/commits/"+sha+"/status",gh,"GET")
+   ]);
+   const checkRuns=(checks.check_runs??[]).map((x:any)=>({name:x.name,status:x.status,conclusion:x.conclusion,url:x.html_url??x.details_url??null}));
+   const statuses=(status.statuses??[]).map((x:any)=>({context:x.context,state:x.state,url:x.target_url??null}));
+   const failed=checkRuns.some((x:any)=>x.conclusion==="failure"||x.conclusion==="cancelled"||x.conclusion==="timed_out")||statuses.some((x:any)=>x.state==="failure"||x.state==="error");
+   const complete=checkRuns.length>0&&checkRuns.every((x:any)=>x.status==="completed")&&statuses.every((x:any)=>["success","failure","error"].includes(x.state));
+   const successful=complete&&!failed&&checkRuns.every((x:any)=>x.conclusion==="success")&&statuses.every((x:any)=>x.state==="success");
+   return json({ok:true,pull_request_number:pullNumber,url:pr.html_url,branch,head_sha:sha,state:successful?"passed":failed?"failed":"pending",checks:checkRuns,statuses,mergeable:pr.mergeable===true,merged:pr.merged===true,merge_required:!pr.merged,approval_required:true});
+  }
   if(action==="mobile.audit"){
    const storagePath=String(body.storage_path??"");
    if(!storagePath.startsWith(ownerId+"/uploads/apk/")||!storagePath.toLowerCase().endsWith(".apk"))return json({ok:false,error:"Only your own uploaded APK files can be inspected"},400);
