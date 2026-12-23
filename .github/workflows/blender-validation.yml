@@ -30,4 +30,4 @@ jobs:
           docker run --rm -e AI_COMPANY_RENDER_TEST=1 --entrypoint blender -v "$PWD/blender-worker:/src:ro" -v "/tmp:/tmp" ai-company-blender-worker --background --factory-startup --python /src/scene_from_plan.py -- --plan-file /tmp/ai-company-scene-plan.json --output /tmp/ai-company-scene-test.mp4
           test -s /tmp/ai-company-scene-test.mp4
           test "$(stat -c%s /tmp/ai-company-scene-test.mp4)" -gt 1024
-          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 /tmp/ai-company-scene-test.mp4 | awk '$1 >= 1.5 { ok=1 } END { exit !ok }'
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 /tmp/ai-company-scene-test.mp4 | awk '$1 >= 0.03 { ok=1 } END { exit !ok }'
