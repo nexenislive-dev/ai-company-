@@ -55,11 +55,11 @@ try {
     try { await assertPublic(req.url()); return route.continue(); }
     catch { blocked++; return route.abort(); }
   });
+  const networkIssues=[];
+  page.on('requestfailed',req=>{if(networkIssues.length<80)networkIssues.push({url:req.url().slice(0,500),reason:String(req.failure()?.errorText??'request failed').slice(0,180)});});
   const response=await page.goto(initial.href,{waitUntil:'domcontentloaded',timeout:30000});
   await page.waitForTimeout(1200);
   const responseHeaders=response?await response.allHeaders():{};
-  const networkIssues=[];
-  page.on('requestfailed',req=>{if(networkIssues.length<80)networkIssues.push({url:req.url().slice(0,500),reason:String(req.failure()?.errorText??'request failed').slice(0,180)});});
   const result=await page.evaluate(()=>{
     const clean=s=>(s||'').replace(/\\s+/g,' ').trim();
     const title=clean(document.title);

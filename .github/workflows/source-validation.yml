@@ -89,6 +89,17 @@ jobs:
         run: node --check worker/worker.mjs
       - name: Validate browser research script syntax
         run: node --check browser-worker/scrape.mjs
+      - name: Validate browser job input handling
+        env:
+          OWNER_ID: 123e4567-e89b-42d3-a456-426614174000
+          JOB_ID: 123e4567-e89b-42d3-a456-426614174001
+          TARGET_URL: https://example.com/research
+          OUTPUT_PATH: 123e4567-e89b-42d3-a456-426614174000/browser/123e4567-e89b-42d3-a456-426614174001.json
+        run: |
+          node --check browser-worker/validate-job.mjs
+          node browser-worker/validate-job.mjs
+          node --input-type=module -e "import {readFile} from 'node:fs/promises'; const x=JSON.parse(await readFile('/tmp/browser-job.json','utf8')); if(x.url!=='https://example.com/research') process.exit(1)"
+          if OWNER_ID=bad node browser-worker/validate-job.mjs; then echo "Invalid owner UUID was accepted"; exit 1; fi
 
   sql-migration:
     runs-on: ubuntu-latest
