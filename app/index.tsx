@@ -3,6 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import {Text,TextInput,Pressable,ActivityIndicator,View} from 'react-native';
 import {Screen} from '../components/Screen';
+import {ChatMarkdown} from '../components/ChatMarkdown';
 import {palette} from '../lib/ui';
 import {askCompany,runCompanyAction} from '../lib/ai';
 import {listMessages,postMessage} from '../lib/agents';
@@ -179,7 +180,7 @@ export default function Chat(){
    const user=m.kind==='user';const label=roleLabel(m.sender_name??'',m.kind);const leader=label==='Company Leader';
    return <View key={m.id} style={{alignSelf:user?'flex-end':'stretch',maxWidth:user?'90%':'100%',backgroundColor:user?palette.panel2:leader?'#172B2B':palette.panel,borderColor:leader?palette.green:palette.line,borderWidth:1,borderRadius:18,padding:14,gap:7}}>
     <Text style={{color:user?palette.accent:leader?palette.green:palette.text,fontWeight:'800',fontSize:13}}>{label}</Text>
-    <Text selectable style={{color:palette.text,fontSize:15,lineHeight:23}}>{m.content}</Text>
+    <ChatMarkdown content={m.content}/>
     <Text style={{color:palette.muted,fontSize:10,alignSelf:'flex-end'}}>{new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</Text>
    </View>;
   })}
