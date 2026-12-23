@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { palette } from '../lib/ui';
-export function Screen({children,style}:{children:React.ReactNode;style?:ViewStyle}) { return <ScrollView style={s.root} contentContainerStyle={[s.content,style]} keyboardShouldPersistTaps="handled">{children}</ScrollView>; }
+export function Screen({children,style,scrollable=true}:{children:React.ReactNode;style?:ViewStyle;scrollable?:boolean}) { return scrollable ? <ScrollView style={s.root} contentContainerStyle={[s.content,style]} keyboardShouldPersistTaps="handled">{children}</ScrollView> : <View style={[s.root,style]}>{children}</View>; }
 export function Heading({children}:{children:React.ReactNode}) { return <Text style={s.heading}>{children}</Text>; }
 export function Card({children}:{children:React.ReactNode}) { return <View style={s.card}>{children}</View>; }
 export function Muted({children}:{children:React.ReactNode}) { return <Text style={s.muted}>{children}</Text>; }

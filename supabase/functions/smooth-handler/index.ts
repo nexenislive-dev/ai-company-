@@ -645,7 +645,7 @@ Deno.serve(async(req)=>{
   }
   if(action==="media.video.analyze"){
    const storagePath=String(body.storage_path??"");
-   if(!storagePath.startsWith(ownerId+"/chat-attachments/"))return json({ok:false,error:"Only your own uploaded chat videos can be analyzed"},403);
+   if(!(storagePath.startsWith(ownerId+"/chat-attachments/")||storagePath.startsWith(ownerId+"/phone-media/")))return json({ok:false,error:"Only your own uploaded chat or phone media videos can be analyzed"},403);
    const key=Deno.env.get("AI_KEY_3");if(!key)return json({ok:false,error:"AI_KEY_3 Gemini key is missing"},503);
    const {data:video,error:downloadError}=await db.storage.from("company-files").download(storagePath);
    if(downloadError||!video)return json({ok:false,error:"Video could not be downloaded from private cloud storage"},404);
