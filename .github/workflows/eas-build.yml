@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 concurrency:
-  group: android-apk-build
+  group: expo-eas-apk-build
   cancel-in-progress: false
 jobs:
   build:
