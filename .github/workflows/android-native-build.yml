@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 concurrency:
-  group: android-native-apk-build
+  group: android-native-apk-build-final
   cancel-in-progress: false
 permissions:
   contents: read
