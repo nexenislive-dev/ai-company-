@@ -45,11 +45,24 @@ jobs:
       - name: Validate Expo project config
         run: npx expo config --type public
       - name: Build APK on Expo EAS
+        id: eas
         run: |
-          npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait --json > /tmp/eas-build.json
+          set +e
+          npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait --json > /tmp/eas-build-output.txt 2>&1
+          build_status=$?
+          set -e
+          if [ "$build_status" -ne 0 ]; then
+            if grep -qi "used its Android builds from the Free plan" /tmp/eas-build-output.txt; then
+              echo "Expo authenticated successfully, but its monthly Android build quota is exhausted. The separate GitHub Actions native APK workflow is the active free build fallback." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "available=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            cat /tmp/eas-build-output.txt
+            exit "$build_status"
+          fi
           node - <<'NODE'
           const fs = require('fs');
-          const raw = fs.readFileSync('/tmp/eas-build.json', 'utf8');
+          const raw = fs.readFileSync('/tmp/eas-build-output.txt', 'utf8');
           const start = raw.indexOf('{');
           const end = raw.lastIndexOf('}');
           if (start < 0 || end <= start) throw new Error('EAS did not return build JSON');
@@ -59,7 +72,9 @@ jobs:
           fs.writeFileSync('/tmp/eas-build-id', build.id);
           console.log('EAS build completed: ' + build.id);
           NODE
+          echo "available=true" >> "$GITHUB_OUTPUT"
       - name: Download and verify APK
+        if: steps.eas.outputs.available == 'true'
         run: |
           mkdir -p artifacts
           npx --yes eas-cli@latest build:download --id "$(cat /tmp/eas-build-id)" --path artifacts/AI-Company-Ultimate.apk
@@ -67,6 +82,7 @@ jobs:
           unzip -t artifacts/AI-Company-Ultimate.apk
           sha256sum artifacts/AI-Company-Ultimate.apk | tee artifacts/SHA256SUMS.txt
       - name: Install and launch APK in Android emulator
+        if: steps.eas.outputs.available == 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -83,6 +99,7 @@ jobs:
               exit 1
             fi
       - name: Upload APK artifact
+        if: steps.eas.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: AI-Company-Ultimate-APK
@@ -92,6 +109,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish APK release
+        if: steps.eas.outputs.available == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ai-company-ultimate-${{ github.run_number }}
