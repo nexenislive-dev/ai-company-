@@ -30,6 +30,7 @@ async function executeVoiceTool(name:string,args:any){
   }
   default: throw new Error('This voice tool is not allowed');
  }
+ if(name==='company_group_chat')return String(result?.reply??'The five agents did not return a reply.').slice(0,12000);
  return JSON.stringify(result).slice(0,12000);
 }
 function resample(samples:Float32Array,sourceRate:number,targetRate:number){if(sourceRate===targetRate)return samples;const length=Math.max(1,Math.floor(samples.length*targetRate/sourceRate));const out=new Float32Array(length);for(let i=0;i<length;i++){const pos=i*sourceRate/targetRate,left=Math.floor(pos),right=Math.min(samples.length-1,left+1),fraction=pos-left;out[i]=samples[left]*(1-fraction)+samples[right]*fraction;}return out;}
@@ -39,10 +40,10 @@ function pcm16Base64(samples:Float32Array){
  const bytes=new Uint8Array(pcm.buffer);let binary='';for(let i=0;i<bytes.length;i+=0x4000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x4000));return btoa(binary);
 }
 export default function Voice(){
- const [status,setStatus]=useState('Disconnected'),[transcript,setTranscript]=useState(''),[busy,setBusy]=useState(false),[voiceName,setVoiceName]=useState('Aoede'),[listening,setListening]=useState(false),[speechMuted,setSpeechMuted]=useState(false);
+ const [status,setStatus]=useState('Disconnected'),[transcript,setTranscript]=useState(''),[busy,setBusy]=useState(false);
  const socket=useRef<WebSocket|null>(null),recorder=useRef<AudioRecorder|null>(null),context=useRef<AudioContext|null>(null),queue=useRef<any>(null),ready=useRef(false),playing=useRef(false),mutedRef=useRef(false),listeningRef=useRef(false),decodeChain=useRef(Promise.resolve());
  const stop=async()=>{
-  ready.current=false;listeningRef.current=false;mutedRef.current=false;setListening(false);setSpeechMuted(false);
+  ready.current=false;listeningRef.current=false;mutedRef.current=false;
   try{recorder.current?.clearOnAudioReady();if(recorder.current?.isRecording())await recorder.current.stop();}catch{}
   try{if(socket.current&&socket.current.readyState===WebSocket.OPEN)socket.current.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}));socket.current?.close();}catch{}
   socket.current=null;
@@ -51,8 +52,6 @@ export default function Voice(){
   setStatus('Disconnected');setBusy(false);
  };
  useEffect(()=>()=>{void stop();},[]);
- const toggleListening=async()=>{if(!recorder.current||!ready.current)return;try{if(listeningRef.current){await recorder.current.stop();listeningRef.current=false;setListening(false);setStatus('Microphone paused · voice session remains connected');}else{await recorder.current.start();listeningRef.current=true;setListening(true);setStatus('Live · microphone streaming');}}catch(e){setStatus(e instanceof Error?e.message:String(e));}};
- const toggleSpeech=()=>{const next=!mutedRef.current;mutedRef.current=next;setSpeechMuted(next);if(next){queue.current?.clearBuffers();playing.current=false;}};
  const start=async()=>{
   setBusy(true);setTranscript('');setStatus('Requesting secure Gemini Live token...');
   try{
@@ -71,7 +70,7 @@ export default function Voice(){
    setStatus('Connecting to Gemini Live...');
    const ws=new WebSocket(token.websocket_url+'?access_token='+encodeURIComponent(token.token));socket.current=ws;
    ws.onopen=()=>{
-    ws.send(JSON.stringify({setup:{model:token.model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName}}}},inputAudioTranscription:{},outputAudioTranscription:{},tools:[{function_declarations:[
+    ws.send(JSON.stringify({setup:{model:token.model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Aoede'}}}},inputAudioTranscription:{},outputAudioTranscription:{},tools:[{function_declarations:[
     {name:'search_web',description:'Search the public web for current information. Use when the owner asks to research or find information.',parameters:{type:'OBJECT',properties:{query:{type:'STRING',description:'Search query'}},required:['query']}},
     {name:'scrape_website',description:'Fetch and extract text from a public website page with SSRF and redirect protections.',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
     {name:'hunt_website',description:'Perform a passive defensive review of a public website page and save a report. Do not exploit or bypass controls.',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
@@ -86,14 +85,14 @@ export default function Voice(){
     {name:'generate_video',description:'Start a Grok Imagine video generation job. This uses paid xAI video credits. Only call when the owner explicitly asks to generate a video.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'},duration:{type:'INTEGER'},aspect_ratio:{type:'STRING'},resolution:{type:'STRING'}},required:['prompt']}},
     {name:'check_video_status',description:'Check a previously created Grok video job using its request ID and save completed video to cloud storage.',parameters:{type:'OBJECT',properties:{request_id:{type:'STRING'}},required:['request_id']}},
     {name:'execute_code',description:'Execute a short code snippet in the remote sandbox and return stdout/stderr.',parameters:{type:'OBJECT',properties:{language:{type:'STRING'},code:{type:'STRING'},stdin:{type:'STRING'}},required:['language','code']}},
-    {name:'company_group_chat',description:'Send the owner request into the same persistent AI Company shared chat. All five company agents will read the shared history, discuss sequentially, save their own replies in the shared room, and the coordinator will speak one combined reply. Use for normal questions, planning, analysis and collaboration. Do not create a background task unless the owner explicitly asks for execution.',parameters:{type:'OBJECT',properties:{message:{type:'STRING',description:'The exact owner request or question'}},required:['message']}},
+    {name:'company_group_chat',description:'Send the owner request into the same persistent AI Company shared chat. All five company agents will read the shared history, discuss sequentially, save their own replies in the shared room, and all five agents contribute independently to the same chat. Use for normal questions, planning, analysis and collaboration. Do not create a background task unless the owner explicitly asks for execution.',parameters:{type:'OBJECT',properties:{message:{type:'STRING',description:'The exact owner request or question'}},required:['message']}},
     {name:'execute_task',description:'Create and actually execute a multi-step task using the company AI agents. Use only when the owner explicitly asks you to perform work.',parameters:{type:'OBJECT',properties:{title:{type:'STRING'},description:{type:'STRING'}},required:['title','description']}}
-   ]}],systemInstruction:{parts:[{text:'You are AI Company Ultimate, a senior-level multilingual voice assistant and operating partner. Always reply in the same language and mix of languages the owner uses, including natural Hindi, Hinglish, and English code-switching. Speak clearly and naturally, keep spoken answers concise unless asked for detail, and help with advanced research, software engineering, debugging, architecture, media, video, voice, 3D, automation, and project execution. For normal questions, planning or team discussion, call company_group_chat so all five agents participate in the persistent shared room; speak one concise coordinator response rather than five overlapping voices. Use execute_task only when the owner explicitly asks you to perform background work. Ask one focused clarification only when essential. Never claim a tool action, file change, test, or deployment happened unless confirmed. If a request needs tools unavailable in this voice session, say so plainly and direct the owner to the relevant in-app workflow.'}]}}}));
+   ]}],systemInstruction:{parts:[{text:'You are AI Company Ultimate, a senior-level multilingual voice assistant and operating partner. Always reply in the same language and mix of languages the owner uses, including natural Hindi, Hinglish, and English code-switching. Speak clearly and naturally, keep spoken answers concise unless asked for detail, and help with advanced research, software engineering, debugging, architecture, media, video, voice, 3D, automation, and project execution. For normal questions, planning or team discussion, call company_group_chat so all five independent agents participate in the persistent shared room; do not act as a leader or manager, and speak naturally about the combined team findings without exposing code or raw JSON. Use execute_task only when the owner explicitly asks you to perform background work. Ask one focused clarification only when essential. Never claim a tool action, file change, test, or deployment happened unless confirmed. If a request needs tools unavailable in this voice session, say so plainly and direct the owner to the relevant in-app workflow.'}]}}}));
    };
    ws.onmessage=(event)=>{
     try{
      const message=JSON.parse(String(event.data));
-     if(message.setupComplete){ready.current=true;setStatus('Live · microphone streaming');void audioContext.resume();void audioRecorder.start().then(()=>{listeningRef.current=true;setListening(true);}).catch(error=>{setStatus(String(error));void stop();});return;}
+     if(message.setupComplete){ready.current=true;setStatus('Live · microphone streaming');void audioContext.resume();void audioRecorder.start().then(()=>{listeningRef.current=true;}).catch(error=>{setStatus(String(error));void stop();});return;}
      if(message.toolCall?.functionCalls?.length){
       void (async()=>{
        const responses=[];
@@ -120,5 +119,5 @@ export default function Voice(){
    ws.onclose=event=>{ready.current=false;void stop().then(()=>setStatus('Disconnected · '+event.code));};
   }catch(e){setStatus(e instanceof Error?e.message:String(e));await stop();}
  };
- return <Screen><Heading>AI Company Live Voice</Heading><Muted>Real-time, interruptible two-way voice with live transcription. The assistant follows your language automatically; the long-lived Gemini key stays in Supabase secrets.</Muted><Card><Text style={styles.text}>Voice: {voiceName}</Text><Text style={styles.small}>{['Aoede','Puck','Kore','Fenrir','Leda'].map(v=><Text key={v} onPress={()=>!busy&&setVoiceName(v)} style={{color:voiceName===v?palette.accent:palette.text}}>  {v}  </Text>)}</Text><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End live session':'Start live voice'}</Text></Pressable>{busy?<><Pressable style={styles.button} onPress={toggleListening}><Text style={styles.buttonText}>{listening?'Pause microphone':'Resume microphone'}</Text></Pressable><Pressable style={styles.button} onPress={toggleSpeech}><Text style={styles.buttonText}>{speechMuted?'Resume assistant speech':'Stop assistant speech'}</Text></Pressable><Text style={styles.small}>Pausing the microphone keeps the live session open. Stopping speech mutes playback only; your task and connection continue. Speak while listening is active to interrupt the assistant.</Text></>:null}<Text style={styles.small}>PCM 16 kHz mono input · PCM 24 kHz output · live WebSocket</Text></Card><Card><Text style={styles.text}>Live transcript</Text><ScrollView style={{maxHeight:300}}><Text selectable style={styles.text}>{transcript||'Conversation transcript will appear here.'}</Text></ScrollView></Card></Screen>;
+ return <Screen><Heading>AI Company Voice</Heading><Muted>One live voice control for your shared AI team. Speak naturally; the five agents use the same company chat and available tools.</Muted><Card><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End voice':'🎙 Start voice'}</Text></Pressable><Text style={styles.small}>Live transcription · interruptible speech · Gemini Live WebSocket</Text></Card><Card><Text style={styles.text}>Conversation</Text><ScrollView style={{maxHeight:300}}><Text selectable style={styles.text}>{transcript||'Your voice conversation will appear here.'}</Text></ScrollView></Card></Screen>;
 }

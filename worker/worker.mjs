@@ -4,11 +4,11 @@ const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
 if(!url||!key)throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required');
 const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
 const providers=[
- {name:'groq',key:'AI_KEY_1',url:'https://api.groq.com/openai/v1/chat/completions',model:process.env.GROQ_MODEL||'llama-3.3-70b-versatile'},
+ {name:'grok',key:'AI_KEY_1',url:'https://api.x.ai/v1/chat/completions',model:process.env.GROK_MODEL||'grok-4.7'},
  {name:'openrouter',key:'AI_KEY_2',url:'https://openrouter.ai/api/v1/chat/completions',model:process.env.OPENROUTER_MODEL||'openai/gpt-4o-mini'},
- {name:'gemini',key:'AI_KEY_3',url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:process.env.GEMINI_MODEL||'gemini-2.0-flash'},
- {name:'claude',key:'AI_KEY_4',url:process.env.AI_PROVIDER_4_URL||'https://api.anthropic.com/v1/messages',model:process.env.AI_PROVIDER_4_MODEL||'claude-3-5-sonnet-latest'},
- {name:'provider5',key:'AI_KEY_5',url:process.env.AI_PROVIDER_5_URL||'https://api.deepseek.com/chat/completions',model:process.env.AI_PROVIDER_5_MODEL||'deepseek-chat'}
+ {name:'gemini',key:'AI_KEY_3',url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:process.env.GEMINI_MODEL||'gemini-3.8-flash'},
+ {name:'claude',key:'AI_KEY_4',url:'https://api.anthropic.com/v1/messages',model:process.env.CLAUDE_MODEL||'claude-opus-5-5'},
+ {name:'nvidia',key:'AI_KEY_5',url:'https://integrate.api.nvidia.com/v1/chat/completions',model:process.env.NVIDIA_MODEL||'nvidia/nemotron-3.5-super-vl-120b-a12b'}
 ];
 async function ask(messages){
  const errors=[];

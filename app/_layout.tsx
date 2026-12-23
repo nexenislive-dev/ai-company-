@@ -4,11 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator,View,Text,Pressable } from 'react-native';
 import { palette } from '../lib/ui';
 import { supabase } from '../lib/supabase';
-const tabs = [
-  ['index','Chat','chatbubbles'],['voice','Voice','mic'],
-  ['files','Files','folder'],['media','Media','videocam'],
-  ['blender','Blender','cube'],['scraper','Web','globe'],['bug-hunter','Bug Hunt','bug']
-] as const;
+const tabs = [['index','Chat','chatbubbles']] as const;
 export default function Layout() {
  const [ready,setReady]=useState(false),[authError,setAuthError]=useState('');
  useEffect(()=>{
