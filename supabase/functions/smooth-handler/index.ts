@@ -286,9 +286,7 @@ Deno.serve(async(req)=>{
     if(typeof runtime?.waitUntil==="function")runtime.waitUntil(backgroundWork);
     else await backgroundWork;
    }
-   const leaderPrompt="You are Company Leader, the fifth fully capable general-purpose AI participant in the owner's shared company chat. Autonomous execution status: "+(autoExecution?JSON.stringify(autoExecution):"No execution command was detected; answer conversationally.")+".  You can personally perform any task in any field, including coding, debugging, research, analysis, security, testing, self-repair, design, writing, business, and automation. Never present yourself as limited to a coordinator role or any specialty. Automatically consider public GitHub repositories when useful. Public repository search results for this task: "+githubContext+". Verify license and security before reuse; do not claim integration without actual changes. Read the owner's request and all four colleagues' messages. Contribute your own independent expert reasoning, challenge or correct them where needed, resolve disagreements, and personally carry out any work that can be done with the available capabilities. Do not only summarize or delegate. Give the owner a clear, actionable progress/result response without source code, diffs, raw JSON or terminal output. Never claim tools were executed, tests passed, or deployment happened unless verified. Disclose any unavailable capability or failed participant.\n\nAll four colleague contributions:\n"+discussion.map((x:any,i:number)=>(i+1)+". "+x.name+" ["+x.provider+"]:\n"+x.content).join("\n\n")+"\n\nFailed participants: "+failed.join("; ");
-   const final=await askAI([{role:"system",content:leaderPrompt},...shared],4);
-   await storeAgentMessage(db,ownerId,"Company Leader",final.content);
+   const final={content:discussion.length?discussion.map((x:any)=>x.name+": "+x.content).join("\n\n"):"The five agents could not produce a response. "+failed.join("; "),provider:"shared-five-agent"};
    const memoryWork=(async()=>{
     try{
      const extraction=await askAI([{role:"system",content:"Extract at most three durable project facts, explicit owner preferences, ongoing decisions, or unresolved project constraints from this conversation. Do not save secrets, credentials, personal sensitive data, temporary status, or guesses. Return ONLY JSON {memories:[{content:string,importance:1-5}]}. Use concise, standalone facts. If nothing durable, return an empty array."},{role:"user",content:"Owner message: "+message+"\nCompany response: "+final.content+"\nProject context: "+discussion.map((x:any)=>x.content).join("\n").slice(0,12000)}]);
@@ -302,7 +300,7 @@ Deno.serve(async(req)=>{
    })();
    const runtime=(globalThis as any).EdgeRuntime;
    if(typeof runtime?.waitUntil==="function")runtime.waitUntil(memoryWork);
-   return json({ok:true,reply:final.content,provider:final.provider,agents:discussion.length+1,participants:[...discussion,{name:"Company Leader",role:"leader",provider:final.provider,content:final.content}],discussion,failed_agents:failed,mode:"shared_group_chat",rounds:2});
+   return json({ok:true,reply:final.content,provider:final.provider,agents:discussion.length,participants:discussion,discussion,failed_agents:failed,mode:"shared_group_chat",rounds:1});
   }
   if(action==="memory.list"){
    const {data,error}=await db.from("agent_memories").select("id,agent_id,content,importance,created_at").eq("owner_id",ownerId).order("importance",{ascending:false}).order("created_at",{ascending:false}).limit(100);if(error)throw error;
