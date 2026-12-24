@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {router} from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import {Alert,Text,TextInput,Pressable,ActivityIndicator,View,ScrollView,KeyboardAvoidingView,Platform,NativeModules,PermissionsAndroid,AppState} from 'react-native';
 import {Screen} from '../components/Screen';
@@ -79,6 +80,17 @@ export default function Chat(){
    if(picked.canceled)return;
    const file=picked.assets[0];
    if(file.size&&file.size>50*1024*1024)throw new Error('File exceeds the 50MB upload limit.');
+   setAttachment(file);setAttachmentStatus(file.name+' ready to upload');
+  }catch(e){setErr(errorText(e));}
+ };
+ const chooseGallery=async()=>{
+  try{
+   const picked=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images','videos'] as any,allowsMultipleSelection:false,quality:0.8});
+   if(picked.canceled||!picked.assets?.[0])return;
+   const asset=picked.assets[0];
+   const name=asset.fileName??('phone-media-'+Date.now()+(asset.type==='video'?'.mp4':'.jpg'));
+   const file={uri:asset.uri,name,size:asset.fileSize??undefined,mimeType:asset.mimeType??(asset.type==='video'?'video/mp4':'image/jpeg')} as DocumentPicker.DocumentPickerAsset;
+   if(file.size&&file.size>50*1024*1024)throw new Error('Media exceeds the 50MB upload limit.');
    setAttachment(file);setAttachmentStatus(file.name+' ready to upload');
   }catch(e){setErr(errorText(e));}
  };
@@ -239,12 +251,8 @@ export default function Chat(){
   <View style={{paddingBottom:10,borderBottomWidth:1,borderBottomColor:palette.line,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
    <View><Text style={{color:palette.text,fontSize:23,fontWeight:'800'}}>AI Company</Text>
    <Text style={{color:palette.muted,fontSize:12}}>One shared chat · five equal AI teammates</Text></View>
-   <Pressable accessibilityLabel="Start live voice" onPress={()=>router.push('/voice')} style={{backgroundColor:palette.accent,borderRadius:24,width:48,height:48,alignItems:'center',justifyContent:'center'}}><Text style={{color:'#fff',fontSize:22}}>🎙</Text></Pressable>
   </View>
   <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>You + five independent AI teammates · one shared conversation</Text>
-  {Platform.OS==='android'?<View style={{backgroundColor:palette.panel,borderColor:palette.line,borderWidth:1,borderRadius:13,paddingHorizontal:11,paddingVertical:8,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}><View style={{flex:1}}><Text style={{color:palette.text,fontWeight:'800',fontSize:12}}>Hello Jarvis · {wakeEnabled?'Listening':'Off'}</Text><Text style={{color:palette.muted,fontSize:10}}>When enabled, Android shows a persistent microphone notification. Saying “Hello Jarvis” opens voice chat.</Text></View><Pressable disabled={wakeBusy} onPress={()=>void toggleWakeWord()} style={{backgroundColor:wakeEnabled?palette.red:palette.accent,paddingHorizontal:12,paddingVertical:9,borderRadius:10,opacity:wakeBusy?0.5:1}}><Text style={{color:'#fff',fontWeight:'800',fontSize:11}}>{wakeBusy?'Wait…':wakeEnabled?'Stop':'Enable'}</Text></Pressable></View>:null}
-  {Platform.OS==='android'?<View style={{backgroundColor:palette.panel,borderColor:palette.line,borderWidth:1,borderRadius:13,paddingHorizontal:11,paddingVertical:8,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}><View style={{flex:1}}><Text style={{color:palette.text,fontWeight:'800',fontSize:12}}>Phone control · {accessibilityEnabled?'Enabled':'Needs setup'}</Text><Text style={{color:palette.muted,fontSize:10}}>Optional Android Accessibility access. You must enable AI Company manually in Settings; text-based taps block sensitive confirmation labels.</Text></View><Pressable onPress={()=>NativeModules.JarvisWake?.openAccessibilitySettings?.()} style={{backgroundColor:palette.panel2,paddingHorizontal:12,paddingVertical:9,borderRadius:10}}><Text style={{color:palette.text,fontWeight:'800',fontSize:11}}>Set up</Text></Pressable></View>:null}
-  <View style={{backgroundColor:palette.panel,borderColor:palette.line,borderWidth:1,borderRadius:13,paddingHorizontal:11,paddingVertical:8,gap:7}}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:palette.text,fontWeight:'800',fontSize:12}}>Five AI providers · live connection test</Text><Pressable disabled={providerBusy} onPress={()=>void checkProviders()} style={{backgroundColor:palette.accent,paddingHorizontal:12,paddingVertical:8,borderRadius:9,opacity:providerBusy?0.5:1}}><Text style={{color:'#fff',fontWeight:'800',fontSize:11}}>{providerBusy?'Testing…':'Test all five'}</Text></Pressable></View>{providerReport.map((line,i)=><Text key={i} style={{color:line.includes('FAILED')?palette.red:palette.muted,fontSize:11}}>{line}</Text>)}</View>
   <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={{gap:12,paddingVertical:8}} keyboardShouldPersistTaps="handled" onContentSizeChange={()=>scrollRef.current?.scrollToEnd({animated:true})}>
   {visible.length===0&&!chatBusy&&!repairBusy?<View style={{minHeight:300,justifyContent:'center',alignItems:'center',paddingHorizontal:18}}>
    <Text style={{fontSize:30,fontWeight:'800',color:palette.text,textAlign:'center'}}>What can we build today?</Text>
@@ -261,35 +269,17 @@ export default function Chat(){
   {chatBusy||repairBusy?<View style={{backgroundColor:palette.panel,borderRadius:14,padding:14,flexDirection:'row',alignItems:'center',gap:10}}><ActivityIndicator color={palette.accent}/><Text style={{color:palette.muted,flex:1}}>{repairBusy?'Self Repair is working…':'AI Company is replying…'}</Text></View>:null}
   </ScrollView>
   {err?<Text style={{color:palette.red}}>{err}</Text>:null}
-  {apkAuditJobId?<View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:14,padding:11,gap:7}}><Text style={{color:palette.text,fontWeight:'800'}}>APK emulator test · {apkAuditStatus||'queued'}</Text><Text style={{color:palette.muted,fontSize:11}}>Job {apkAuditJobId}</Text>{apkAuditReport?<Text style={{color:palette.text,fontSize:12}}>{apkAuditReport}</Text>:null}<Pressable disabled={apkAuditBusy} onPress={()=>void checkApkAudit()} style={{backgroundColor:palette.panel2,padding:10,borderRadius:10,alignItems:'center'}}><Text style={{color:palette.text,fontWeight:'700'}}>{apkAuditBusy?'Checking…':'Check emulator result'}</Text></Pressable></View>:null}
-  {repairMode?<View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:18,padding:12,gap:9}}>
-   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-    <Text style={{color:palette.text,fontWeight:'800',fontSize:15}}>Self Repair · same chat</Text>
-    <Pressable onPress={()=>setRepairMode(false)}><Text style={{color:palette.accent,fontWeight:'700'}}>Close</Text></Pressable>
-   </View>
-   <TextInput value={repairPath} onChangeText={setRepairPath} placeholder="Project file path (e.g. app/index.tsx)" placeholderTextColor={palette.muted} autoCapitalize="none" style={{color:palette.text,borderWidth:1,borderColor:palette.line,borderRadius:10,padding:10}}/>
-   <TextInput value={repairError} onChangeText={setRepairError} placeholder="Paste the error / failing test output" placeholderTextColor={palette.muted} multiline style={{color:palette.text,minHeight:65,borderWidth:1,borderColor:palette.line,borderRadius:10,padding:10,textAlignVertical:'top'}}/>
-   <TextInput value={repairCode} onChangeText={setRepairCode} placeholder="Paste the complete current file source" placeholderTextColor={palette.muted} multiline style={{color:palette.text,minHeight:110,maxHeight:190,borderWidth:1,borderColor:palette.line,borderRadius:10,padding:10,textAlignVertical:'top',fontFamily:Platform.OS==='ios'?'Menlo':'monospace',fontSize:11}}/>
-   <Pressable disabled={repairBusy||!repairPath.trim()||!repairError.trim()||!repairCode.trim()} onPress={()=>void repair()} style={{backgroundColor:palette.accent,padding:12,borderRadius:12,alignItems:'center',opacity:repairBusy?0.5:1}}>
-    <Text style={{color:'#fff',fontWeight:'800'}}>{repairBusy?'Repairing and reviewing…':'Analyze, patch and create review PR'}</Text>
-   </Pressable>
-   {repairPrNumber?<View style={{gap:7}}>
-    <Text style={{color:palette.muted,fontSize:12}}>Self Repair PR #{repairPrNumber} · {repairCi||'CI not checked yet'}</Text>
-    {repairCiDetails.map((item,i)=><Text key={i} style={{color:palette.muted,fontSize:11}}>{item}</Text>)}
-    <View style={{flexDirection:'row',gap:8}}>
-     <Pressable disabled={repairCiBusy} onPress={()=>void checkRepairCi()} style={{flex:1,backgroundColor:palette.panel2,padding:10,borderRadius:10,alignItems:'center'}}><Text style={{color:palette.text,fontWeight:'700'}}>{repairCiBusy?'Checking…':'Check GitHub CI'}</Text></Pressable>
-     <Pressable disabled={repairCiBusy||!repairCi.startsWith('passed')} onPress={mergeRepair} style={{flex:1,backgroundColor:repairCi.startsWith('passed')?palette.accent:palette.panel2,padding:10,borderRadius:10,alignItems:'center',opacity:repairCi.startsWith('passed')?1:0.5}}><Text style={{color:'#fff',fontWeight:'700'}}>Owner approve & merge</Text></Pressable>
-    </View>
-   </View>:null}
-  </View>:null}
   <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>
 
    {attachment?<Text style={{color:palette.text,fontSize:12}}>{attachment.name} · {attachment.size?Math.round(attachment.size/1024)+' KB':'size unknown'} <Text onPress={()=>{setAttachment(null);setAttachmentStatus('');}} style={{color:palette.red}}> Remove</Text></Text>:null}\n   {attachmentStatus?<Text style={{color:palette.muted,fontSize:11}}>{attachmentStatus}</Text>:null}
    <TextInput value={input} onChangeText={setInput} placeholder="Message AI Company…" placeholderTextColor={palette.muted} multiline style={{color:palette.text,minHeight:54,maxHeight:150,paddingHorizontal:8,paddingTop:8,textAlignVertical:'top',fontSize:16}}/>
-   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
-    <Pressable onPress={()=>setRepairMode(v=>!v)} disabled={chatBusy||repairBusy} style={{backgroundColor:repairMode?palette.accent:palette.panel2,borderRadius:16,paddingHorizontal:14,paddingVertical:10}}><Text style={{color:'#fff',fontWeight:'700'}}>🛠 Self Repair</Text></Pressable>
+   <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+    <Pressable accessibilityLabel="Attach a file" onPress={chooseAttachment} disabled={chatBusy} style={{backgroundColor:palette.panel2,borderRadius:18,width:42,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.text,fontSize:21}}>＋</Text></Pressable>
+    <Pressable accessibilityLabel="Attach a photo or video" onPress={chooseGallery} disabled={chatBusy} style={{backgroundColor:palette.panel2,borderRadius:18,width:42,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.text,fontSize:19}}>▧</Text></Pressable>
+    <Pressable accessibilityLabel="Start voice chat" onPress={()=>router.push('/voice')} disabled={chatBusy} style={{backgroundColor:palette.panel2,borderRadius:18,width:42,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.text,fontSize:19}}>🎙</Text></Pressable>
+    <View style={{flex:1}}/>
     <Pressable onPress={send} disabled={chatBusy||(!input.trim()&&!attachment)} style={{backgroundColor:palette.accent,borderRadius:18,paddingHorizontal:22,paddingVertical:11,opacity:chatBusy?0.5:1}}>
-     <Text style={{color:'#fff',fontWeight:'800'}}>{chatBusy?'Sending…':'Send'}</Text>
+     <Text style={{color:'#fff',fontWeight:'800'}}>{chatBusy?'Working…':'Send'}</Text>
     </Pressable>
    </View>
   </View>
