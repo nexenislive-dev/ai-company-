@@ -120,10 +120,16 @@ jobs:
           disable-animations: true
           script: |
             adb install artifacts/AI-Company-Ultimate.apk
+            adb logcat -c
             adb shell monkey -p com.nexenislive.aicompanyultimate 1
-            sleep 20
+            sleep 25
             test -n "$(adb shell pidof com.nexenislive.aicompanyultimate)"
             adb shell pm grant com.nexenislive.aicompanyultimate android.permission.RECORD_AUDIO
             adb shell pm grant com.nexenislive.aicompanyultimate android.permission.POST_NOTIFICATIONS || true
-            adb logcat -d -s AndroidRuntime:E > /tmp/android-runtime.log
-            ! grep -q "FATAL EXCEPTION" /tmp/android-runtime.log
+            adb logcat -d -v threadtime AndroidRuntime:E ReactNativeJS:E ExpoModulesCore:E > /tmp/android-runtime.log
+            if grep -q "FATAL EXCEPTION" /tmp/android-runtime.log; then
+              echo "::error::Android app crashed after launch. Full fatal stack trace follows."
+              cat /tmp/android-runtime.log
+              exit 1
+            fi
+            echo "Android app remained alive for 25 seconds with no fatal native exception."
