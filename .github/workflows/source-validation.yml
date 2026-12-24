@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
 concurrency:
-  group: source-validation-v2-${{ github.ref }}
+  group: source-validation-v2-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   app:
@@ -26,6 +26,7 @@ jobs:
         run: node --check plugins/withJarvisWakeService.js
   edge-function:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
