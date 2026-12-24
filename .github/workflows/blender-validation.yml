@@ -24,12 +24,14 @@ jobs:
         run: docker build -t ai-company-blender-worker ./blender-worker
       - name: Install FFmpeg for MP4 verification
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Verify FFmpeg is present inside the worker image
+        run: docker run --rm --entrypoint /bin/sh ai-company-blender-worker -lc 'command -v ffmpeg && ffmpeg -version | head -n 1'
       - name: Run a real two-segment Blender animation and FFmpeg join test
         run: |
           cat > /tmp/ai-company-scene-plan.json <<'JSON'
           {"title":"CI Blender animated test","duration_seconds":2,"fps":24,"objects":[{"type":"cube","name":"Moving CI cube","location":[0,0,0],"scale":[1,1,1],"rotation":[0,0,0],"color":[0.2,0.5,0.9,1],"motion":{"start_location":[-1,0,0],"end_location":[1,0,0],"start_rotation":[0,0,0],"end_rotation":[0,0,360],"start_scale":[1,1,1],"end_scale":[1.5,1.5,1.5]}},{"type":"plane","name":"Ground","location":[0,0,-1],"scale":[5,5,1],"rotation":[0,0,0],"color":[0.12,0.12,0.16,1]}]}
           JSON
-          docker run --rm -e AI_COMPANY_RENDER_TEST=1 -e AI_COMPANY_RENDER_TEST_SEGMENTS=1 --entrypoint blender -v "$PWD/blender-worker:/src:ro" -v "/tmp:/tmp" ai-company-blender-worker --background --factory-startup --python /src/scene_from_plan.py -- --plan-file /tmp/ai-company-scene-plan.json --output /tmp/ai-company-scene-test.mp4
+          docker run --rm -e PATH=/usr/bin:/bin:/usr/local/bin -e AI_COMPANY_RENDER_TEST=1 -e AI_COMPANY_RENDER_TEST_SEGMENTS=1 --entrypoint blender -v "$PWD/blender-worker:/src:ro" -v "/tmp:/tmp" ai-company-blender-worker --background --factory-startup --python /src/scene_from_plan.py -- --plan-file /tmp/ai-company-scene-plan.json --output /tmp/ai-company-scene-test.mp4
           test -s /tmp/ai-company-scene-test.mp4
           test "$(stat -c%s /tmp/ai-company-scene-test.mp4)" -gt 1024
           ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 /tmp/ai-company-scene-test.mp4 | awk '$1 >= 1 { ok=1 } END { exit !ok }'
