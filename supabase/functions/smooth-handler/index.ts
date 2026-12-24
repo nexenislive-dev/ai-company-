@@ -508,7 +508,7 @@ Deno.serve(async(req)=>{
        for(const file of result.files){
         const path=String(file.path??"").replace(/\\/g,"/");
         const blob=await githubWrite(api+"/git/blobs",gh,"POST",{content:String(file.content??""),encoding:"utf-8"});
-        treeItems.push({path,mode:"100644",type:"blob",sha:blob.sha});
+        treeItems.push({path:"generated-projects/"+taskId+"/"+path,mode:"100644",type:"blob",sha:blob.sha});
        }
        const tree=await githubWrite(api+"/git/trees",gh,"POST",{base_tree:parent.tree.sha,tree:treeItems});
        const commit=await githubWrite(api+"/git/commits",gh,"POST",{message:"AI Company task: "+String(task.title).slice(0,100),tree:tree.sha,parents:[parentSha]});
@@ -534,9 +534,8 @@ Deno.serve(async(req)=>{
        const {data:jobRecord,error:jobRecordError}=await db.from("company_artifacts").insert({owner_id:ownerId,task_id:taskId,name:jobName,kind:"apk_build_job",storage_path:outputPath,mime_type:"application/vnd.android.package-archive",size_bytes:0}).select().single();
        if(jobRecordError)throw jobRecordError;
        try{
-        const {data:sourceLink,error:sourceLinkError}=await db.storage.from("company-files").createSignedUrl(sourceArchivePath,3600);if(sourceLinkError)throw sourceLinkError;
-        const {data:upload,error:uploadError}=await db.storage.from("company-files").createSignedUploadUrl(outputPath);if(uploadError||!upload?.token)throw uploadError??new Error("Could not create one-time APK upload token");
-        const dispatch=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/project-apk-build.yml/dispatches",{method:"POST",headers:{"Authorization":"Bearer "+gh,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"AI-Company-Ultimate"},body:JSON.stringify({ref:"main",inputs:{owner_id:ownerId,job_id:jobId,source_url:sourceLink.signedUrl,output_path:outputPath,upload_token:upload.token}}),signal:AbortSignal.timeout(20000)});
+        if(!githubPullRequest?.head?.ref)throw new Error("Generated source was saved, but GitHub did not create a source branch for the APK runner.");
+        const dispatch=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/project-apk-build.yml/dispatches",{method:"POST",headers:{"Authorization":"Bearer "+gh,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"AI-Company-Ultimate"},body:JSON.stringify({ref:"main",inputs:{owner_id:ownerId,job_id:jobId,source_branch:String(githubPullRequest.head.ref),project_path:"generated-projects/"+taskId}}),signal:AbortSignal.timeout(20000)});
         if(!dispatch.ok)throw new Error("GitHub could not queue generated Android APK build: "+(await dispatch.text()).slice(0,400));
         apkBuild={job_id:jobId,status:"queued",storage_path:outputPath,artifact:jobRecord,workflow:"project-apk-build.yml"};
        }catch(e){
