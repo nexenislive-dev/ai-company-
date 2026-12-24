@@ -399,6 +399,13 @@ Deno.serve(async(req)=>{
       await db.from("tasks").update({status:taskStatus,result:taskResult,updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
       if(!automaticRepair?.pull_request)await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Background task could not be completed: "+reason);
      }
+      const {data:taskState}=await db.from("tasks").select("status,result").eq("id",task.id).eq("owner_id",ownerId).maybeSingle();
+      if(taskState){
+       let resultText=String(taskState.result??"").slice(0,5000);
+       try{const parsed=JSON.parse(resultText);const parts:string[]=[];if(parsed.summary)parts.push(String(parsed.summary));if(parsed.error)parts.push("Issue: "+String(parsed.error));if(parsed.url)parts.push("Output: "+String(parsed.url));if(parsed.run_url)parts.push("Build report: "+String(parsed.run_url));if(parsed.status)parts.push("Status: "+String(parsed.status));if(parts.length)resultText=parts.join("\n");}catch{}
+       const statusText=taskState.status==="completed"?"Task completed.":taskState.status==="failed"?"Task could not be completed.":"Task is still running in the background."; 
+       await storeAgentMessage(db,ownerId,"AI Company",statusText+" "+resultText);
+      }
     })();
     const runtime=(globalThis as any).EdgeRuntime;
     if(typeof runtime?.waitUntil==="function")runtime.waitUntil(backgroundWork);
