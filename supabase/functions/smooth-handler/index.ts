@@ -247,8 +247,8 @@ Deno.serve(async(req)=>{
    const previous3DVideoRequest=(history??[]).some((m:any)=>m.kind==="user"&&String(m.content??"").trim()!==message&&/\b(?:3d\s+video|3d\s+animation|blender)\b/i.test(String(m.content??"")));
    const creativeFollowup=previous3DVideoRequest&&message.trim().length>=12;
     const apkStatusIntent=/(?:\bapk\b.*\b(?:status|check|ready|download|link)\b|\b(?:status|check)\b.*\bapk\b)/i.test(message);
-   const videoStatusIntent=/(?:\\bvideo\\b.*\\b(?:status|check|ready|play|download)\\b|\\b(?:status|check)\\b.*\\bvideo\\b)/i.test(message);
-   const previousLtxJobId=(history??[]).slice().reverse().map((m:any)=>String(m.content??"").match(/LTX open-weight video generation queued[\\s\\S]{0,160}?Request ID:\\s*([0-9a-f-]{36})/i)?.[1]).find(Boolean)??null;
+   const videoStatusIntent=/(?:\bvideo\b.*\b(?:status|check|ready|play|download)\b|\b(?:status|check)\b.*\bvideo\b)/i.test(message);
+   const previousLtxJobId=(history??[]).slice().reverse().map((m:any)=>String(m.content??"").match(/LTX open-weight video generation queued[\s\S]{0,160}?Request ID:\s*([0-9a-f-]{36})/i)?.[1]).find(Boolean)??null;
    const executionIntent=apkStatusIntent||videoStatusIntent||(!bareCreativeRequest&&(message.startsWith("/do ")||creativeFollowup||/(?:\b(?:go ahead|do this|make it|fix it|create it|implement it|run it|test it|deploy it|add it|remove it|generate it|scan it|audit it|hunt it|scrape it|open it|inspect it|repair it|write it|modify it|update it)\b|\b(?:build|fix|create|implement|run|test|deploy|add|remove|generate|scan|audit|hunt|scrape|open|inspect|repair|write|modify|update|render|install)\b|\b(?:kar|karo|karna|karde|kar de|bana|banao|bana do|thik kar|jod do|add kar|dekh le|khol do)\b)/i.test(message)));
    if(executionIntent){
     const {data:task,error:taskError}=await db.from("tasks").insert({owner_id:ownerId,title:message.slice(0,100),description:message,status:"queued"}).select().single();
