@@ -369,7 +369,7 @@ Deno.serve(async(req)=>{
       const reason=String(e instanceof Error?e.message:e).slice(0,5000);
       let automaticRepair:any=null;
       const repairableFailure=/(?:typescript|\\bts\\d{3,4}\\b|syntaxerror|cannot find module|module not found|compilation failed|compile failed|gradle build failed|build failed|test suite failed|tests? failed|referenceerror|typeerror|traceback)/i.test(reason);
-      const pathMatch=reason.match(/((?:app|components|lib)\\/[A-Za-z0-9_./-]+\\.(?:ts|tsx|js|jsx))(?:[:(]\\d+)?/i);
+      const pathMatch=reason.match(/((?:app|components|lib)\/[A-Za-z0-9_./-]+\.(?:ts|tsx|js|jsx))(?:[:(]\d+)?/i);
       const repairPath=pathMatch?.[1]??"";
       if(repairableFailure&&repairPath&&!repairPath.split("/").some((part:string)=>part===".."||part===".")){
        try{
