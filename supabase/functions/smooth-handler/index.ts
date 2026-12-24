@@ -723,7 +723,7 @@ Deno.serve(async(req)=>{
   }
   if(action==="voice.token"){
    const key=Deno.env.get("AI_KEY_3");if(!key)return json({ok:false,error:"AI_KEY_3 Gemini key is missing"},503);
-   const now=Date.now(),model=Deno.env.get("GEMINI_LIVE_MODEL")??"gemini-2.5-flash-native-audio-preview-12-2025";
+   const now=Date.now(),model=Deno.env.get("GEMINI_LIVE_MODEL")??"gemini-live-1";
    const modelName=model.startsWith("models/")?model:"models/"+model;
    const response=await fetch("https://generativelanguage.googleapis.com/v1alpha/authTokens",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({uses:1,expireTime:new Date(now+30*60*1000).toISOString(),newSessionExpireTime:new Date(now+60*1000).toISOString(),liveConnectConstraints:{model:modelName,config:{generationConfig:{responseModalities:["AUDIO"]},inputAudioTranscription:{},outputAudioTranscription:{}}}}),signal:AbortSignal.timeout(20000)});
    const result=await response.json();if(!response.ok)return json({ok:false,error:"Gemini Live token provisioning failed",details:result.error?.message??"Provider error"},502);
