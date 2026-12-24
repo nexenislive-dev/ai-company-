@@ -116,9 +116,9 @@ function pcm16Base64(samples:Float32Array){
 }
 export default function Voice({inline=false,onClose}:{inline?:boolean;onClose?:()=>void}){
  const [status,setStatus]=useState('Disconnected'),[transcript,setTranscript]=useState(''),[busy,setBusy]=useState(false);
- const socket=useRef<WebSocket|null>(null),recorder=useRef<AudioRecorder|null>(null),context=useRef<AudioContext|null>(null),queue=useRef<any>(null),ready=useRef(false),playing=useRef(false),mutedRef=useRef(false),listeningRef=useRef(false),decodeChain=useRef(Promise.resolve());
+ const socket=useRef<WebSocket|null>(null),recorder=useRef<AudioRecorder|null>(null),context=useRef<AudioContext|null>(null),queue=useRef<any>(null),ready=useRef(false),playing=useRef(false),mutedRef=useRef(false),listeningRef=useRef(false),playbackEpoch=useRef(0),decodeChain=useRef(Promise.resolve());
  const stop=async()=>{
-  ready.current=false;listeningRef.current=false;mutedRef.current=false;
+  ready.current=false;listeningRef.current=false;mutedRef.current=false;playbackEpoch.current++;playing.current=false;
   try{recorder.current?.clearOnAudioReady();if(recorder.current?.isRecording())await recorder.current.stop();}catch{}
   try{if(socket.current&&socket.current.readyState===WebSocket.OPEN)socket.current.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}));socket.current?.close();}catch{}
   socket.current=null;
@@ -185,19 +185,19 @@ export default function Voice({inline=false,onClose}:{inline?:boolean;onClose?:(
       })();
      }
      const content=message.serverContent;
-     if(content?.interrupted){queue.current?.clearBuffers();return;}
+     if(content?.interrupted){playbackEpoch.current++;queue.current?.clearBuffers();return;}
      if(content?.inputTranscription?.text)setTranscript(v=>v+'\nYou: '+content.inputTranscription.text);
      if(content?.outputTranscription?.text)setTranscript(v=>v+'\nAI: '+content.outputTranscription.text);
      for(const part of content?.modelTurn?.parts??[]){
       const audio=part.inlineData??part.inline_data;
       if(audio?.data){
-       decodeChain.current=decodeChain.current.then(async()=>{const rate=Number((audio.mimeType??audio.mime_type??'').match(/rate=(\d+)/)?.[1]??24000);const buffer=await audioContext.decodePCMInBase64(audio.data,rate,1);if(!mutedRef.current){queue.current?.enqueueBuffer(buffer);if(!playing.current){queue.current?.start();playing.current=true;}}});
+       const epoch=playbackEpoch.current;decodeChain.current=decodeChain.current.then(async()=>{const rate=Number((audio.mimeType??audio.mime_type??'').match(/rate=(\d+)/)?.[1]??24000);const buffer=await audioContext.decodePCMInBase64(audio.data,rate,1);if(epoch===playbackEpoch.current&&!mutedRef.current&&ws.readyState===WebSocket.OPEN){queue.current?.enqueueBuffer(buffer);if(!playing.current){queue.current?.start();playing.current=true;}}});
       }
      }
     }catch(e){setTranscript(v=>v+'\n[Message parse error] '+String(e));}
    };
    ws.onerror=()=>{setStatus('Gemini Live connection error');};
-   ws.onclose=event=>{ready.current=false;void stop().then(()=>setStatus('Disconnected · '+event.code));};
+   ws.onclose=event=>{if(socket.current!==ws)return;ready.current=false;socket.current=null;void stop().then(()=>setStatus('Disconnected · '+event.code));};
   }catch(e){setStatus(e instanceof Error?e.message:String(e));await stop();}
  };
  useEffect(()=>{void start();},[]);
