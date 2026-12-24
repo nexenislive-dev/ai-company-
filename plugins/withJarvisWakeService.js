@@ -36,6 +36,18 @@ module.exports = function withJarvisWakeService(config) {
         'android:exported': 'false'
       }});
     }
+    app.service = app.service || [];
+    if (!app.service.some(item => item.$?.['android:name'] === '.CompanyAccessibilityService')) {
+      app.service.push({
+        $: {
+          'android:name': '.CompanyAccessibilityService',
+          'android:permission': 'android.permission.BIND_ACCESSIBILITY_SERVICE',
+          'android:exported': 'true'
+        },
+        'intent-filter': [{ action: [{ $: { 'android:name': 'android.accessibilityservice.AccessibilityService' } }] }],
+        'meta-data': [{ $: { 'android:name': 'android.accessibilityservice', 'android:resource': '@xml/company_accessibility_service_config' } }]
+      });
+    }
     return mod;
   });
 
@@ -52,11 +64,18 @@ module.exports = function withJarvisWakeService(config) {
     const source = path.join(mod.modRequest.projectRoot, 'native', 'android');
     const target = path.join(mod.modRequest.platformProjectRoot, 'app', 'src', 'main', 'java', 'com', 'nexenislive', 'aicompanyultimate');
     fs.mkdirSync(target, { recursive: true });
-    for (const name of ['JarvisWakeModule.java', 'JarvisWakePackage.java', 'JarvisWakeService.java', 'JarvisWakeStopReceiver.java']) {
+    for (const name of ['JarvisWakeModule.java', 'JarvisWakePackage.java', 'JarvisWakeService.java', 'JarvisWakeStopReceiver.java', 'CompanyAccessibilityService.java']) {
       const from = path.join(source, name);
-      if (!fs.existsSync(from)) throw new Error('Missing native wake-word source: ' + from);
+      if (!fs.existsSync(from)) throw new Error('Missing native Android source: ' + from);
       fs.copyFileSync(from, path.join(target, name));
     }
+    const resRoot = path.join(mod.modRequest.platformProjectRoot, 'app', 'src', 'main', 'res');
+    const xmlDir = path.join(resRoot, 'xml');
+    const valuesDir = path.join(resRoot, 'values');
+    fs.mkdirSync(xmlDir, { recursive: true });
+    fs.mkdirSync(valuesDir, { recursive: true });
+    fs.copyFileSync(path.join(source, 'company_accessibility_service_config.xml'), path.join(xmlDir, 'company_accessibility_service_config.xml'));
+    fs.copyFileSync(path.join(source, 'company_accessibility_strings.xml'), path.join(valuesDir, 'company_accessibility_strings.xml'));
     return mod;
   }]);
   return config;
