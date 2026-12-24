@@ -1,4 +1,4 @@
-import argparse, json, math, os, sys, subprocess
+import argparse, json, math, os, sys, subprocess, shutil
 from pathlib import Path
 import bpy
 from mathutils import Vector
@@ -113,8 +113,11 @@ def main():
     else:
         concat_file = output.with_suffix(".concat.txt")
         concat_file.write_text("".join("file '" + str(part).replace("'", "'\\''") + "'\n" for part in parts))
+        ffmpeg = shutil.which("ffmpeg") or next((candidate for candidate in ("/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg") if Path(candidate).is_file()), None)
+        if not ffmpeg:
+            fail("FFmpeg executable is missing from the Blender worker image; install ffmpeg and preserve /usr/bin in PATH")
         try:
-            result = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", "-movflags", "+faststart", str(output)], capture_output=True, text=True, timeout=600)
+            result = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", "-movflags", "+faststart", str(output)], capture_output=True, text=True, timeout=600)
         except subprocess.TimeoutExpired:
             fail("FFmpeg segment joining exceeded 600 seconds")
         if result.returncode != 0:
