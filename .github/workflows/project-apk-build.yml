@@ -54,7 +54,8 @@ jobs:
           PROJECT_PATH: ${{ inputs.project_path }}
         run: |
           set -euo pipefail
-          case "$PROJECT_PATH" in generated-projects/[0-9a-f-]*) ;; *) echo "Unsafe project path" >&2; exit 1 ;; esac\n          case "$PROJECT_PATH" in *..*) echo "Unsafe project path" >&2; exit 1 ;; esac
+          case "$PROJECT_PATH" in generated-projects/[0-9a-f-]*) ;; *) echo "Unsafe project path" >&2; exit 1 ;; esac
+          case "$PROJECT_PATH" in *..*) echo "Unsafe project path" >&2; exit 1 ;; esac
           cd "project/$PROJECT_PATH"
           test -s package.json
           node -e "const p=require('./package.json'); if(!p || typeof p!=='object') process.exit(1); console.log('Project:',p.name||'unnamed');"
