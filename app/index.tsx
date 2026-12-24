@@ -280,7 +280,7 @@ export default function Chat(){
    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
     <Pressable accessibilityLabel="Attach a file" onPress={chooseAttachment} disabled={chatBusy} style={{backgroundColor:palette.panel2,borderRadius:18,width:42,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.text,fontSize:21}}>＋</Text></Pressable>
     <Pressable accessibilityLabel="Attach a photo or video" onPress={chooseGallery} disabled={chatBusy} style={{backgroundColor:palette.panel2,borderRadius:18,width:42,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.text,fontSize:19}}>▧</Text></Pressable>
-    <Pressable accessibilityLabel={voiceOpen?"Close voice chat":"Start voice chat"} onPress={()=>setVoiceOpen(v=>!v) disabled={chatBusy} style={{backgroundColor:palette.panel2,borderRadius:18,width:42,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.text,fontSize:19}}>{voiceOpen?'×':'🎙'}</Text></Pressable>
+    <Pressable accessibilityLabel={voiceOpen?"Close voice chat":"Start voice chat"} onPress={()=>setVoiceOpen(v=>!v)} disabled={chatBusy} style={{backgroundColor:palette.panel2,borderRadius:18,width:42,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.text,fontSize:19}}>{voiceOpen?'×':'🎙'}</Text></Pressable>
     <View style={{flex:1}}/>
     <Pressable onPress={send} disabled={chatBusy||(!input.trim()&&!attachment)} style={{backgroundColor:palette.accent,borderRadius:18,paddingHorizontal:22,paddingVertical:11,opacity:chatBusy?0.5:1}}>
      <Text style={{color:'#fff',fontWeight:'800'}}>{chatBusy?'Working…':'Send'}</Text>
