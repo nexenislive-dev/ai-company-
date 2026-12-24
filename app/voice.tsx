@@ -53,6 +53,12 @@ async function executeVoiceTool(name:string,args:any){
   case 'audit_apk': result=await runCompanyAction('mobile.audit',{storage_path:String(args.storage_path??'')});break;
   case 'analyze_video': result=await runCompanyAction('media.video.analyze',{storage_path:String(args.storage_path??''),mime_type:String(args.mime_type??'video/mp4')});break;
   case 'generate_blender_scene': result=await runCompanyAction('blender.generate',{prompt:String(args.prompt??'')});break;
+  case 'launch_app': {
+   if(Platform.OS!=='android'||!NativeModules.JarvisWake)throw new Error('Android app launching is unavailable in this build.');
+   const requested=String(args.app??'').trim();if(!requested)throw new Error('An app name or Android package ID is required.');
+   const packageName=await NativeModules.JarvisWake.launchApp(requested);
+   return 'Opened '+requested+' ('+packageName+').';
+  }
   case 'check_browser_job': {
    const status:any=await runCompanyAction('tools.browser.status',{job_id:String(args.job_id??'')});
    if(status?.status==='completed'){
@@ -147,6 +153,7 @@ export default function Voice(){
     {name:'audit_apk',description:'Run a static security inspection on an APK already uploaded to the owner private cloud. Provide its private storage path.',parameters:{type:'OBJECT',properties:{storage_path:{type:'STRING'}},required:['storage_path']}},
     {name:'analyze_video',description:'Analyze a video already uploaded to private Supabase Storage, including visual events and available audio/dialogue. Use only the owner private storage path.',parameters:{type:'OBJECT',properties:{storage_path:{type:'STRING'},mime_type:{type:'STRING'}},required:['storage_path','mime_type']}},
     {name:'generate_blender_scene',description:'Generate a constrained 3D scene and animation using the temporary Blender cloud runner. This starts a compute job only when explicitly requested.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'}},required:['prompt']}},
+    {name:'launch_app',description:'Launch an installed Android app by common name (WhatsApp, YouTube, Chrome, Telegram, Instagram, Facebook, Gmail, Maps, Settings, Messages, Phone, Spotify) or exact package ID. Only launch when the owner explicitly asks. Does not grant permissions or perform actions inside the app.',parameters:{type:'OBJECT',properties:{app:{type:'STRING'}},required:['app']}},
     {name:'check_browser_job',description:'Check an existing isolated Chromium browser research job using its job ID. If completed, bring the report back into the shared five-agent chat.',parameters:{type:'OBJECT',properties:{job_id:{type:'STRING'}},required:['job_id']}},
     {name:'control_phone',description:'Use the owner-enabled Android Accessibility service only when the owner directly asks to control the phone. Actions: inspect current visible screen, tap a visible text label (sensitive confirmation labels are blocked), type into the currently focused non-password field, or press back/home/recents/notifications/quick_settings. Never submit payments, purchases, transfers, deletions, installs or permission confirmations. If not enabled, open Accessibility settings and ask the owner to enable AI Company manually.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',enum:['inspect','tap','type','back','home','recents','notifications','quick_settings','open_accessibility_settings']},target:{type:'STRING'},text:{type:'STRING'}},required:['action']}},
     {name:'termux_list_files',description:'List files inside the paired local Termux workspace or shared storage. Never assume a path; list first.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'}},required:[]}},
