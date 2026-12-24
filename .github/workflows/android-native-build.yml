@@ -55,7 +55,7 @@ jobs:
           if (end < 0) throw new Error('React Native Gradle react {} block is malformed');
           const block = s.slice(start, end);
           if (!block.includes('debuggableVariants')) {
-            s = s.slice(0, end) + '\\n    // Bundle JS for debug APKs so the installed APK never requires Metro.\\n    debuggableVariants = []\\n' + s.slice(end);
+            s = s.slice(0, end) + '\n    // Bundle JS for debug APKs so the installed APK never requires Metro.\n    debuggableVariants = []\n' + s.slice(end);
           }
           fs.writeFileSync(p, s);
           NODE
