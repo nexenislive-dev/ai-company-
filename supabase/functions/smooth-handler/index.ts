@@ -270,8 +270,8 @@ Deno.serve(async(req)=>{
        else await storeAgentMessage(db,ownerId,"APK Build Agent","APK build status: "+String(status.status??"unknown")+". "+String(status.error??status.detail??"The Android build and emulator check are still running.")+" Job ID: "+previousApkJobId+".");
       }else if(videoIntent&&!blenderIntent){
        const durationMatch=message.match(/\b(\d{1,2})\s*(?:sec|secs|second|seconds|s)\b/i),duration=durationMatch?Math.max(1,Math.min(15,Number(durationMatch[1]))):8;
-       const generated=await callInternal("media.video.generate",{prompt:message,duration,aspect_ratio:"9:16",resolution:"720p"});
-       await storeAgentMessage(db,ownerId,"AI Video Agent","Grok video generation started. The job is running in the background; request ID: "+generated.request_id+".");
+       const generated=await callInternal("media.video.generate",{prompt:message,duration,aspect_ratio:"9:16",resolution:"480p"});
+       await storeAgentMessage(db,ownerId,"AI Video Agent","LTX open-weight video generation queued on the connected GPU worker. Request ID: "+generated.request_id+". No paid Grok API fallback is used.");
        let completed:any=null;
        for(let attempt=0;attempt<12;attempt++){
         await new Promise(resolve=>setTimeout(resolve,10000));
