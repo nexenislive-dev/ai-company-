@@ -77,8 +77,7 @@ def dimensions(aspect: str, resolution: str):
 
 def render_and_upload(req: GenerateRequest):
     GPU_LOCK.acquire()
-    output = OUTPUT_DIR / (req.job_id + ".mp4")
-    try:
+    render_dir = OUTPUT_DIR / req.job_id\n    output = OUTPUT_DIR / (req.job_id + ".mp4")\n    try:\n        render_dir.mkdir(parents=True, exist_ok=True)
         save_job(req.job_id, {"job_id": req.job_id, "owner_id": req.owner_id, "status": "running", "updated_at": now(), "detail": "Loading LTX open-weight model on GPU."})
         import torch
         if not torch.cuda.is_available():
@@ -91,21 +90,24 @@ def render_and_upload(req: GenerateRequest):
             raise ValueError("Requested frame count is outside the configured safe range.")
         runner = LTX_REPO / "ai_company_run_inference.py"
         runner.write_text(
-            "from pathlib import Path\n"
-            "from ltx_video.inference import infer, InferenceConfig\n"
-            "import sys\n"
-            "cfg = InferenceConfig(\n"
-            "    pipeline_config=sys.argv[1], prompt=sys.argv[2], height=int(sys.argv[3]),\n"
-            "    width=int(sys.argv[4]), num_frames=int(sys.argv[5]), output_path=sys.argv[6],\n"
-            ")\n"
-            "infer(cfg)\n"
-            "p=Path(sys.argv[6])\n"
-            "if not p.is_file() or p.stat().st_size < 1024: raise RuntimeError('LTX inference did not produce a valid MP4')\n"
+            "from pathlib import Path\\n"
+            "import shutil, sys\\n"
+            "from ltx_video.inference import infer, InferenceConfig\\n"
+            "cfg = InferenceConfig(\\n"
+            "    pipeline_config=sys.argv[1], prompt=sys.argv[2], height=int(sys.argv[3]),\\n"
+            "    width=int(sys.argv[4]), num_frames=int(sys.argv[5]), frame_rate=24, output_path=sys.argv[6],\\n"
+            ")\\n"
+            "infer(cfg)\\n"
+            "videos=sorted(Path(sys.argv[6]).glob('video_output_*.mp4'), key=lambda p:p.stat().st_mtime)\\n"
+            "if not videos: raise RuntimeError('LTX inference did not produce an MP4')\\n"
+            "shutil.copy2(videos[-1], sys.argv[7])\\n"
+            "p=Path(sys.argv[7])\\n"
+            "if not p.is_file() or p.stat().st_size < 1024: raise RuntimeError('LTX inference did not produce a valid MP4')\\n"
         )
         config = str((LTX_REPO / PIPELINE_CONFIG).resolve())
         if not Path(config).is_file():
             raise RuntimeError("LTX pipeline config not found: " + PIPELINE_CONFIG)
-        command = ["python", str(runner), config, req.prompt, str(height), str(width), str(frames), str(output)]
+        command = ["python", str(runner), config, req.prompt, str(height), str(width), str(frames), str(render_dir), str(output)]
         result = subprocess.run(command, cwd=str(LTX_REPO), capture_output=True, text=True, timeout=2700)
         if result.returncode != 0:
             detail = (result.stderr or result.stdout or "LTX inference failed")[-5000:]
