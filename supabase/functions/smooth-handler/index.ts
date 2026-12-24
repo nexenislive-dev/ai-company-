@@ -4,18 +4,19 @@ import { SECURITY_TOOL_CATALOG } from "./security_tool_catalog.ts";
 const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 const json = (body: unknown, status=200) => new Response(JSON.stringify(body), { status, headers:{...cors,"Content-Type":"application/json"} });
 const providers = [
- {name:"grok",key:"AI_KEY_1",url:"https://api.x.ai/v1/chat/completions",model:Deno.env.get("GROK_MODEL")??"grok-4.7",fallbackModels:["grok-4.7","grok-4.6","grok-4.5"]},
- {name:"openrouter",key:"AI_KEY_2",url:"https://openrouter.ai/api/v1/chat/completions",model:Deno.env.get("OPENROUTER_MODEL")??"openai/gpt-4o-mini"},
- {name:"gemini",key:"AI_KEY_3",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:Deno.env.get("GEMINI_MODEL")??"gemini-3.8-flash",fallbackModels:["gemini-3.8-flash","gemini-3.5-flash-lite"]},
- {name:"claude",key:"AI_KEY_4",url:"https://api.anthropic.com/v1/messages",model:Deno.env.get("CLAUDE_MODEL")??"claude-opus-5-5"},
- {name:"nvidia",key:"AI_KEY_5",url:"https://integrate.api.nvidia.com/v1/chat/completions",model:Deno.env.get("NVIDIA_MODEL")??"nvidia/nemotron-3.5-lightning-30b-a3b",fallbackModels:["nvidia/nemotron-3.5-lightning-30b-a3b","nvidia/nemotron-3.5-bolt-e4b"]}
+ {name:"grok",key:"AI_KEY_1",aliases:["XAI_API_KEY","GROK_API_KEY"],url:"https://api.x.ai/v1/chat/completions",model:Deno.env.get("GROK_MODEL")??"grok-4.7",fallbackModels:["grok-4.7","grok-4.6","grok-4.5"]},
+ {name:"openrouter",key:"AI_KEY_2",aliases:["OPENROUTER_API_KEY"],url:"https://openrouter.ai/api/v1/chat/completions",model:Deno.env.get("OPENROUTER_MODEL")??"openai/gpt-4o-mini"},
+ {name:"gemini",key:"AI_KEY_3",aliases:["GEMINI_API_KEY"],url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:Deno.env.get("GEMINI_MODEL")??"gemini-3.8-flash",fallbackModels:["gemini-3.8-flash","gemini-3.5-flash-lite"]},
+ {name:"claude",key:"AI_KEY_4",aliases:["ANTHROPIC_API_KEY","CLAUDE_API_KEY"],url:"https://api.anthropic.com/v1/messages",model:Deno.env.get("CLAUDE_MODEL")??"claude-opus-5-5"},
+ {name:"nvidia",key:"AI_KEY_5",aliases:["NVIDIA_API_KEY"],url:"https://integrate.api.nvidia.com/v1/chat/completions",model:Deno.env.get("NVIDIA_MODEL")??"nvidia/nemotron-3.5-lightning-30b-a3b",fallbackModels:["nvidia/nemotron-3.5-lightning-30b-a3b","nvidia/nemotron-3.5-bolt-e4b"]}
 ];
+function providerKey(p:any):string{return Deno.env.get(p.key)??(p.aliases??[]).map((name:string)=>Deno.env.get(name)).find((value:string|undefined)=>!!value)??"";}
 type Msg={role:"system"|"user"|"assistant";content:string};
 async function askAI(messages:Msg[],preferredIndex=0,strictProvider=false) {
  const failures:string[]=[];
  const ordered=strictProvider?[providers[preferredIndex%providers.length]]:providers.map((_,i)=>providers[(preferredIndex+i)%providers.length]);
  for(const p of ordered){
-  const key=Deno.env.get(p.key);if(!key||!p.url){failures.push(p.name+": secret or endpoint missing");continue;}
+  const key=providerKey(p);if(!key||!p.url){failures.push(p.name+": secret or endpoint missing");continue;}
   const models=[...new Set([p.model,...(p.fallbackModels??[])])];
   let providerUnavailable=false;
   for(const model of models){
@@ -42,7 +43,7 @@ async function askAI(messages:Msg[],preferredIndex=0,strictProvider=false) {
  throw new Error("All configured AI providers failed: "+failures.join(" | "));
 }
 async function testProvider(p:any){
- const key=Deno.env.get(p.key);if(!key)return {name:p.name,configured:false,ok:false,error:"Secret missing"};
+ const key=providerKey(p);if(!key)return {name:p.name,configured:false,ok:false,error:"Secret missing"};
  const started=Date.now(),claude=p.name==="claude";
  const models=[...new Set([p.model,...(p.fallbackModels??[])])],attempts:any[]=[];
  for(const model of models){
@@ -711,7 +712,7 @@ Deno.serve(async(req)=>{
    const checks:any={supabase:{ok:false,detail:"Not checked"},providers:{},piston:{ok:false},web_scraper:{ok:true,detail:"Edge Function route is active"},github:{configured:!!Deno.env.get("GITHUB_TOKEN")},gemini_live:{configured:!!Deno.env.get("AI_KEY_3")}};
    const {error:dbError}=await db.from("agents").select("id").eq("owner_id",ownerId).limit(1);checks.supabase={ok:!dbError,detail:dbError?.message??"Owner-scoped database query succeeded"};checks.supabase_task_engine={ok:!dbError,detail:dbError?"Database unavailable":"On-demand task execution is available through the Supabase Edge Function; no always-on worker is used."};
    const {data:heartbeat,error:heartbeatError}=await db.from("company_worker_heartbeats").select("last_seen,status,details").eq("worker_name","task-worker").maybeSingle();const heartbeatAge=heartbeat?Date.now()-new Date(heartbeat.last_seen).getTime():Infinity;checks.task_worker={ok:!heartbeatError&&!!heartbeat&&heartbeatAge<90000,last_seen:heartbeat?.last_seen??null,detail:heartbeatError?.message??(heartbeat?("Last heartbeat "+Math.round(heartbeatAge/1000)+" seconds ago"):"No worker heartbeat recorded")};
-   for(let i=1;i<=5;i++)checks.providers["AI_KEY_"+i]={configured:!!Deno.env.get("AI_KEY_"+i)};
+   for(const provider of providers)checks.providers[provider.name]={configured:!!providerKey(provider)};
    try{const response=await fetch("https://emkc.org/api/v2/piston/runtimes",{signal:AbortSignal.timeout(10000)});const runtimes=response.ok?await response.json():[];checks.piston={ok:response.ok,runtimes:Array.isArray(runtimes)?runtimes.length:0};}catch(e){checks.piston={ok:false,error:String(e)};}
    const blenderUrl=Deno.env.get("BLENDER_WORKER_URL"),blenderToken=Deno.env.get("BLENDER_WORKER_TOKEN");
    if(blenderUrl&&blenderToken){try{const response=await fetch(blenderUrl.replace(/\/+$/,"")+"/health",{signal:AbortSignal.timeout(8000)});checks.blender={ok:response.ok,detail:response.ok?await response.json():("HTTP "+response.status)};}catch(e){checks.blender={ok:false,error:String(e)};}}else checks.blender={ok:false,configured:false,detail:"BLENDER_WORKER_URL/TOKEN not configured"};
@@ -722,7 +723,7 @@ Deno.serve(async(req)=>{
    return json({ok:true,checked_at:new Date().toISOString(),checks});
   }
   if(action==="voice.token"){
-   const key=Deno.env.get("AI_KEY_3");if(!key)return json({ok:false,error:"AI_KEY_3 Gemini key is missing"},503);
+   const key=providerKey(providers.find((provider:any)=>provider.name==="gemini"));if(!key)return json({ok:false,error:"Gemini API key is missing (AI_KEY_3 or GEMINI_API_KEY)"},503);
    const now=Date.now(),model=Deno.env.get("GEMINI_LIVE_MODEL")??"gemini-live-1";
    const modelName=model.startsWith("models/")?model:"models/"+model;
    const response=await fetch("https://generativelanguage.googleapis.com/v1alpha/authTokens",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({uses:1,expireTime:new Date(now+30*60*1000).toISOString(),newSessionExpireTime:new Date(now+60*1000).toISOString(),liveConnectConstraints:{model:modelName,config:{generationConfig:{responseModalities:["AUDIO"]},inputAudioTranscription:{},outputAudioTranscription:{}}}}),signal:AbortSignal.timeout(20000)});
