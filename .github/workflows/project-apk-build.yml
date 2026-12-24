@@ -54,7 +54,7 @@ jobs:
           PROJECT_PATH: ${{ inputs.project_path }}
         run: |
           set -euo pipefail
-          case "$PROJECT_PATH" in generated-projects/*) ;; *) echo "Unsafe project path" >&2; exit 1 ;; esac
+          case "$PROJECT_PATH" in generated-projects/[0-9a-f-]*) ;; *) echo "Unsafe project path" >&2; exit 1 ;; esac\n          case "$PROJECT_PATH" in *..*) echo "Unsafe project path" >&2; exit 1 ;; esac
           cd "project/$PROJECT_PATH"
           test -s package.json
           node -e "const p=require('./package.json'); if(!p || typeof p!=='object') process.exit(1); console.log('Project:',p.name||'unnamed');"
@@ -111,7 +111,7 @@ jobs:
         with:
           name: Generated-Android-APK-${{ inputs.job_id }}
           path: |
-            project/artifacts/Generated-Android-App.apk
-            project/artifacts/SHA256SUMS.txt
+            project/${{ inputs.project_path }}/artifacts/Generated-Android-App.apk
+            project/${{ inputs.project_path }}/artifacts/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
