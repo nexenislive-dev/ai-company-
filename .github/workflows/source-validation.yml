@@ -78,6 +78,27 @@ jobs:
           blender --background --factory-startup --python blender-worker/scene_from_plan.py -- --plan-file /tmp/scene-plan.json --output /tmp/ai-company-render-test/test.mp4
           test -s /tmp/ai-company-render-test/test.mp4
           ffprobe -v error -show_entries format=format_name,duration,size -of json /tmp/ai-company-render-test/test.mp4
+  ltx-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate LTX GPU worker syntax and deployment contract
+        run: |
+          python -m py_compile ltx-worker/app.py
+          python - <<'PY'
+          from pathlib import Path
+          source = Path('ltx-worker/app.py').read_text()
+          docker = Path('ltx-worker/Dockerfile').read_text()
+          assert 'torch.cuda.is_available()' in source
+          assert 'LTX_WORKER_TOKEN' in source
+          assert 'createSignedUploadUrl' not in source
+          assert 'LTX-Video' in docker
+          assert 'Grok' not in source
+          print('LTX worker contract checks passed')
+          PY
   task-worker:
     runs-on: ubuntu-latest
     steps:
