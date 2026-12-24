@@ -78,6 +78,7 @@ jobs:
           cp "$APK" ../artifacts/Generated-Android-App.apk
           unzip -t ../artifacts/Generated-Android-App.apk
           sha256sum ../artifacts/Generated-Android-App.apk | tee ../artifacts/SHA256SUMS.txt
+          printf "apk_size_bytes=%s\n" "$(stat -c%s ../artifacts/Generated-Android-App.apk)" > ../artifacts/BUILD-INFO.txt
       - name: Detect Android package ID
         id: package
         env:
