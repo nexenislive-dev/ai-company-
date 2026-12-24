@@ -213,7 +213,7 @@ export default function Chat(){
    if(result.github_pull_request?.number)setRepairPrNumber(Number(result.github_pull_request.number));
    const summary='Self Repair diagnosis: '+result.diagnosis+'\nRoot cause: '+result.root_cause+'\nIndependent review: '+(result.review?.approved?'Approved':'Rejected')+' ('+(result.review?.severity??'unknown')+')\n'+(result.review?.summary??'')+'\n'+(result.github_pull_request?.url?'GitHub commit/PR created: '+result.github_pull_request.url:'GitHub PR not created: '+(result.github_error??'not available'))+'\nGitHub CI: pending status check. Tests run in the PR workflow; merge remains subject to owner approval.\nSuggested tests: '+(result.tests??[]).join('; ')+'\nRisks: '+(result.risks??[]).join('; ')+'\nRepair ZIP: '+(result.url??'not available');
    await postMessage(summary,'agent');
-   setRepairMode(false);setRepairCode('');setRepairError('');setRepairPath('');
+   setRepairCode('');setRepairError('');setRepairPath('');
    await refresh();
   }catch(e){setErr(errorText(e));await refresh();}
   finally{setRepairBusy(false);repairing.current=false;}
