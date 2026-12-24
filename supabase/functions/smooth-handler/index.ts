@@ -249,6 +249,7 @@ Deno.serve(async(req)=>{
     const apkStatusIntent=/(?:\bapk\b.*\b(?:status|check|ready|download|link)\b|\b(?:status|check)\b.*\bapk\b)/i.test(message);
    const videoStatusIntent=/(?:\bvideo\b.*\b(?:status|check|ready|play|download)\b|\b(?:status|check)\b.*\bvideo\b)/i.test(message);
    const previousLtxJobId=(history??[]).slice().reverse().map((m:any)=>String(m.content??"").match(/LTX open-weight video generation queued[\s\S]{0,160}?Request ID:\s*([0-9a-f-]{36})/i)?.[1]).find(Boolean)??null;
+   const previousBlenderRenderId=(history??[]).slice().reverse().map((m:any)=>String(m.content??"").match(/3D scene plan is ready and the temporary Blender runner has started\. Render ID:\s*([0-9a-f-]{36})/i)?.[1]).find(Boolean)??null;
    const executionIntent=apkStatusIntent||videoStatusIntent||(!bareCreativeRequest&&(message.startsWith("/do ")||creativeFollowup||/(?:\b(?:go ahead|do this|make it|fix it|create it|implement it|run it|test it|deploy it|add it|remove it|generate it|scan it|audit it|hunt it|scrape it|open it|inspect it|repair it|write it|modify it|update it)\b|\b(?:build|fix|create|implement|run|test|deploy|add|remove|generate|scan|audit|hunt|scrape|open|inspect|repair|write|modify|update|render|install)\b|\b(?:kar|karo|karna|karde|kar de|bana|banao|bana do|thik kar|jod do|add kar|dekh le|khol do)\b)/i.test(message)));
    if(executionIntent){
     const {data:task,error:taskError}=await db.from("tasks").insert({owner_id:ownerId,title:message.slice(0,100),description:message,status:"queued"}).select().single();
@@ -275,6 +276,11 @@ Deno.serve(async(req)=>{
        if(status.status==="done")await storeAgentMessage(db,ownerId,"AI Video Agent","Your generated LTX MP4 is ready in the chat. Open the video: "+String(status.url??"link unavailable"));
        else if(status.status==="failed")await storeAgentMessage(db,ownerId,"AI Video Agent","LTX video generation failed: "+String(status.error??"GPU worker error"));
        else await storeAgentMessage(db,ownerId,"AI Video Agent","LTX video status: "+String(status.status??"running")+". "+String(status.progress_detail??"The GPU worker is still rendering.")+" Job ID: "+previousLtxJobId+".");
+      }else if(videoStatusIntent&&previousBlenderRenderId&&!previousLtxJobId){
+       const status=await callInternal("blender.status",{render_id:previousBlenderRenderId});
+       await db.from("tasks").update({status:status.status==="completed"?"completed":status.status==="failed"?"failed":"running",result:JSON.stringify(status),updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
+       if(status.status==="completed")await storeAgentMessage(db,ownerId,"Blender Cloud Agent","Your 3D animation MP4 is ready: "+String(status.url??"link unavailable"));
+       else await storeAgentMessage(db,ownerId,"Blender Cloud Agent","Blender render status: "+String(status.status??"running")+". "+String(status.error??status.detail??"The cloud render is still running.")+" Render ID: "+previousBlenderRenderId+".");
       }else if(apkStatusIntent&&!previousApkJobId){
        await db.from("tasks").update({status:"completed",result:"No previous APK build job ID was found in this chat.",updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
        await storeAgentMessage(db,ownerId,"APK Build Agent","I couldn't find an APK build job in the recent chat history. Ask me to build the Android APK first.");
