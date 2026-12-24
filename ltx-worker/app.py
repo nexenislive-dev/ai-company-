@@ -128,8 +128,8 @@ if not output.is_file() or output.stat().st_size < 1024:
         if not output.is_file() or output.stat().st_size < 1024:
             raise RuntimeError("LTX inference completed without a valid MP4 output.")
         size = output.stat().st_size
-        if size > 300_000_000:
-            raise RuntimeError("Generated MP4 exceeds the 300MB upload limit.")
+        if size > 45_000_000:
+            raise RuntimeError("Generated MP4 exceeds the 45MB Supabase Free per-file limit. Reduce duration or resolution.")
         save_job(req.job_id, {"job_id": req.job_id, "owner_id": req.owner_id, "status": "uploading", "updated_at": now(), "size_bytes": size, "detail": "Uploading finished MP4 to private Supabase Storage."})
         if not req.output_path.startswith(req.owner_id + "/generated-videos/") or ".." in req.output_path.split("/"):
             raise RuntimeError("Output path is outside the owner's private video folder.")
