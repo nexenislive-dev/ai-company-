@@ -502,7 +502,7 @@ Deno.serve(async(req)=>{
     if(apkRequested){
      const packageFile=(result.files??[]).find((x:any)=>String(x.path??"").replace(/\\/g,"/")==="package.json");
      const appConfig=(result.files??[]).find((x:any)=>["app.json","app.config.js","app.config.ts","android/app/build.gradle","android/app/build.gradle.kts"].includes(String(x.path??"").replace(/\\/g,"/")));
-     const hasAndroidProject=!!packageFile&&(/(?:expo|react-native)/i.test(String(packageFile.content??""))||!!appConfig);
+     const hasAndroidProject=(!!packageFile&&/(?:expo|react-native)/i.test(String(packageFile.content??"")))||!!appConfig;
      if(!sourceArchivePath||!hasAndroidProject){
       apkBuild={status:"not_started",error:"Generated source did not contain a complete Expo/React Native or Gradle Android project. No fake APK was created."};
      }else{
@@ -1028,6 +1028,35 @@ Deno.serve(async(req)=>{
    const merged=await githubWrite(api+"/pulls/"+pullNumber+"/merge",gh,"PUT",{merge_method:"squash",sha});
    if(merged.merged!==true)return json({ok:false,error:"GitHub did not confirm the merge",details:merged.message??"Unknown merge error"},502);
    return json({ok:true,merged:true,pull_request_number:pullNumber,sha,merge_commit_sha:merged.sha,url:pr.html_url,owner_approved:true,ci_verified:true});
+  }
+  if(action==="mobile.apk.status"){
+   const jobId=String(body.job_id??"").trim();
+   if(!/^[0-9a-f-]{36}$/i.test(jobId))return json({ok:false,error:"A valid generated APK job ID is required"},400);
+   const outputPath=ownerId+"/generated-apks/"+jobId+".apk";
+   const {data:record,error:recordError}=await db.from("company_artifacts").select("id,name,kind,storage_path,size_bytes").eq("owner_id",ownerId).eq("storage_path",outputPath).maybeSingle();
+   if(recordError)throw recordError;
+   if(!record)return json({ok:false,error:"Generated APK job was not found in this owner's workspace"},404);
+   if(record.kind==="apk_build"){
+    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(signedError)throw signedError;
+    return json({ok:true,status:"done",job_id:jobId,artifact:record,url:signed.signedUrl,size_bytes:record.size_bytes});
+   }
+   if(record.kind==="apk_build_failed")return json({ok:true,status:"failed",job_id:jobId,error:"Android APK build or emulator launch test failed. Open the linked GitHub Actions run for the exact build log."});
+   const gh=Deno.env.get("GITHUB_TOKEN");if(!gh)return json({ok:false,error:"GITHUB_TOKEN is not configured"},503);
+   const runs=await githubJson("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/project-apk-build.yml/runs?event=workflow_dispatch&per_page=50",gh);
+   const run=(runs.workflow_runs??[]).find((x:any)=>String(x.display_title??"").includes(jobId));
+   if(!run)return json({ok:true,status:"queued",job_id:jobId});
+   if(run.status!=="completed")return json({ok:true,status:run.status??"queued",job_id:jobId,run_url:run.html_url});
+   if(run.conclusion!=="success"){
+    await db.from("company_artifacts").update({kind:"apk_build_failed",name:"Generated APK build failed "+jobId+".apk"}).eq("id",record.id).eq("owner_id",ownerId);
+    return json({ok:false,status:"failed",job_id:jobId,error:"Generated Android APK build or emulator test failed",run_url:run.html_url});
+   }
+   const {data:files,error:listError}=await db.storage.from("company-files").list(ownerId+"/generated-apks",{search:jobId});if(listError)throw listError;
+   const stored=files?.find((x:any)=>x.name===jobId+".apk");
+   if(!stored)return json({ok:true,status:"upload_pending",job_id:jobId,run_url:run.html_url});
+   const size=Number(stored.metadata?.size??0);if(size<1024)return json({ok:false,status:"failed",job_id:jobId,error:"Uploaded APK is empty or invalid",run_url:run.html_url});
+   const {data:updated,error:updateError}=await db.from("company_artifacts").update({kind:"apk_build",name:"Generated Android APK "+jobId+".apk",size_bytes:size}).eq("id",record.id).eq("owner_id",ownerId).select().single();if(updateError)throw updateError;
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(signedError)throw signedError;
+   return json({ok:true,status:"done",job_id:jobId,artifact:updated,url:signed.signedUrl,size_bytes:size,run_url:run.html_url});
   }
   if(action==="mobile.audit"){
    const storagePath=String(body.storage_path??"");
