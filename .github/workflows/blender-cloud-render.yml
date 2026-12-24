@@ -42,6 +42,16 @@ jobs:
         run: |
           mkdir -p /tmp/ai-company-render
           blender --background --factory-startup --python blender-worker/scene_from_plan.py -- --plan-file /tmp/scene-plan.json --output /tmp/ai-company-render/scene.mp4
+      - name: Compress rendered MP4 for Supabase Free storage
+        run: |
+          set -euo pipefail
+          INPUT="/tmp/ai-company-render/scene.mp4"
+          OUTPUT="/tmp/ai-company-render/scene-compressed.mp4"
+          ffmpeg -y -i "$INPUT" -an -c:v libx264 -preset veryfast -crf 27 -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -movflags +faststart "$OUTPUT"
+          test -s "$OUTPUT"
+          mv "$OUTPUT" "$INPUT"
+          SIZE="$(stat -c%s "$INPUT")"
+          test "$SIZE" -le 45000000
       - name: Verify rendered MP4
         run: |
           set -euo pipefail
