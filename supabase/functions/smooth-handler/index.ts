@@ -264,8 +264,12 @@ Deno.serve(async(req)=>{
       const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error??(action+" failed"));return data;
      };
      try{
-      if(apkStatusIntent&&previousApkJobId){
+      if(apkStatusIntent&&!previousApkJobId){
+       await db.from("tasks").update({status:"completed",result:"No previous APK build job ID was found in this chat.",updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
+       await storeAgentMessage(db,ownerId,"APK Build Agent","I couldn't find an APK build job in the recent chat history. Ask me to build the Android APK first.");
+      }else if(apkStatusIntent&&previousApkJobId){
        const status=await callInternal("mobile.apk.status",{job_id:previousApkJobId});
+       await db.from("tasks").update({status:status.status==="done"?"completed":status.status==="failed"?"failed":"running",result:JSON.stringify(status),updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
        if(status.status==="done")await storeAgentMessage(db,ownerId,"APK Build Agent","Generated APK is ready. Download: "+String(status.url??"link unavailable")+"\\nSize: "+String(status.size_bytes??"unknown")+" bytes.");
        else await storeAgentMessage(db,ownerId,"APK Build Agent","APK build status: "+String(status.status??"unknown")+". "+String(status.error??status.detail??"The Android build and emulator check are still running.")+" Job ID: "+previousApkJobId+".");
       }else if(videoIntent&&!blenderIntent){
