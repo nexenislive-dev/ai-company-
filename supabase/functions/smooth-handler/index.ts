@@ -739,9 +739,10 @@ Deno.serve(async(req)=>{
    const {data:existing,error:existingError}=await db.from("company_artifacts").select("id,name,storage_path,size_bytes").eq("owner_id",ownerId).eq("kind","blender_animation").eq("storage_path",outputPath).maybeSingle();
    if(existingError)throw existingError;
    if(existing){const {data:signed,error}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(error)throw error;return json({ok:true,status:"completed",artifact:existing,url:signed.signedUrl});}
-   const {data:job,error:jobError}=await db.from("company_artifacts").select("id,name,kind,storage_path,size_bytes").eq("owner_id",ownerId).eq("kind","blender_job").eq("storage_path",outputPath).maybeSingle();
+   const {data:job,error:jobError}=await db.from("company_artifacts").select("id,name,kind,storage_path,size_bytes").eq("owner_id",ownerId).in("kind",["blender_job","blender_failed"]).eq("storage_path",outputPath).maybeSingle();
    if(jobError)throw jobError;
    if(!job)return json({ok:false,error:"Blender render job was not found in this owner's workspace"},404);
+   if(job.kind==="blender_failed")return json({ok:true,status:"failed",error:"Blender cloud render failed. Open the GitHub Actions run for the exact error."});
    const githubToken=Deno.env.get("GITHUB_TOKEN");if(!githubToken)return json({ok:false,error:"GITHUB_TOKEN is not configured"},503);
    const runs=await githubJson("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/blender-cloud-render.yml/runs?event=workflow_dispatch&per_page=50",githubToken);
    const run=(runs.workflow_runs??[]).find((x:any)=>String(x.display_title??"").includes(renderId));
