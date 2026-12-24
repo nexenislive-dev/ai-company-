@@ -15,6 +15,7 @@ public final class JarvisWakeModule extends ReactContextBaseJavaModule {
 
   @ReactMethod public void start(Promise promise) {
     try {
+      context.getSharedPreferences("jarvis_wake_settings", android.content.Context.MODE_PRIVATE).edit().putBoolean("enabled", true).apply();
       Intent intent = new Intent(context, JarvisWakeService.class);
       intent.setAction(JarvisWakeService.ACTION_START);
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ContextCompat.startForegroundService(context, intent);
@@ -25,9 +26,27 @@ public final class JarvisWakeModule extends ReactContextBaseJavaModule {
 
   @ReactMethod public void stop(Promise promise) {
     try {
+      context.getSharedPreferences("jarvis_wake_settings", android.content.Context.MODE_PRIVATE).edit().putBoolean("enabled", false).apply();
       context.stopService(new Intent(context, JarvisWakeService.class));
       promise.resolve(true);
     } catch (Exception error) { promise.reject("JARVIS_STOP_FAILED", error); }
+  }
+
+  @ReactMethod public void pauseForVoice(Promise promise) {
+    try { context.stopService(new Intent(context, JarvisWakeService.class)); promise.resolve(true); }
+    catch (Exception error) { promise.reject("JARVIS_PAUSE_FAILED", error); }
+  }
+
+  @ReactMethod public void resumeIfEnabled(Promise promise) {
+    try {
+      boolean enabled = context.getSharedPreferences("jarvis_wake_settings", android.content.Context.MODE_PRIVATE).getBoolean("enabled", false);
+      if (!enabled) { promise.resolve(false); return; }
+      Intent intent = new Intent(context, JarvisWakeService.class);
+      intent.setAction(JarvisWakeService.ACTION_START);
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ContextCompat.startForegroundService(context, intent);
+      else context.startService(intent);
+      promise.resolve(true);
+    } catch (Exception error) { promise.reject("JARVIS_RESUME_FAILED", error); }
   }
 
   @ReactMethod public void isRunning(Promise promise) {
