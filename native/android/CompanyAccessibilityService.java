@@ -42,8 +42,9 @@ public final class CompanyAccessibilityService extends AccessibilityService {
 
   private static void appendNodes(AccessibilityNodeInfo node, StringBuilder out, int depth, int[] countRef) {
     if (node == null || depth > 18 || countRef[0] >= 160) return;
-    CharSequence text = node.getText();
-    CharSequence desc = node.getContentDescription();
+    boolean password = node.isPassword();
+    CharSequence text = password ? null : node.getText();
+    CharSequence desc = password ? null : node.getContentDescription();
     boolean editable = node.isEditable();
     if ((text != null && text.length() > 0) || (desc != null && desc.length() > 0) || editable) {
       Rect bounds = new Rect(); node.getBoundsInScreen(bounds);
@@ -53,7 +54,7 @@ public final class CompanyAccessibilityService extends AccessibilityService {
       out.append(" | id=").append(node.getViewIdResourceName());
       out.append(" | clickable=").append(node.isClickable());
       out.append(" | editable=").append(editable);
-      out.append(" | password=").append(node.isPassword());
+      out.append(" | password=").append(password);
       out.append(" | bounds=").append(bounds.flattenToString()).append("\n");
       countRef[0]++;
     }
