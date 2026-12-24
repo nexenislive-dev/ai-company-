@@ -127,9 +127,6 @@ jobs:
             adb shell pm grant com.nexenislive.aicompanyultimate android.permission.RECORD_AUDIO
             adb shell pm grant com.nexenislive.aicompanyultimate android.permission.POST_NOTIFICATIONS || true
             adb logcat -d -v threadtime AndroidRuntime:E ReactNativeJS:E ExpoModulesCore:E > /tmp/android-runtime.log
-            if grep -q "FATAL EXCEPTION" /tmp/android-runtime.log; then
-              echo "::error::Android app crashed after launch. Full fatal stack trace follows."
-              cat /tmp/android-runtime.log
-              exit 1
-            fi
+            if grep -q "FATAL EXCEPTION" /tmp/android-runtime.log; then cat /tmp/android-runtime.log; exit 1; fi
+            ! grep -q "FATAL EXCEPTION" /tmp/android-runtime.log
             echo "Android app remained alive for 25 seconds with no fatal native exception."
