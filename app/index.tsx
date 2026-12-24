@@ -61,7 +61,7 @@ export default function Chat(){
  const repairing=useRef(false);
  const refresh=async()=>{try{setMessages(await listMessages());}catch(e){setErr(errorText(e));}};
  useEffect(()=>{
-  if(Platform.OS==='android'&&NativeModules.JarvisWake?.isRunning){NativeModules.JarvisWake.isRunning().then(setWakeEnabled).catch(()=>{});}
+  if(Platform.OS==='android'&&NativeModules.JarvisWake?.isRunning){NativeModules.JarvisWake.isRunning().then(async(running:boolean)=>{setWakeEnabled(running);if(!running&&NativeModules.JarvisWake?.resumeIfEnabled){const resumed=await NativeModules.JarvisWake.resumeIfEnabled();setWakeEnabled(!!resumed);}}).catch(()=>{});}
   if(Platform.OS==='android'&&NativeModules.JarvisWake?.isAccessibilityEnabled){NativeModules.JarvisWake.isAccessibilityEnabled().then(setAccessibilityEnabled).catch(()=>{});}
   const appState=AppState.addEventListener('change',state=>{if(state==='active'&&Platform.OS==='android'&&NativeModules.JarvisWake?.isRunning){NativeModules.JarvisWake.isRunning().then(setWakeEnabled).catch(()=>{});NativeModules.JarvisWake.isAccessibilityEnabled().then(setAccessibilityEnabled).catch(()=>{});}});
   void refresh();let channel:any;
