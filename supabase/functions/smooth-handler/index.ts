@@ -456,7 +456,7 @@ Deno.serve(async(req)=>{
     const match=work.content.match(/\{[\s\S]*\}/);if(!match)throw new Error("Task agent returned invalid JSON");
     let result:any;try{result=JSON.parse(match[0]);}catch{throw new Error("Task agent JSON could not be parsed");}
     if(!Array.isArray(result.files)||result.files.length>30)throw new Error("Task output files must be an array with at most 30 entries");
-    let artifact:any=null;
+    let artifact:any=null,sourceArchivePath:string|null=null;
     if(result.files.length){
      const zip=new JSZip();let total=0;const names:string[]=[];
      for(const file of result.files){
@@ -468,7 +468,7 @@ Deno.serve(async(req)=>{
      }
      const archive=await zip.generateAsync({type:"uint8array",compression:"DEFLATE",compressionOptions:{level:6}});
      const artifactId=crypto.randomUUID(),storagePath=ownerId+"/tasks/"+taskId+"/"+artifactId+".zip";
-     const {error:uploadError}=await db.storage.from("company-files").upload(storagePath,archive,{contentType:"application/zip",upsert:false});if(uploadError)throw uploadError;
+     sourceArchivePath=storagePath;\n     const {error:uploadError}=await db.storage.from("company-files").upload(storagePath,archive,{contentType:"application/zip",upsert:false});if(uploadError)throw uploadError;
      const {data:record,error:recordError}=await db.from("company_artifacts").insert({id:artifactId,owner_id:ownerId,task_id:taskId,name:String(task.title).slice(0,80)+"-deliverables.zip",kind:"task_source_zip",storage_path:storagePath,mime_type:"application/zip",size_bytes:archive.length}).select().single();if(recordError)throw recordError;
      artifact={id:record.id,name:record.name,size_bytes:record.size_bytes,files:names};
     }
@@ -496,11 +496,40 @@ Deno.serve(async(req)=>{
       }catch(e){githubCommitError=String(e instanceof Error?e.message:e).slice(0,500);}
      }else githubCommitError="GITHUB_TOKEN missing; source ZIP was saved but no GitHub branch/PR was created.";
     }
+    let apkBuild:any=null;
+    const apkRequested=/\\b(?:apk|android app|android application|mobile app|expo app|react native app|build.*android)\\b/i.test(String(task.title)+" "+String(task.description));
+    if(apkRequested){
+     const packageFile=(result.files??[]).find((x:any)=>String(x.path??"").replace(/\\\\/g,"/")==="package.json");
+     const appConfig=(result.files??[]).find((x:any)=>["app.json","app.config.js","app.config.ts","android/app/build.gradle","android/app/build.gradle.kts"].includes(String(x.path??"").replace(/\\\\/g,"/")));
+     const hasAndroidProject=!!packageFile&&(/(?:expo|react-native)/i.test(String(packageFile.content??""))||!!appConfig);
+     if(!sourceArchivePath||!hasAndroidProject){
+      apkBuild={status:"not_started",error:"Generated source did not contain a complete Expo/React Native or Gradle Android project. No fake APK was created."};
+     }else{
+      const gh=Deno.env.get("GITHUB_TOKEN");
+      if(!gh)apkBuild={status:"failed",error:"GITHUB_TOKEN is missing; the generated project ZIP is available but no Android build runner can be started."};
+      else{
+       const jobId=crypto.randomUUID(),outputPath=ownerId+"/generated-apks/"+jobId+".apk",jobName="Generated APK job "+jobId+".apk";
+       const {data:jobRecord,error:jobRecordError}=await db.from("company_artifacts").insert({owner_id:ownerId,task_id:taskId,name:jobName,kind:"apk_build_job",storage_path:outputPath,mime_type:"application/vnd.android.package-archive",size_bytes:0}).select().single();
+       if(jobRecordError)throw jobRecordError;
+       try{
+        const {data:sourceLink,error:sourceLinkError}=await db.storage.from("company-files").createSignedUrl(sourceArchivePath,3600);if(sourceLinkError)throw sourceLinkError;
+        const {data:upload,error:uploadError}=await db.storage.from("company-files").createSignedUploadUrl(outputPath);if(uploadError||!upload?.token)throw uploadError??new Error("Could not create one-time APK upload token");
+        const dispatch=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/project-apk-build.yml/dispatches",{method:"POST",headers:{"Authorization":"Bearer "+gh,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"AI-Company-Ultimate"},body:JSON.stringify({ref:"main",inputs:{owner_id:ownerId,job_id:jobId,source_url:sourceLink.signedUrl,output_path:outputPath,upload_token:upload.token}}),signal:AbortSignal.timeout(20000)});
+        if(!dispatch.ok)throw new Error("GitHub could not queue generated Android APK build: "+(await dispatch.text()).slice(0,400));
+        apkBuild={job_id:jobId,status:"queued",storage_path:outputPath,artifact:jobRecord,workflow:"project-apk-build.yml"};
+       }catch(e){
+        const reason=String(e instanceof Error?e.message:e).slice(0,500);
+        await db.from("company_artifacts").update({kind:"apk_build_failed",name:"Generated APK build failed "+jobId+".apk"}).eq("id",jobRecord.id).eq("owner_id",ownerId);
+        apkBuild={job_id:jobId,status:"failed",error:reason};
+       }
+      }
+     }
+    }
     const reviewer=await askAI([{role:"system",content:"Review this task completion report for unsupported claims, missing requirements and security concerns. Return concise review. Do not claim tests ran."},{role:"user",content:JSON.stringify({summary:result.summary,steps:result.steps,deliverables:result.deliverables,files:(result.files??[]).map((x:any)=>x.path)})}]);
-    const finalResult=JSON.stringify({summary:result.summary,steps:result.steps??[],deliverables:result.deliverables??[],artifact,github_pull_request:githubPullRequest?{url:githubPullRequest.html_url,number:githubPullRequest.number,branch:githubPullRequest.head?.ref}:null,github_commit_error:githubCommitError,review:reviewer.content,generated_by:work.provider,reviewed_by:reviewer.provider,tests_executed:false,execution_mode:"Supabase Edge Function on-demand task execution",public_repositories_considered:result.public_repositories_considered??[]});
-    const {error:updateError}=await db.from("tasks").update({status:"completed",result:finalResult,updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);if(updateError)throw updateError;
+    const finalResult=JSON.stringify({summary:result.summary,steps:result.steps??[],deliverables:result.deliverables??[],artifact,apk_build:apkBuild,github_pull_request:githubPullRequest?{url:githubPullRequest.html_url,number:githubPullRequest.number,branch:githubPullRequest.head?.ref}:null,github_commit_error:githubCommitError,review:reviewer.content,generated_by:work.provider,reviewed_by:reviewer.provider,tests_executed:false,execution_mode:"Supabase Edge Function on-demand task execution",public_repositories_considered:result.public_repositories_considered??[]});
+    const {error:updateError}=await db.from("tasks").update({status:apkBuild?.status==="queued"?"running":"completed",result:finalResult,updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);if(updateError)throw updateError;
     await storeAgentMessage(db,ownerId,"Task Execution Agent","Completed task: "+String(task.title)+"\n"+String(result.summary??"")+"\nDeliverables: "+(artifact?.name??"report only")+(githubPullRequest?"\nGitHub review PR: "+githubPullRequest.html_url:"")+(githubCommitError?"\nGitHub write not completed: "+githubCommitError:""));
-    return json({ok:true,task_id:taskId,status:"completed",result:{...result,artifact,github_pull_request:githubPullRequest?{url:githubPullRequest.html_url,number:githubPullRequest.number,branch:githubPullRequest.head?.ref}:null,github_commit_error:githubCommitError,review:reviewer.content,tests_executed:false,execution_mode:"on-demand"}});
+    return json({ok:true,task_id:taskId,status:apkBuild?.status==="queued"?"running":"completed",result:{...result,artifact,apk_build:apkBuild,github_pull_request:githubPullRequest?{url:githubPullRequest.html_url,number:githubPullRequest.number,branch:githubPullRequest.head?.ref}:null,github_commit_error:githubCommitError,review:reviewer.content,tests_executed:false,execution_mode:"on-demand"}});
    }catch(e){
     await db.from("tasks").update({status:"failed",result:"Task execution failed: "+(e instanceof Error?e.message:String(e)),updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);
     throw e;
