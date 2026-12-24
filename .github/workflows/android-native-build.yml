@@ -3,9 +3,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 concurrency:
-  group: android-native-apk-build-final-v4
-  cancel-in-progress: true
+  group: android-native-apk-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
