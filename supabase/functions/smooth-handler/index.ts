@@ -256,13 +256,19 @@ Deno.serve(async(req)=>{
     const blenderIntent=/(?:\b(?:blender|3d scene|3d animation|3d video)\b.{0,100}\b(?:generate|create|render|make|banao|bana|kar|karo)\b|\b(?:generate|create|render|make|banao|bana|kar|karo)\b.{0,100}\b(?:blender|3d scene|3d animation|3d video)\b)/i.test(message)||creativeFollowup;
     const websiteUrl=message.match(/https?:\/\/[^\s<>"']+/i)?.[0]?.replace(/[),.;]+$/,"");
     const websiteAuditIntent=!!websiteUrl&&/bug hunt|bug hunting|website audit|site audit|security audit|scrape|scraping|browser research|browser scrape|website review/i.test(message);
+    const apkStatusIntent=/(?:\bapk\b.*\b(?:status|check|ready|download|link)\b|\b(?:status|check)\b.*\bapk\b)/i.test(message);
+    const previousApkJobId=(history??[]).slice().reverse().map((m:any)=>String(m.content??"").match(/APK build job ID:\s*([0-9a-f-]{36})/i)?.[1]).find(Boolean)??null;
     const backgroundWork=(async()=>{
      const callInternal=async(action:string,payload:Record<string,unknown>={})=>{
       const response=await fetch(url+"/functions/v1/smooth-handler",{method:"POST",headers:{"Authorization":"Bearer "+token,"apikey":anon,"Content-Type":"application/json"},body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(120000)});
       const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error??(action+" failed"));return data;
      };
      try{
-      if(videoIntent&&!blenderIntent){
+      if(apkStatusIntent&&previousApkJobId){
+       const status=await callInternal("mobile.apk.status",{job_id:previousApkJobId});
+       if(status.status==="done")await storeAgentMessage(db,ownerId,"APK Build Agent","Generated APK is ready. Download: "+String(status.url??"link unavailable")+"\\nSize: "+String(status.size_bytes??"unknown")+" bytes.");
+       else await storeAgentMessage(db,ownerId,"APK Build Agent","APK build status: "+String(status.status??"unknown")+". "+String(status.error??status.detail??"The Android build and emulator check are still running.")+" Job ID: "+previousApkJobId+".");
+      }else if(videoIntent&&!blenderIntent){
        const durationMatch=message.match(/\b(\d{1,2})\s*(?:sec|secs|second|seconds|s)\b/i),duration=durationMatch?Math.max(1,Math.min(15,Number(durationMatch[1]))):8;
        const generated=await callInternal("media.video.generate",{prompt:message,duration,aspect_ratio:"9:16",resolution:"720p"});
        await storeAgentMessage(db,ownerId,"AI Video Agent","Grok video generation started. The job is running in the background; request ID: "+generated.request_id+".");
@@ -322,7 +328,21 @@ Deno.serve(async(req)=>{
        const executionData=await executionResponse.json();
        if(!executionResponse.ok||!executionData.ok)throw new Error(executionData.error??"Autonomous task execution failed");
        const pr=executionData.result?.github_pull_request?.url;
-       await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Execution completed. "+String(executionData.result?.summary??"")+" "+(pr?"Code changes are isolated in a GitHub review pull request: "+pr:"")+(executionData.result?.github_commit_error?" GitHub delivery issue: "+executionData.result.github_commit_error:""));
+       const apkJob=executionData.result?.apk_build;
+       if(apkJob?.job_id&&apkJob.status==="queued"){
+        await storeAgentMessage(db,ownerId,"APK Build Agent","Generated Android source is ready. A real debug APK build, Gradle compilation and Android emulator launch test have started. APK build job ID: "+apkJob.job_id+".");
+        let apkResult:any=null;
+        for(let attempt=0;attempt<12;attempt++){
+         await new Promise(resolve=>setTimeout(resolve,10000));
+         const status=await callInternal("mobile.apk.status",{job_id:apkJob.job_id});
+         if(status.status==="done"){apkResult=status;break;}
+         if(status.status==="failed"){apkResult=status;break;}
+        }
+        if(apkResult?.status==="done")await storeAgentMessage(db,ownerId,"APK Build Agent","APK compiled, installed and launched successfully in the Android emulator. Download the actual APK: "+String(apkResult.url??"link unavailable")+"\\nFile size: "+String(apkResult.size_bytes??"unknown")+" bytes.");
+        else if(apkResult?.status==="failed")await storeAgentMessage(db,ownerId,"APK Build Agent","The generated APK did not pass build/emulator verification: "+String(apkResult.error??"Build failed")+(apkResult.run_url?"\\nBuild log: "+apkResult.run_url:""));
+        else await storeAgentMessage(db,ownerId,"APK Build Agent","The APK is still building in GitHub Actions. Job ID: "+apkJob.job_id+". Ask “APK status” in this chat to check the real build and emulator result.");
+       }else if(apkJob?.error)await storeAgentMessage(db,ownerId,"APK Build Agent","No APK was claimed as complete. "+String(apkJob.error));
+       await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Source execution completed. "+String(executionData.result?.summary??"")+" "+(pr?"Code changes are isolated in a GitHub review pull request: "+pr:"")+(executionData.result?.github_commit_error?" GitHub delivery issue: "+executionData.result.github_commit_error:""));
       }
      }catch(e){
       const reason=String(e instanceof Error?e.message:e).slice(0,5000);
