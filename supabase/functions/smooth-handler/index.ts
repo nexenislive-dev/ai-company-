@@ -1072,7 +1072,7 @@ Deno.serve(async(req)=>{
    if(run.status!=="completed")return json({ok:true,status:run.status??"queued",job_id:jobId,run_url:run.html_url});
    if(run.conclusion!=="success"){
     await db.from("company_artifacts").update({kind:"apk_build_failed",name:"Generated APK build failed "+jobId+".apk"}).eq("id",record.id).eq("owner_id",ownerId);
-    return json({ok:false,status:"failed",job_id:jobId,error:"Generated Android APK build or emulator test failed",run_url:run.html_url});
+    return json({ok:true,status:"failed",job_id:jobId,error:"Generated Android APK build or emulator test failed",run_url:run.html_url});
    }
    const artifactList=await githubJson("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/runs/"+run.id+"/artifacts?per_page=100",gh);
    const buildArtifact=(artifactList.artifacts??[]).find((x:any)=>x.name==="Generated-Android-APK-"+jobId&&!x.expired);
@@ -1081,9 +1081,9 @@ Deno.serve(async(req)=>{
    if(!download.ok)return json({ok:false,status:"artifact_download_failed",job_id:jobId,error:"GitHub APK artifact download failed: HTTP "+download.status,run_url:run.html_url},502);
    const archive=await JSZip.loadAsync(await download.arrayBuffer());
    const apkEntry=Object.values(archive.files).find((x:any)=>!x.dir&&String(x.name).endsWith("Generated-Android-App.apk")) as any;
-   if(!apkEntry)return json({ok:false,status:"artifact_invalid",job_id:jobId,error:"Build artifact did not contain Generated-Android-App.apk",run_url:run.html_url},502);
+   if(!apkEntry)return json({ok:true,status:"failed",job_id:jobId,error:"Build artifact did not contain Generated-Android-App.apk",run_url:run.html_url});
    const apkBytes=await apkEntry.async("uint8array");
-   if(apkBytes.length<1024||apkBytes.length>150_000_000)return json({ok:false,status:"artifact_invalid",job_id:jobId,error:"Generated APK is empty or exceeds the 150MB storage limit",run_url:run.html_url},413);
+   if(apkBytes.length<1024||apkBytes.length>150_000_000)return json({ok:true,status:"failed",job_id:jobId,error:"Generated APK is empty or exceeds the 150MB storage limit",run_url:run.html_url});
    const {error:uploadError}=await db.storage.from("company-files").upload(outputPath,apkBytes,{contentType:"application/vnd.android.package-archive",upsert:false});if(uploadError)throw uploadError;
    const size=apkBytes.length;
    const {data:updated,error:updateError}=await db.from("company_artifacts").update({kind:"apk_build",name:"Generated Android APK "+jobId+".apk",size_bytes:size}).eq("id",record.id).eq("owner_id",ownerId).select().single();if(updateError)throw updateError;
