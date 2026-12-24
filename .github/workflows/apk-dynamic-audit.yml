@@ -32,6 +32,10 @@ jobs:
     steps:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+      - name: Install Android build tools
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Download private APK
         env:
           APK_URL: ${{ inputs.apk_url }}
@@ -98,6 +102,7 @@ jobs:
           python3 - <<'PY'
           import json, os, pathlib
           root=pathlib.Path('/tmp/apk-audit')
+          root.mkdir(parents=True, exist_ok=True)
           def read(name, limit=12000):
               p=root/name
               return p.read_text(errors='replace')[-limit:] if p.exists() else ''
