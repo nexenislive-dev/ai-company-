@@ -287,7 +287,7 @@ Deno.serve(async(req)=>{
       }else if(apkStatusIntent&&previousApkJobId){
        const status=await callInternal("mobile.apk.status",{job_id:previousApkJobId});
        await db.from("tasks").update({status:status.status==="done"?"completed":status.status==="failed"?"failed":"running",result:JSON.stringify(status),updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
-       if(status.status==="done")await storeAgentMessage(db,ownerId,"APK Build Agent","Generated APK is ready. Download: "+String(status.url??"link unavailable")+"\\nSize: "+String(status.size_bytes??"unknown")+" bytes.");
+       if(status.status==="done")await storeAgentMessage(db,ownerId,"APK Build Agent",status.download_type==="zip"?"APK build and emulator test passed. Download the GitHub artifact ZIP and extract Generated-Android-App.apk: "+String(status.url??"link unavailable"):"Generated APK is ready. Direct download: "+String(status.url??"link unavailable")+"\\nSize: "+String(status.size_bytes??"unknown")+" bytes.");
        else await storeAgentMessage(db,ownerId,"APK Build Agent","APK build status: "+String(status.status??"unknown")+". "+String(status.error??status.detail??"The Android build and emulator check are still running.")+" Job ID: "+previousApkJobId+".");
       }else if(videoIntent&&!blenderIntent){
        const durationMatch=message.match(/\b(\d{1,2})\s*(?:sec|secs|second|seconds|s)\b/i),duration=durationMatch?Math.max(2,Math.min(10,Number(durationMatch[1]))):5;
@@ -359,7 +359,7 @@ Deno.serve(async(req)=>{
          if(status.status==="done"){apkResult=status;break;}
          if(status.status==="failed"){apkResult=status;break;}
         }
-        if(apkResult?.status==="done")await storeAgentMessage(db,ownerId,"APK Build Agent","APK compiled, installed and launched successfully in the Android emulator. Download the actual APK: "+String(apkResult.url??"link unavailable")+"\\nFile size: "+String(apkResult.size_bytes??"unknown")+" bytes.");
+        if(apkResult?.status==="done")await storeAgentMessage(db,ownerId,"APK Build Agent",apkResult.download_type==="zip"?"APK compiled, installed and launched successfully in the Android emulator. Supabase Free cannot store APKs over 50MB, so download this GitHub artifact ZIP and extract Generated-Android-App.apk: "+String(apkResult.url??"link unavailable"):"APK compiled, installed and launched successfully in the Android emulator. Direct APK download: "+String(apkResult.url??"link unavailable")+"\\nFile size: "+String(apkResult.size_bytes??"unknown")+" bytes.");
         else if(apkResult?.status==="failed")await storeAgentMessage(db,ownerId,"APK Build Agent","The generated APK did not pass build/emulator verification: "+String(apkResult.error??"Build failed")+(apkResult.run_url?"\\nBuild log: "+apkResult.run_url:""));
         else await storeAgentMessage(db,ownerId,"APK Build Agent","The APK is still building in GitHub Actions. Job ID: "+apkJob.job_id+". Ask “APK status” in this chat to check the real build and emulator result.");
        }else if(apkJob?.error)await storeAgentMessage(db,ownerId,"APK Build Agent","No APK was claimed as complete. "+String(apkJob.error));
