@@ -43,6 +43,38 @@ public final class JarvisWakeModule extends ReactContextBaseJavaModule {
     } catch (Exception error) { promise.reject("JARVIS_STATUS_FAILED", error); }
   }
 
+  @ReactMethod public void launchApp(String appName, Promise promise) {
+    try {
+      String requested = appName == null ? "" : appName.trim().toLowerCase(java.util.Locale.ROOT);
+      java.util.Map<String, String> aliases = new java.util.HashMap<>();
+      aliases.put("whatsapp", "com.whatsapp");
+      aliases.put("youtube", "com.google.android.youtube");
+      aliases.put("chrome", "com.android.chrome");
+      aliases.put("telegram", "org.telegram.messenger");
+      aliases.put("instagram", "com.instagram.android");
+      aliases.put("facebook", "com.facebook.katana");
+      aliases.put("gmail", "com.google.android.gm");
+      aliases.put("maps", "com.google.android.apps.maps");
+      aliases.put("settings", "com.android.settings");
+      aliases.put("messages", "com.google.android.apps.messaging");
+      aliases.put("phone", "com.google.android.dialer");
+      aliases.put("spotify", "com.spotify.music");
+      String packageName = aliases.containsKey(requested) ? aliases.get(requested) : requested;
+      if (!packageName.matches("[a-zA-Z0-9_]+(\\\\.[a-zA-Z0-9_]+)+")) {
+        promise.reject("APP_NAME_INVALID", "Use a supported app name or a valid Android package ID.");
+        return;
+      }
+      Intent launch = context.getPackageManager().getLaunchIntentForPackage(packageName);
+      if (launch == null) {
+        promise.reject("APP_NOT_FOUND", "The app is not installed or Android does not expose a launcher activity: " + packageName);
+        return;
+      }
+      launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      context.startActivity(launch);
+      promise.resolve(packageName);
+    } catch (Exception error) { promise.reject("APP_LAUNCH_FAILED", error); }
+  }
+
   @ReactMethod public void openAccessibilitySettings(Promise promise) {
     try {
       Intent intent = new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
