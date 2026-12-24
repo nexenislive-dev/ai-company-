@@ -143,10 +143,10 @@ function roleBucket(value:any):string {
  return role;
 }
 async function ensureAgents(db:any,ownerId:string){
- const {data:existing,error}=await db.from("agents").select("id,role,is_owner").eq("owner_id",ownerId);
+ const {data:existing,error}=await db.from("agents").select("id,role,is_owner,status").eq("owner_id",ownerId);
  if(error)throw error;
  const current=existing??[];
- const nonOwnerCount=current.filter((a:any)=>a.is_owner!==true).length;
+ const nonOwnerCount=current.filter((a:any)=>a.is_owner!==true&&a.status!=="fired").length;
  const missing=defaults.filter((seed:any,index:number)=>seed.is_owner?!current.some((a:any)=>a.is_owner===true):!seed.is_owner&&nonOwnerCount<5&&index>0&&index-1>=nonOwnerCount);
  if(missing.length){
   const {error:insertError}=await db.from("agents").insert(missing.map((a:any)=>({...a,is_owner:a.is_owner===true,is_leader:false,owner_id:ownerId,status:"active",score:a.is_owner?100:70})));
