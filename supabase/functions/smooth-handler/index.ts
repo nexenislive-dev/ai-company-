@@ -8,7 +8,7 @@ const providers = [
  {name:"openrouter",key:"AI_KEY_2",url:"https://openrouter.ai/api/v1/chat/completions",model:Deno.env.get("OPENROUTER_MODEL")??"openai/gpt-4o-mini"},
  {name:"gemini",key:"AI_KEY_3",url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:Deno.env.get("GEMINI_MODEL")??"gemini-3.8-flash",fallbackModels:["gemini-3.8-flash","gemini-3.5-flash-lite"]},
  {name:"claude",key:"AI_KEY_4",url:"https://api.anthropic.com/v1/messages",model:Deno.env.get("CLAUDE_MODEL")??"claude-opus-5-5"},
- {name:"nvidia",key:"AI_KEY_5",url:"https://integrate.api.nvidia.com/v1/chat/completions",model:Deno.env.get("NVIDIA_MODEL")??"nvidia/nemotron-3.5-super-vl-120b-a12b",fallbackModels:["nvidia/nemotron-3.5-super-vl-120b-a12b","nvidia/llama-3.1-nemotron-nano-8b-v1"]}
+ {name:"nvidia",key:"AI_KEY_5",url:"https://integrate.api.nvidia.com/v1/chat/completions",model:Deno.env.get("NVIDIA_MODEL")??"nvidia/nemotron-3.5-lightning-30b-a3b",fallbackModels:["nvidia/nemotron-3.5-lightning-30b-a3b","nvidia/nemotron-3.5-bolt-e4b"]}
 ];
 type Msg={role:"system"|"user"|"assistant";content:string};
 async function askAI(messages:Msg[],preferredIndex=0,strictProvider=false) {
@@ -28,14 +28,14 @@ async function askAI(messages:Msg[],preferredIndex=0,strictProvider=false) {
      const raw=await response.text();let detail="";
      try{const parsed=JSON.parse(raw);detail=String(parsed.error?.message??parsed.error??parsed.message??"");}catch{detail=raw.slice(0,180);}
      failures.push(p.name+" ["+model+"]: HTTP "+response.status+(detail?": "+detail.slice(0,180):""));
-     if(response.status===404)continue;
+     if(response.status===404||response.status===408||response.status===429||response.status>=500)continue;
      providerUnavailable=true;break;
     }
     const data=await response.json();
     const content=claude?(data.content??[]).map((part:any)=>part.text??"").join("\n"):data.choices?.[0]?.message?.content;
     if(typeof content==="string"&&content.trim())return {content,provider:p.name,model};
     failures.push(p.name+" ["+model+"]: empty response");
-   }catch(e){failures.push(p.name+" ["+model+"]: "+String(e).slice(0,180));providerUnavailable=true;break;}
+   }catch(e){const reason=String(e);failures.push(p.name+" ["+model+"]: "+reason.slice(0,180));if(/TimeoutError|AbortError|timed out/i.test(reason))continue;providerUnavailable=true;break;}
   }
   if(providerUnavailable)continue;
  }
