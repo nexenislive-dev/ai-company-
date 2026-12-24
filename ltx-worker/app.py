@@ -127,6 +127,12 @@ if not output.is_file() or output.stat().st_size < 1024:
             raise RuntimeError(detail)
         if not output.is_file() or output.stat().st_size < 1024:
             raise RuntimeError("LTX inference completed without a valid MP4 output.")
+        compressed = OUTPUT_DIR / (req.job_id + "-compressed.mp4")
+        compression = subprocess.run(["ffmpeg", "-y", "-i", str(output), "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "27", "-maxrate", "2500k", "-bufsize", "5000k", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(compressed)], capture_output=True, text=True, timeout=300)
+        if compression.returncode != 0 or not compressed.is_file() or compressed.stat().st_size < 1024:
+            raise RuntimeError("LTX MP4 compression failed: " + (compression.stderr or compression.stdout or "unknown ffmpeg error")[-1000:])
+        output.unlink(missing_ok=True)
+        compressed.replace(output)
         size = output.stat().st_size
         if size > 45_000_000:
             raise RuntimeError("Generated MP4 exceeds the 45MB Supabase Free per-file limit. Reduce duration or resolution.")
