@@ -79,7 +79,8 @@ def render_and_upload(req: GenerateRequest):
     GPU_LOCK.acquire()
     render_dir = OUTPUT_DIR / req.job_id
     output = OUTPUT_DIR / (req.job_id + ".mp4")
-    try:\n        render_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        render_dir.mkdir(parents=True, exist_ok=True)
         save_job(req.job_id, {"job_id": req.job_id, "owner_id": req.owner_id, "status": "running", "updated_at": now(), "detail": "Loading LTX open-weight model on GPU."})
         import torch
         if not torch.cuda.is_available():
