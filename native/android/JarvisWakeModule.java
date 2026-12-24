@@ -29,4 +29,17 @@ public final class JarvisWakeModule extends ReactContextBaseJavaModule {
       promise.resolve(true);
     } catch (Exception error) { promise.reject("JARVIS_STOP_FAILED", error); }
   }
+
+  @ReactMethod public void isRunning(Promise promise) {
+    try {
+      android.app.ActivityManager manager = (android.app.ActivityManager) context.getSystemService(ReactApplicationContext.ACTIVITY_SERVICE);
+      boolean running = false;
+      if (manager != null) {
+        for (android.app.ActivityManager.RunningServiceInfo info : manager.getRunningServices(Integer.MAX_VALUE)) {
+          if (JarvisWakeService.class.getName().equals(info.service.getClassName())) { running = true; break; }
+        }
+      }
+      promise.resolve(running);
+    } catch (Exception error) { promise.reject("JARVIS_STATUS_FAILED", error); }
+  }
 }
