@@ -1,6 +1,13 @@
 import { supabase,invokeBrain } from './supabase';
 import type { Agent, Message, CompanyTask } from './types';
-async function ownerId(){const {data,error}=await supabase.auth.getUser();if(error||!data.user)throw new Error('Sign in required');return data.user.id;}
+async function ownerId(){
+ const {data,error}=await supabase.auth.getSession();
+ if(error)throw new Error('Private workspace session could not be restored: '+error.message);
+ if(data.session?.user?.id)return data.session.user.id;
+ const {data:anonymous,error:anonymousError}=await supabase.auth.signInAnonymously();
+ if(anonymousError||!anonymous.user?.id)throw new Error('Private workspace sign-in failed. Enable Anonymous Sign-Ins in Supabase Authentication settings, then reopen AI Company.');
+ return anonymous.user.id;
+}
 export async function listAgents():Promise<Agent[]>{
  const result=await invokeBrain<{agents:Agent[]}>('agents.list');return result.agents??[];
 }
