@@ -325,9 +325,38 @@ Deno.serve(async(req)=>{
        await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Execution completed. "+String(executionData.result?.summary??"")+" "+(pr?"Code changes are isolated in a GitHub review pull request: "+pr:"")+(executionData.result?.github_commit_error?" GitHub delivery issue: "+executionData.result.github_commit_error:""));
       }
      }catch(e){
-      const reason=String(e instanceof Error?e.message:e).slice(0,500);
-      await db.from("tasks").update({status:"failed",result:"Background execution failed: "+reason,updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
-      await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Background task could not be completed: "+reason);
+      const reason=String(e instanceof Error?e.message:e).slice(0,5000);
+      let automaticRepair:any=null;
+      const repairableFailure=/(?:typescript|\\bts\\d{3,4}\\b|syntaxerror|cannot find module|module not found|compilation failed|compile failed|gradle build failed|build failed|test suite failed|tests? failed|referenceerror|typeerror|traceback)/i.test(reason);
+      const pathMatch=reason.match(/((?:app|components|lib)\\/[A-Za-z0-9_./-]+\\.(?:ts|tsx|js|jsx))(?:[:(]\\d+)?/i);
+      const repairPath=pathMatch?.[1]??"";
+      if(repairableFailure&&repairPath&&!repairPath.split("/").some((part:string)=>part===".."||part===".")){
+       try{
+        const gh=Deno.env.get("GITHUB_TOKEN");
+        if(!gh)throw new Error("GITHUB_TOKEN is unavailable; automatic patch creation is disabled.");
+        const encodedPath=repairPath.split("/").map(encodeURIComponent).join("/");
+        const remote=await githubWrite("https://api.github.com/repos/nexenislive-dev/ai-company-/contents/"+encodedPath+"?ref=main",gh,"GET");
+        const remoteSource=remote.encoding==="base64"?new TextDecoder().decode(Uint8Array.from(atob(String(remote.content??"").replace(/\\s/g,"")),(c)=>c.charCodeAt(0))):String(remote.content??"");
+        if(!remoteSource)throw new Error("Could not safely retrieve the failing source file from main.");
+        const repair=await callInternal("repair.suggest",{file_path:repairPath,source_code:remoteSource,error_log:reason});
+        if(repair.ok&&repair.github_pull_request?.number&&repair.review?.approved===true&&["none","low"].includes(String(repair.review.severity??"").toLowerCase())){
+         automaticRepair={pull_request:repair.github_pull_request,review:repair.review,ci:"running"};
+         await storeAgentMessage(db,ownerId,"Self Repair Agent","Automatic repair created a reviewed patch for "+repairPath+". Pull request: "+repair.github_pull_request.url+". The repository will run source validation, an Android APK build and emulator launch test. Only a none/low severity patch limited to one application source file can auto-merge after every check passes.");
+        }else{
+         automaticRepair={blocked:true,error:repair.error??"Independent review rejected the patch",review:repair.review??null};
+         await storeAgentMessage(db,ownerId,"Self Repair Agent","Automatic repair did not apply a patch. "+String(repair.error??repair.review?.summary??"Independent review did not approve a safe low-risk fix."));
+        }
+       }catch(repairError){
+        automaticRepair={blocked:true,error:String(repairError instanceof Error?repairError.message:repairError).slice(0,500)};
+        await storeAgentMessage(db,ownerId,"Self Repair Agent","Automatic repair could not safely create a patch: "+automaticRepair.error);
+       }
+      }
+      const taskStatus=automaticRepair?.pull_request?"running":"failed";
+      const taskResult=automaticRepair?.pull_request
+       ?"Execution failed: "+reason+"\\nAutomatic Self Repair PR: "+automaticRepair.pull_request.url+"\\nCI and guarded auto-merge are pending."
+       :"Background execution failed: "+reason+(automaticRepair?.error?"\\nSelf Repair: "+automaticRepair.error:"");
+      await db.from("tasks").update({status:taskStatus,result:taskResult,updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
+      if(!automaticRepair?.pull_request)await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Background task could not be completed: "+reason);
      }
     })();
     const runtime=(globalThis as any).EdgeRuntime;
