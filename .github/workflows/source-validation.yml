@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
 concurrency:
-  group: source-validation-v2-${{ github.ref }}
+  group: source-validation-v2-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   app:
@@ -26,6 +26,7 @@ jobs:
         run: node --check plugins/withJarvisWakeService.js
   edge-function:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
@@ -78,6 +79,27 @@ jobs:
           blender --background --factory-startup --python blender-worker/scene_from_plan.py -- --plan-file /tmp/scene-plan.json --output /tmp/ai-company-render-test/test.mp4
           test -s /tmp/ai-company-render-test/test.mp4
           ffprobe -v error -show_entries format=format_name,duration,size -of json /tmp/ai-company-render-test/test.mp4
+  ltx-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate LTX GPU worker syntax and deployment contract
+        run: |
+          python -m py_compile ltx-worker/app.py
+          python - <<'PY'
+          from pathlib import Path
+          source = Path('ltx-worker/app.py').read_text()
+          docker = Path('ltx-worker/Dockerfile').read_text()
+          assert 'torch.cuda.is_available()' in source
+          assert 'LTX_WORKER_TOKEN' in source
+          assert 'createSignedUploadUrl' not in source
+          assert 'LTX-Video' in docker
+          assert 'Grok' not in source
+          print('LTX worker contract checks passed')
+          PY
   task-worker:
     runs-on: ubuntu-latest
     steps:
@@ -114,6 +136,16 @@ jobs:
               if not isinstance(data,dict) or 'jobs' not in data:
                   raise SystemExit(f'Invalid workflow structure: {file}')
           print(f'Validated {len(files)} GitHub Actions workflows')
+          generated = yaml.safe_load(Path('.github/workflows/project-apk-build.yml').read_text())
+          validation = next(step for step in generated['jobs']['build']['steps'] if step.get('name') == 'Validate generated project and prepare Android')
+          script = validation['run']
+          if r'\\n          case' in script:
+              raise SystemExit('Generated APK workflow contains a literal escaped newline in its shell script')
+          import subprocess
+          parsed = subprocess.run(['bash', '-n'], input=script, text=True, capture_output=True)
+          if parsed.returncode:
+              raise SystemExit('Generated APK workflow shell syntax is invalid: ' + parsed.stderr)
+          print('Generated APK workflow path validation shell syntax passed')
           PY
 
   sql-migration:

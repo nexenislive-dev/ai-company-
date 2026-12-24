@@ -1,0 +1,120 @@
+name: Build Generated Android APK
+run-name: Build generated APK ${{ inputs.job_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      owner_id:
+        description: Supabase owner UUID
+        required: true
+        type: string
+      job_id:
+        description: Unique APK build job ID
+        required: true
+        type: string
+      source_branch:
+        description: Generated source branch in this repository
+        required: true
+        type: string
+      project_path:
+        description: Isolated generated project folder within the source branch
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout workflow repository
+        uses: actions/checkout@v4
+      - name: Checkout generated project source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch }}
+          path: project
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android platform and build tools
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - name: Validate generated project and prepare Android
+        env:
+          PROJECT_PATH: ${{ inputs.project_path }}
+        run: |
+          set -euo pipefail
+          case "$PROJECT_PATH" in generated-projects/[0-9a-f-]*) ;; *) echo "Unsafe project path" >&2; exit 1 ;; esac
+          case "$PROJECT_PATH" in *..*) echo "Unsafe project path" >&2; exit 1 ;; esac
+          cd "project/$PROJECT_PATH"
+          test -s package.json
+          node -e "const p=require('./package.json'); if(!p || typeof p!=='object') process.exit(1); console.log('Project:',p.name||'unnamed');"
+          npm install --no-audit --no-fund
+          npx expo config --type public
+          npx expo prebuild --platform android --no-install --clean
+          test -f android/gradlew
+          chmod +x android/gradlew
+      - name: Run project checks and build installable debug APK
+        env:
+          PROJECT_PATH: ${{ inputs.project_path }}
+        run: |
+          set -euo pipefail
+          cd "project/$PROJECT_PATH"
+          if node -e "process.exit(require('./package.json').scripts?.typecheck ? 0 : 1)"; then npm run typecheck; fi
+          mkdir -p artifacts
+          cd android
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          APK="$(find app/build/outputs/apk -type f -name '*.apk' | sort | head -n 1)"
+          test -n "$APK" && test -s "$APK"
+          cp "$APK" ../artifacts/Generated-Android-App.apk
+          unzip -t ../artifacts/Generated-Android-App.apk
+          sha256sum ../artifacts/Generated-Android-App.apk | tee ../artifacts/SHA256SUMS.txt
+          printf "apk_size_bytes=%s\n" "$(stat -c%s ../artifacts/Generated-Android-App.apk)" > ../artifacts/BUILD-INFO.txt
+      - name: Detect Android package ID
+        id: package
+        env:
+          PROJECT_PATH: ${{ inputs.project_path }}
+        run: |
+          cd "project/$PROJECT_PATH"
+          set -euo pipefail
+          npx expo config --type public --json > /tmp/generated-expo-config.json
+          PACKAGE="$(node -e "const x=require('/tmp/generated-expo-config.json'); process.stdout.write(x.android?.package||'')")"
+          if [ -z "$PACKAGE" ]; then echo "Could not determine Android application ID." >&2; exit 1; fi
+          echo "application_id=$PACKAGE" >> "$GITHUB_OUTPUT"
+          echo "Android application ID: $PACKAGE"
+      - name: Install and launch generated APK in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          disable-animations: true
+          script: |
+            adb install "project/${{ inputs.project_path }}/artifacts/Generated-Android-App.apk"
+            adb shell monkey -p "${{ steps.package.outputs.application_id }}" 1
+            sleep 20
+            test -n "$(adb shell pidof "${{ steps.package.outputs.application_id }}")"
+            adb logcat -d -s AndroidRuntime:E > /tmp/generated-apk-runtime.log
+            ! grep -q "FATAL EXCEPTION" /tmp/generated-apk-runtime.log
+      - name: Save verified APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Generated-Android-APK-${{ inputs.job_id }}
+          path: |
+            project/${{ inputs.project_path }}/artifacts/Generated-Android-App.apk
+            project/${{ inputs.project_path }}/artifacts/SHA256SUMS.txt
+            project/${{ inputs.project_path }}/artifacts/BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 30

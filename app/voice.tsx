@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {supabase} from '../lib/supabase';
-import {Text,Pressable,ScrollView,NativeModules,Platform} from 'react-native';
+import {Text,Pressable,ScrollView,NativeModules,Platform,View} from 'react-native';
 import {AudioRecorder,AudioContext,AudioManager} from 'react-native-audio-api';
 import {Screen,Heading,Card,Muted,styles} from '../components/Screen';
 import {runCompanyAction} from '../lib/ai';
@@ -114,7 +114,7 @@ function pcm16Base64(samples:Float32Array){
  for(let i=0;i<samples.length;i++){const v=Math.max(-1,Math.min(1,samples[i]));pcm[i]=v<0?v*32768:v*32767;}
  const bytes=new Uint8Array(pcm.buffer);let binary='';for(let i=0;i<bytes.length;i+=0x4000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x4000));return btoa(binary);
 }
-export default function Voice(){
+export default function Voice({inline=false,onClose}:{inline?:boolean;onClose?:()=>void}){
  const [status,setStatus]=useState('Disconnected'),[transcript,setTranscript]=useState(''),[busy,setBusy]=useState(false);
  const socket=useRef<WebSocket|null>(null),recorder=useRef<AudioRecorder|null>(null),context=useRef<AudioContext|null>(null),queue=useRef<any>(null),ready=useRef(false),playing=useRef(false),mutedRef=useRef(false),listeningRef=useRef(false),decodeChain=useRef(Promise.resolve());
  const stop=async()=>{
@@ -163,8 +163,8 @@ export default function Voice(){
     {name:'termux_write_file',description:'Write or update a text file only inside the paired Termux AI Company workspace.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'},content:{type:'STRING'}},required:['path','content']}},
     {name:'termux_run',description:'Run an allowlisted build or Git command inside the paired Termux AI Company workspace. Never use destructive commands, shell interpreters, or run commands outside the workspace.',parameters:{type:'OBJECT',properties:{argv:{type:'ARRAY',items:{type:'STRING'}},cwd:{type:'STRING'},timeout_seconds:{type:'INTEGER'}},required:['argv']}},
     {name:'generate_image',description:'Generate an image and save it to the owner private cloud storage.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING',description:'Detailed image prompt'}},required:['prompt']}},
-    {name:'generate_video',description:'Start a Grok Imagine video generation job. This uses paid xAI video credits. Only call when the owner explicitly asks to generate a video.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'},duration:{type:'INTEGER'},aspect_ratio:{type:'STRING'},resolution:{type:'STRING'}},required:['prompt']}},
-    {name:'check_video_status',description:'Check a previously created Grok video job using its request ID and save completed video to cloud storage.',parameters:{type:'OBJECT',properties:{request_id:{type:'STRING'}},required:['request_id']}},
+    {name:'generate_video',description:'Generate a video with the self-hosted LTX open-weight GPU worker. No paid Grok API fallback is used. Only call when the owner explicitly asks to generate a video.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'},duration:{type:'INTEGER'},aspect_ratio:{type:'STRING'},resolution:{type:'STRING'}},required:['prompt']}},
+    {name:'check_video_status',description:'Check a previously created LTX GPU video job using its request ID and return the saved MP4 link.',parameters:{type:'OBJECT',properties:{request_id:{type:'STRING'}},required:['request_id']}},
     {name:'execute_code',description:'Execute a short code snippet in the remote sandbox and return stdout/stderr.',parameters:{type:'OBJECT',properties:{language:{type:'STRING'},code:{type:'STRING'},stdin:{type:'STRING'}},required:['language','code']}},
     {name:'company_group_chat',description:'Send the owner request into the same persistent AI Company shared chat. All five company agents will read the shared history, discuss sequentially, save their own replies in the shared room, and all five agents contribute independently to the same chat. Use for normal questions, planning, analysis and collaboration. Do not create a background task unless the owner explicitly asks for execution.',parameters:{type:'OBJECT',properties:{message:{type:'STRING',description:'The exact owner request or question'}},required:['message']}},
     {name:'execute_task',description:'Create and actually execute a multi-step task using the company AI agents. Use only when the owner explicitly asks you to perform work.',parameters:{type:'OBJECT',properties:{title:{type:'STRING'},description:{type:'STRING'}},required:['title','description']}}
@@ -201,5 +201,6 @@ export default function Voice(){
   }catch(e){setStatus(e instanceof Error?e.message:String(e));await stop();}
  };
  useEffect(()=>{void start();},[]);
- return <Screen><Heading>AI Company Voice</Heading><Muted>One live voice control for your shared AI team. Speak naturally; the five agents use the same company chat and available tools.</Muted><Card><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End voice':'🎙 Start voice'}</Text></Pressable><Text style={styles.small}>Live transcription · interruptible speech · Gemini Live WebSocket</Text></Card><Card><Text style={styles.text}>Conversation</Text><ScrollView style={{maxHeight:300}}><Text selectable style={styles.text}>{transcript||'Your voice conversation will appear here.'}</Text></ScrollView></Card></Screen>;
+  const panel=<><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Heading>Voice chat</Heading>{onClose?<Pressable onPress={()=>{void stop();onClose();}}><Text style={{color:palette.accent,fontWeight:'700'}}>Close</Text></Pressable>:null}</View><Muted>Speak naturally. Your requests go through the same shared AI Company chat.</Muted><Card><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End voice':'🎙 Start voice'}</Text></Pressable><Text style={styles.small}>Live microphone · spoken replies · five-agent shared chat</Text></Card><Card><Text style={styles.text}>Voice transcript</Text><ScrollView style={{maxHeight:inline?150:300}}><Text selectable style={styles.text}>{transcript||'Your voice conversation will appear here.'}</Text></ScrollView></Card></>;
+  return inline?<View style={{backgroundColor:palette.panel,borderColor:palette.line,borderWidth:1,borderRadius:18,padding:12,gap:10,maxHeight:340}}>{panel}</View>:<Screen>{panel}</Screen>;
 }

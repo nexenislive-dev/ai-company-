@@ -18,10 +18,10 @@ export async function listMessages():Promise<Message[]>{
  if(error)throw error;return ((data??[]) as Message[]).reverse();
 }
 export async function listTasks():Promise<CompanyTask[]>{
- const {data,error}=await supabase.from('tasks').select('*').order('created_at',{ascending:false}).limit(100);
- if(error)throw error;return (data??[]) as CompanyTask[];
+ const result=await invokeBrain<{tasks:CompanyTask[]}>('tasks.list');return result.tasks??[];
 }
 export async function createTask(title:string,description:string){
- const {data,error}=await supabase.from('tasks').insert({owner_id:await ownerId(),title,description,status:'queued'}).select().single();
+ const id=await ownerId();
+ const {data,error}=await supabase.from('tasks').insert({owner_id:id,user_id:id,title,description,status:'queued'}).select().single();
  if(error)throw error;return data as CompanyTask;
 }
