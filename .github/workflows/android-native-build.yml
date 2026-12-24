@@ -43,7 +43,7 @@ jobs:
         run: npx expo config --type public
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install --clean
-      - name: Ensure JavaScript bundle is embedded in APK
+      - name: Configure standalone React Native APK bundle
         run: |
           node <<'NODE'
           const fs = require('fs');
@@ -51,13 +51,31 @@ jobs:
           let s = fs.readFileSync(p, 'utf8');
           const start = s.indexOf('react {');
           if (start < 0) throw new Error('React Native Gradle react {} block not found');
-          const end = s.indexOf('}', start);
-          if (end < 0) throw new Error('React Native Gradle react {} block is malformed');
-          const block = s.slice(start, end);
-          if (!block.includes('debuggableVariants')) {
-            s = s.slice(0, end) + '\n    // Bundle JS for debug APKs so the installed APK never requires Metro.\n    debuggableVariants = []\n' + s.slice(end);
+          const blockStart = s.indexOf('\n', start) + 1;
+          const match = s.slice(blockStart).match(/^\}/m);
+          if (!match) throw new Error('React Native Gradle react {} block is malformed');
+          const end = blockStart + match.index;
+          const block = s.slice(blockStart, end);
+          const required = [
+            'entryFile = file("$rootDir/../node_modules/expo-router/entry.js")',
+            'reactNativeDir = file("$rootDir/../node_modules/react-native")',
+            'codegenDir = file("$rootDir/../node_modules/@react-native/codegen")',
+            'debuggableVariants = []'
+          ];
+          let lines = block.split('\n').filter(line =>
+            !/^\s*(entryFile|reactNativeDir|codegenDir|debuggableVariants)\s*=/.test(line)
+          );
+          lines.push(...required.map(line => '    ' + line));
+          s = s.slice(0, blockStart) + lines.join('\n') + '\n' + s.slice(end);
+          for (const path of [
+            'node_modules/expo-router/entry.js',
+            'node_modules/react-native/package.json',
+            'node_modules/@react-native/codegen/package.json'
+          ]) {
+            if (!fs.existsSync(path)) throw new Error('Required native build path missing: ' + path);
           }
           fs.writeFileSync(p, s);
+          console.log(s.split('\n').slice(0, 35).map((line, i) => String(i + 1).padStart(3) + ' ' + line).join('\n'));
           NODE
       - name: Build standalone debug APK with embedded JS
         run: |
