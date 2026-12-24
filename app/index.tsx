@@ -209,11 +209,32 @@ export default function Chat(){
   {chatBusy||repairBusy?<View style={{backgroundColor:palette.panel,borderRadius:14,padding:14,flexDirection:'row',alignItems:'center',gap:10}}><ActivityIndicator color={palette.accent}/><Text style={{color:palette.muted,flex:1}}>{repairBusy?'Self Repair is working…':'AI Company is replying…'}</Text></View>:null}
   </ScrollView>
   {err?<Text style={{color:palette.red}}>{err}</Text>:null}
+  {repairMode?<View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:18,padding:12,gap:9}}>
+   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+    <Text style={{color:palette.text,fontWeight:'800',fontSize:15}}>Self Repair · same chat</Text>
+    <Pressable onPress={()=>setRepairMode(false)}><Text style={{color:palette.accent,fontWeight:'700'}}>Close</Text></Pressable>
+   </View>
+   <TextInput value={repairPath} onChangeText={setRepairPath} placeholder="Project file path (e.g. app/index.tsx)" placeholderTextColor={palette.muted} autoCapitalize="none" style={{color:palette.text,borderWidth:1,borderColor:palette.line,borderRadius:10,padding:10}}/>
+   <TextInput value={repairError} onChangeText={setRepairError} placeholder="Paste the error / failing test output" placeholderTextColor={palette.muted} multiline style={{color:palette.text,minHeight:65,borderWidth:1,borderColor:palette.line,borderRadius:10,padding:10,textAlignVertical:'top'}}/>
+   <TextInput value={repairCode} onChangeText={setRepairCode} placeholder="Paste the complete current file source" placeholderTextColor={palette.muted} multiline style={{color:palette.text,minHeight:110,maxHeight:190,borderWidth:1,borderColor:palette.line,borderRadius:10,padding:10,textAlignVertical:'top',fontFamily:Platform.OS==='ios'?'Menlo':'monospace',fontSize:11}}/>
+   <Pressable disabled={repairBusy||!repairPath.trim()||!repairError.trim()||!repairCode.trim()} onPress={()=>void repair()} style={{backgroundColor:palette.accent,padding:12,borderRadius:12,alignItems:'center',opacity:repairBusy?0.5:1}}>
+    <Text style={{color:'#fff',fontWeight:'800'}}>{repairBusy?'Repairing and reviewing…':'Analyze, patch and create review PR'}</Text>
+   </Pressable>
+   {repairPrNumber?<View style={{gap:7}}>
+    <Text style={{color:palette.muted,fontSize:12}}>Self Repair PR #{repairPrNumber} · {repairCi||'CI not checked yet'}</Text>
+    {repairCiDetails.map((item,i)=><Text key={i} style={{color:palette.muted,fontSize:11}}>{item}</Text>)}
+    <View style={{flexDirection:'row',gap:8}}>
+     <Pressable disabled={repairCiBusy} onPress={()=>void checkRepairCi()} style={{flex:1,backgroundColor:palette.panel2,padding:10,borderRadius:10,alignItems:'center'}}><Text style={{color:palette.text,fontWeight:'700'}}>{repairCiBusy?'Checking…':'Check GitHub CI'}</Text></Pressable>
+     <Pressable disabled={repairCiBusy||!repairCi.startsWith('passed')} onPress={mergeRepair} style={{flex:1,backgroundColor:repairCi.startsWith('passed')?palette.accent:palette.panel2,padding:10,borderRadius:10,alignItems:'center',opacity:repairCi.startsWith('passed')?1:0.5}}><Text style={{color:'#fff',fontWeight:'700'}}>Owner approve & merge</Text></Pressable>
+    </View>
+   </View>:null}
+  </View>:null}
   <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>
 
    {attachment?<Text style={{color:palette.text,fontSize:12}}>{attachment.name} · {attachment.size?Math.round(attachment.size/1024)+' KB':'size unknown'} <Text onPress={()=>{setAttachment(null);setAttachmentStatus('');}} style={{color:palette.red}}> Remove</Text></Text>:null}\n   {attachmentStatus?<Text style={{color:palette.muted,fontSize:11}}>{attachmentStatus}</Text>:null}
    <TextInput value={input} onChangeText={setInput} placeholder="Message AI Company…" placeholderTextColor={palette.muted} multiline style={{color:palette.text,minHeight:54,maxHeight:150,paddingHorizontal:8,paddingTop:8,textAlignVertical:'top',fontSize:16}}/>
-   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'flex-end',gap:8}}>
+   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+    <Pressable onPress={()=>setRepairMode(v=>!v)} disabled={chatBusy||repairBusy} style={{backgroundColor:repairMode?palette.accent:palette.panel2,borderRadius:16,paddingHorizontal:14,paddingVertical:10}}><Text style={{color:'#fff',fontWeight:'700'}}>🛠 Self Repair</Text></Pressable>
     <Pressable onPress={send} disabled={chatBusy||(!input.trim()&&!attachment)} style={{backgroundColor:palette.accent,borderRadius:18,paddingHorizontal:22,paddingVertical:11,opacity:chatBusy?0.5:1}}>
      <Text style={{color:'#fff',fontWeight:'800'}}>{chatBusy?'Sending…':'Send'}</Text>
     </Pressable>
