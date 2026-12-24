@@ -33,7 +33,8 @@
     "react-native-audio-api": "1.0.2",
     "expo-font": "~14.0.12",
     "expo-camera": "~17.0.10",
-    "expo-image-picker": "~17.0.11"
+    "expo-image-picker": "~17.0.11",
+    "expo-video": "~3.0.16"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
