@@ -148,7 +148,13 @@ if not output.is_file() or output.stat().st_size < 1024:
 
 @APP.get("/health")
 def health():
-    return {"ok": True, "worker": "ltx-video-2b", "gpu_required": True, "model_config": PIPELINE_CONFIG}
+    try:
+        import torch
+        gpu_available = bool(torch.cuda.is_available())
+        gpu_name = torch.cuda.get_device_name(0) if gpu_available else None
+        return {"ok": gpu_available, "worker": "ltx-video-2b", "gpu_required": True, "gpu_available": gpu_available, "gpu_name": gpu_name, "model_config": PIPELINE_CONFIG}
+    except Exception as exc:
+        return {"ok": False, "worker": "ltx-video-2b", "gpu_required": True, "gpu_available": False, "error": str(exc)[:300]}
 
 
 @APP.post("/generate")
