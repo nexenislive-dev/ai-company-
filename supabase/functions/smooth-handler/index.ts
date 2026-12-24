@@ -1070,10 +1070,18 @@ Deno.serve(async(req)=>{
     await db.from("company_artifacts").update({kind:"apk_build_failed",name:"Generated APK build failed "+jobId+".apk"}).eq("id",record.id).eq("owner_id",ownerId);
     return json({ok:false,status:"failed",job_id:jobId,error:"Generated Android APK build or emulator test failed",run_url:run.html_url});
    }
-   const {data:files,error:listError}=await db.storage.from("company-files").list(ownerId+"/generated-apks",{search:jobId});if(listError)throw listError;
-   const stored=files?.find((x:any)=>x.name===jobId+".apk");
-   if(!stored)return json({ok:true,status:"upload_pending",job_id:jobId,run_url:run.html_url});
-   const size=Number(stored.metadata?.size??0);if(size<1024)return json({ok:false,status:"failed",job_id:jobId,error:"Uploaded APK is empty or invalid",run_url:run.html_url});
+   const artifactList=await githubJson("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/runs/"+run.id+"/artifacts?per_page=100",gh);
+   const buildArtifact=(artifactList.artifacts??[]).find((x:any)=>x.name==="Generated-Android-APK-"+jobId&&!x.expired);
+   if(!buildArtifact)return json({ok:true,status:"artifact_pending",job_id:jobId,run_url:run.html_url});
+   const download=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/artifacts/"+buildArtifact.id+"/zip",{headers:{"Authorization":"Bearer "+gh,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"AI-Company-Ultimate"},signal:AbortSignal.timeout(60000)});
+   if(!download.ok)return json({ok:false,status:"artifact_download_failed",job_id:jobId,error:"GitHub APK artifact download failed: HTTP "+download.status,run_url:run.html_url},502);
+   const archive=await JSZip.loadAsync(await download.arrayBuffer());
+   const apkEntry=Object.values(archive.files).find((x:any)=>!x.dir&&String(x.name).endsWith("Generated-Android-App.apk")) as any;
+   if(!apkEntry)return json({ok:false,status:"artifact_invalid",job_id:jobId,error:"Build artifact did not contain Generated-Android-App.apk",run_url:run.html_url},502);
+   const apkBytes=await apkEntry.async("uint8array");
+   if(apkBytes.length<1024||apkBytes.length>150_000_000)return json({ok:false,status:"artifact_invalid",job_id:jobId,error:"Generated APK is empty or exceeds the 150MB storage limit",run_url:run.html_url},413);
+   const {error:uploadError}=await db.storage.from("company-files").upload(outputPath,apkBytes,{contentType:"application/vnd.android.package-archive",upsert:false});if(uploadError)throw uploadError;
+   const size=apkBytes.length;
    const {data:updated,error:updateError}=await db.from("company_artifacts").update({kind:"apk_build",name:"Generated Android APK "+jobId+".apk",size_bytes:size}).eq("id",record.id).eq("owner_id",ownerId).select().single();if(updateError)throw updateError;
    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(signedError)throw signedError;
    return json({ok:true,status:"done",job_id:jobId,artifact:updated,url:signed.signedUrl,size_bytes:size,run_url:run.html_url});
