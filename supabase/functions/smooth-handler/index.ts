@@ -81,7 +81,7 @@ async function searchPublicGitHub(query:string){
    if(repo.archived){item.reason="Archived repository; do not adopt as a maintained dependency.";inspected.push(item);continue;}
    try{
     const readme=await githubJson("https://api.github.com/repos/"+repo.full_name+"/readme",token);
-    const decoded=readme.encoding==="base64"?atob(String(readme.content??"").replace(/\\s/g,"")):String(readme.content??"");
+    const decoded=readme.encoding==="base64"?atob(String(readme.content??"").replace(/\s/g,"")):String(readme.content??"");
     item.readme_excerpt=decoded.slice(0,5000);
     const tree=await githubJson("https://api.github.com/repos/"+repo.full_name+"/git/trees/"+encodeURIComponent(repo.default_branch)+"?recursive=1",token);
     const files=(tree.tree??[]).filter((entry:any)=>entry.type==="blob"&&Number(entry.size??0)<=30000&&!/(^|\/)(node_modules|vendor|dist|build|\.git)(\/|$)/i.test(entry.path));
@@ -107,7 +107,7 @@ async function searchPublicGitHub(query:string){
 }
 
 async function loadRedTeamCatalog(task:string){
- const relevant=/\b(red.?team|blue.?team|penetration|pentest|security|vulnerabilit|attack surface|reconnaissance|recon|audit|hardening|threat|incident response|malware|forensics)\\b/i.test(task);
+ const relevant=/\b(red.?team|blue.?team|penetration|pentest|security|vulnerabilit|attack surface|reconnaissance|recon|audit|hardening|threat|incident response|malware|forensics)\b/i.test(task);
  if(!relevant)return "Not relevant to this task.";
  const compact={
   counts:SECURITY_TOOL_CATALOG.counts,
@@ -377,7 +377,7 @@ Deno.serve(async(req)=>{
         if(!gh)throw new Error("GITHUB_TOKEN is unavailable; automatic patch creation is disabled.");
         const encodedPath=repairPath.split("/").map(encodeURIComponent).join("/");
         const remote=await githubWrite("https://api.github.com/repos/nexenislive-dev/ai-company-/contents/"+encodedPath+"?ref=main",gh,"GET");
-        const remoteSource=remote.encoding==="base64"?new TextDecoder().decode(Uint8Array.from(atob(String(remote.content??"").replace(/\\s/g,"")),(c)=>c.charCodeAt(0))):String(remote.content??"");
+        const remoteSource=remote.encoding==="base64"?new TextDecoder().decode(Uint8Array.from(atob(String(remote.content??"").replace(/\s/g,"")),(c)=>c.charCodeAt(0))):String(remote.content??"");
         if(!remoteSource)throw new Error("Could not safely retrieve the failing source file from main.");
         const repair=await callInternal("repair.suggest",{file_path:repairPath,source_code:remoteSource,error_log:reason});
         if(repair.ok&&repair.github_pull_request?.number&&repair.review?.approved===true&&["none","low"].includes(String(repair.review.severity??"").toLowerCase())){
@@ -488,7 +488,7 @@ Deno.serve(async(req)=>{
    try{
     const agents=await ensureAgents(db,ownerId);
     const specialists=(agents??[]).filter((a:any)=>a.status==="active"&&!a.is_owner).map((a:any)=>({name:a.name,role:a.role,sector:a.sector,personality:a.personality}));
-    const taskNeedsRepos=/\b(code|coding|program|app|android|web|backend|frontend|api|repo|library|package|framework|blender|3d|render|animation|video|model|machine learning|automation|build|debug|implement|integrat)\\b/i.test(String(task.title)+" "+String(task.description));
+    const taskNeedsRepos=/\b(code|coding|program|app|android|web|backend|frontend|api|repo|library|package|framework|blender|3d|render|animation|video|model|machine learning|automation|build|debug|implement|integrat)\b/i.test(String(task.title)+" "+String(task.description));
     const publicRepos=taskNeedsRepos?await searchPublicGitHub(String(task.title)+" "+String(task.description).slice(0,180)):"Not needed for this task.";
     const taskNeedsApk=/\b(?:apk|android app|android application|mobile app|expo app|react native app|build.*android)\b/i.test(String(task.title)+" "+String(task.description));
     const work=await askAI([
@@ -602,7 +602,7 @@ Deno.serve(async(req)=>{
     const n=ip.split(".").map(Number);if(n.length!==4||n.some(x=>!Number.isInteger(x)||x<0||x>255))return true;
     return n[0]===0||n[0]===10||n[0]===127||n[0]>=224||(n[0]===169&&n[1]===254)||(n[0]===172&&n[1]>=16&&n[1]<=31)||(n[0]===192&&(n[1]===168||n[1]===0))||(n[0]===198&&(n[1]===18||n[1]===19))||(n[0]===100&&n[1]>=64&&n[1]<=127);
    };
-   if(/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(host)){if(privateIp(host))return json({ok:false,error:"Private or reserved IP addresses are blocked"},403);}
+   if(/^\d+\.\d+\.\d+\.\d+$/.test(host)){if(privateIp(host))return json({ok:false,error:"Private or reserved IP addresses are blocked"},403);}
    else {const [a,aaaa]=await Promise.all([Deno.resolveDns(host,"A").catch(()=>[]),Deno.resolveDns(host,"AAAA").catch(()=>[])]);const ips=[...a,...aaaa];if(!ips.length||ips.some(privateIp))return json({ok:false,error:"Host did not resolve exclusively to public IP addresses"},403);}
    const gh=Deno.env.get("GITHUB_TOKEN");if(!gh)return json({ok:false,error:"GITHUB_TOKEN is not configured"},503);
    const jobId=crypto.randomUUID(),outputPath=ownerId+"/browser/"+jobId+".json";
@@ -809,7 +809,7 @@ Deno.serve(async(req)=>{
    return json({ok:true,path,url:signed.signedUrl,provider:model,mime_type:mime,size_bytes:bytes.length});
   }
   if(action==="media.video.generate"){
-   const workerUrl=(Deno.env.get("LTX_WORKER_URL")??"").replace(/\\/$/,""),workerToken=Deno.env.get("LTX_WORKER_TOKEN")??"";
+   const workerUrl=(Deno.env.get("LTX_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("LTX_WORKER_TOKEN")??"";
    if(!workerUrl||!workerToken)return json({ok:false,error:"The open-weight LTX GPU worker is not connected yet. Configure LTX_WORKER_URL and LTX_WORKER_TOKEN after deploying the GPU worker. No paid Grok fallback will be used."},503);
    const prompt=String(body.prompt??"").trim();if(!prompt||prompt.length>4000)return json({ok:false,error:"Video prompt is empty or exceeds 4000 characters"},400);
    const duration=Number(body.duration??5),aspect=String(body.aspect_ratio??"9:16"),resolution=String(body.resolution??"480p");
@@ -837,7 +837,7 @@ Deno.serve(async(req)=>{
     return json({ok:true,status:"done",url:signed.signedUrl,storage_path:job.storage_path,size_bytes:job.size_bytes,saved:true,provider:"LTX-Video 2B open weights"});
    }
    if(job.kind==="ltx_video_failed")return json({ok:true,status:"failed",error:"The LTX GPU worker reported a failed render. Check the worker logs for the full error."});
-   const workerUrl=(Deno.env.get("LTX_WORKER_URL")??"").replace(/\\/$/,""),workerToken=Deno.env.get("LTX_WORKER_TOKEN")??"";
+   const workerUrl=(Deno.env.get("LTX_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("LTX_WORKER_TOKEN")??"";
    if(!workerUrl||!workerToken)return json({ok:false,error:"LTX GPU worker configuration is missing"},503);
    const response=await fetch(workerUrl+"/status/"+requestId+"?owner_id="+encodeURIComponent(ownerId),{headers:{"Authorization":"Bearer "+workerToken},signal:AbortSignal.timeout(15000)});
    const result=await response.json().catch(()=>({}));
@@ -1015,7 +1015,7 @@ Deno.serve(async(req)=>{
      const repo="nexenislive-dev/ai-company-",api="https://api.github.com/repos/"+repo;
      const encodedPath=filePath.split("/").map(encodeURIComponent).join("/");
      const remote=await githubWrite(api+"/contents/"+encodedPath+"?ref=main",gh,"GET");
-     const remoteSource=remote.encoding==="base64"?atob(String(remote.content??"").replace(/\\s/g,"")):String(remote.content??"");
+     const remoteSource=remote.encoding==="base64"?atob(String(remote.content??"").replace(/\s/g,"")):String(remote.content??"");
      if(remoteSource!==source)throw new Error("Repair blocked because the source file changed on main; refresh the file and rerun Self Repair.");
      const mainRef=await githubWrite(api+"/git/ref/heads/main",gh,"GET"),parentSha=String(mainRef.object?.sha??"");
      const parent=await githubWrite(api+"/git/commits/"+parentSha,gh,"GET");
