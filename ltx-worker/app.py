@@ -149,6 +149,7 @@ if not output.is_file() or output.stat().st_size < 1024:
         save_job(req.job_id, {"job_id": req.job_id, "owner_id": req.owner_id, "status": "failed", "updated_at": now(), "error": str(exc)[:5000]})
     finally:
         output.unlink(missing_ok=True)
+        (OUTPUT_DIR / (req.job_id + "-compressed.mp4")).unlink(missing_ok=True)
         shutil.rmtree(render_dir, ignore_errors=True)
         GPU_LOCK.release()
 
