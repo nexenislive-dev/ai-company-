@@ -718,7 +718,7 @@ Deno.serve(async(req)=>{
    const requestId=String(body.request_id??"").trim();
    if(!/^[0-9a-f-]{36}$/i.test(requestId))return json({ok:false,error:"Invalid LTX video request ID"},400);
    const artifactName="LTX video job "+requestId+".mp4";
-   const {data:job,error:jobError}=await db.from("company_artifacts").select("id,name,kind,storage_path,size_bytes").eq("owner_id",ownerId).eq("name",artifactName).maybeSingle();
+   const {data:job,error:jobError}=await db.from("company_artifacts").select("id,name,kind,storage_path,size_bytes").eq("owner_id",ownerId).eq("storage_path",ownerId+"/generated-videos/"+requestId+".mp4").maybeSingle();
    if(jobError)throw jobError;
    if(!job)return json({ok:false,error:"LTX video job not found in this owner's workspace"},404);
    if(job.kind==="ai_video"){
