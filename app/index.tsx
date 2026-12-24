@@ -49,6 +49,10 @@ export default function Chat(){
  const [repairCi,setRepairCi]=useState('');
  const [repairCiDetails,setRepairCiDetails]=useState<string[]>([]);
  const [repairCiBusy,setRepairCiBusy]=useState(false);
+ const [apkAuditJobId,setApkAuditJobId]=useState<string|null>(null);
+ const [apkAuditStatus,setApkAuditStatus]=useState('');
+ const [apkAuditReport,setApkAuditReport]=useState('');
+ const [apkAuditBusy,setApkAuditBusy]=useState(false);
  const sending=useRef(false);
  const scrollRef=useRef<ScrollView>(null);
  const repairing=useRef(false);
@@ -91,6 +95,7 @@ export default function Chat(){
      const audit:any=await runCompanyAction('mobile.audit',{storage_path:path});
      if(!audit.ok)throw new Error(audit.error??'APK audit failed');
      attachmentContext+='\nAPK static security audit: '+(audit.findings??[]).map((x:any)=>x.severity+' '+x.title+' ('+x.evidence+')').join('; ')+'\nAnalysis: '+(audit.analysis??'')+'\nLimitations: '+(audit.limitations??[]).join(' ');
+     if(audit.dynamic_audit?.job_id){setApkAuditJobId(String(audit.dynamic_audit.job_id));setApkAuditStatus('queued');setApkAuditReport('');attachmentContext+='\nDynamic Android emulator smoke test queued. Job ID: '+audit.dynamic_audit.job_id+'. Use the Check emulator result control in chat when it finishes.';}else{attachmentContext+='\nDynamic emulator test was not queued: '+String(audit.dynamic_audit?.reason??'not configured')+'.';}
     }else if((mime.startsWith('image/')||mime==='application/pdf')&&(!file.size||file.size<=10*1024*1024)){
      setAttachmentStatus('Analyzing attachment content...');
      const base64=await FileSystem.readAsStringAsync(file.uri,{encoding:FileSystem.EncodingType.Base64});
@@ -139,6 +144,19 @@ export default function Chat(){
    setInput('');setAttachment(null);await refresh();
   }catch(e){setErr(errorText(e));await refresh();}
   finally{setChatBusy(false);sending.current=false;}
+ };
+ const checkApkAudit=async()=>{
+  if(!apkAuditJobId||apkAuditBusy)return;
+  setApkAuditBusy(true);setErr('');
+  try{
+   const result:any=await runCompanyAction('mobile.audit.status',{job_id:apkAuditJobId});
+   if(result?.report){
+    setApkAuditStatus(result.status??'completed');
+    setApkAuditReport('Package: '+(result.report.package??'unknown')+' · Installed: '+String(result.report.installed)+' · Process alive: '+String(result.report.process_running_after_20_seconds)+' · Crash: '+String(result.report.fatal_exception_observed)+' · ANR: '+String(result.report.anr_observed)+' · Passed: '+String(result.report.passed)+' · Mode: isolated API 35 emulator smoke test.');
+   }else if(result?.ok){setApkAuditStatus(result.status??'queued');setApkAuditReport(result.detail??'Emulator is still running.');}
+   else {setApkAuditStatus(result.status??'failed');setApkAuditReport(result.error??'Dynamic APK test failed.');}
+  }catch(e){setErr(errorText(e));}
+  finally{setApkAuditBusy(false);}
  };
  const checkRepairCi=async()=>{
   if(!repairPrNumber||repairCiBusy)return;
@@ -209,6 +227,7 @@ export default function Chat(){
   {chatBusy||repairBusy?<View style={{backgroundColor:palette.panel,borderRadius:14,padding:14,flexDirection:'row',alignItems:'center',gap:10}}><ActivityIndicator color={palette.accent}/><Text style={{color:palette.muted,flex:1}}>{repairBusy?'Self Repair is working…':'AI Company is replying…'}</Text></View>:null}
   </ScrollView>
   {err?<Text style={{color:palette.red}}>{err}</Text>:null}
+  {apkAuditJobId?<View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:14,padding:11,gap:7}}><Text style={{color:palette.text,fontWeight:'800'}}>APK emulator test · {apkAuditStatus||'queued'}</Text><Text style={{color:palette.muted,fontSize:11}}>Job {apkAuditJobId}</Text>{apkAuditReport?<Text style={{color:palette.text,fontSize:12}}>{apkAuditReport}</Text>:null}<Pressable disabled={apkAuditBusy} onPress={()=>void checkApkAudit()} style={{backgroundColor:palette.panel2,padding:10,borderRadius:10,alignItems:'center'}}><Text style={{color:palette.text,fontWeight:'700'}}>{apkAuditBusy?'Checking…':'Check emulator result'}</Text></Pressable></View>:null}
   {repairMode?<View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:18,padding:12,gap:9}}>
    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
     <Text style={{color:palette.text,fontWeight:'800',fontSize:15}}>Self Repair · same chat</Text>
