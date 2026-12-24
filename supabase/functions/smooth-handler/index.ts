@@ -769,7 +769,7 @@ Deno.serve(async(req)=>{
    const mp4Entry=Object.values(archive.files).find((x:any)=>!x.dir&&String(x.name).endsWith("scene.mp4")) as any;
    if(!mp4Entry)return json({ok:true,status:"failed",error:"Blender workflow artifact did not contain scene.mp4",run_url:run.html_url});
    const videoBytes=await mp4Entry.async("uint8array");
-   if(videoBytes.length<1024||videoBytes.length>300_000_000)return json({ok:true,status:"failed",error:"Blender MP4 is empty or exceeds the 300MB limit",run_url:run.html_url});
+   if(videoBytes.length<1024||videoBytes.length>45_000_000)return json({ok:true,status:"failed",error:"Blender MP4 is empty or exceeds the 45MB Supabase Free per-file limit",run_url:run.html_url});
    const {error:uploadError}=await db.storage.from("company-files").upload(outputPath,videoBytes,{contentType:"video/mp4",upsert:true});if(uploadError)throw uploadError;
    const {data:updated,error:updateError}=await db.from("company_artifacts").update({kind:"blender_animation",name:artifactName,size_bytes:videoBytes.length}).eq("id",job.id).eq("owner_id",ownerId).select().single();if(updateError)throw updateError;
    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(signedError)throw signedError;
