@@ -243,7 +243,7 @@ Deno.serve(async(req)=>{
     for(const result of secondRound)if(result.entry)discussion.push(result.entry);
    }
    let autoExecution:any=null;
-   const bareCreativeRequest=/^(?:please\s+)?(?:(?:make|create|generate|render|banao|bana(?:\s+do)?)\s+)?(?:a\s+)?(?:3d\s+)?(?:video|animation|clip)(?:\s+please)?[.! ]*$/i.test(message);
+   const bareCreativeRequest=/^(?:please\s+)?(?:(?:make|create|generate|render|banao|bana(?:\s+do)?)\s+)?(?:a\s+)?(?:3d\s+)?(?:video|animation|clip)(?:\s+(?:banao|bana(?:\s+do)?|please))?[.! ]*$/i.test(message);
    const previous3DVideoRequest=(history??[]).some((m:any)=>m.kind==="user"&&/\b(?:3d\s+video|3d\s+animation|blender)\b/i.test(String(m.content??"")));
    const creativeFollowup=previous3DVideoRequest&&/(?:\b\d{1,3}\s*(?:sec|second|seconds)\b|cinematic|realistic|cartoon|anime|16:9|9:16|landscape|portrait|scene|character|camera|style)/i.test(message);
    const executionIntent=!bareCreativeRequest&&(message.startsWith("/do ")||creativeFollowup||/(?:\b(?:go ahead|do this|make it|fix it|create it|implement it|run it|test it|deploy it|add it|remove it|generate it|scan it|audit it|hunt it|scrape it|open it|inspect it|repair it|write it|modify it|update it)\b|\b(?:build|fix|create|implement|run|test|deploy|add|remove|generate|scan|audit|hunt|scrape|open|inspect|repair|write|modify|update|render|install)\b|\b(?:kar|karo|karna|karde|kar de|bana|banao|bana do|thik kar|jod do|add kar|dekh le|khol do)\b)/i.test(message));
