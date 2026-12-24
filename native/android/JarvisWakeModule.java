@@ -60,7 +60,7 @@ public final class JarvisWakeModule extends ReactContextBaseJavaModule {
       aliases.put("phone", "com.google.android.dialer");
       aliases.put("spotify", "com.spotify.music");
       String packageName = aliases.containsKey(requested) ? aliases.get(requested) : requested;
-      if (!packageName.matches("[a-zA-Z0-9_]+(\\\\.[a-zA-Z0-9_]+)+")) {
+      if (!packageName.matches("[a-zA-Z0-9_]+(\\.[a-zA-Z0-9_]+)+")) {
         promise.reject("APP_NAME_INVALID", "Use a supported app name or a valid Android package ID.");
         return;
       }
