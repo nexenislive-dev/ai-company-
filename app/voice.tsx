@@ -125,11 +125,13 @@ export default function Voice(){
   try{queue.current?.clearBuffers();}catch{}
   try{await AudioManager.setAudioSessionActivity(false);}catch{}
   setStatus('Disconnected');setBusy(false);
+  if(Platform.OS==='android'&&NativeModules.JarvisWake?.resumeIfEnabled){try{await NativeModules.JarvisWake.resumeIfEnabled();}catch{}}
  };
- useEffect(()=>{if(Platform.OS==='android'&&NativeModules.JarvisWake?.pauseForVoice)NativeModules.JarvisWake.pauseForVoice().catch(()=>{});return()=>{void stop().finally(()=>{if(Platform.OS==='android'&&NativeModules.JarvisWake?.resumeIfEnabled)NativeModules.JarvisWake.resumeIfEnabled().catch(()=>{});});};},[]);
+ useEffect(()=>{if(Platform.OS==='android'&&NativeModules.JarvisWake?.pauseForVoice)NativeModules.JarvisWake.pauseForVoice().catch(()=>{});return()=>{void stop();};},[]);
  const start=async()=>{
   setBusy(true);setTranscript('');setStatus('Requesting secure Gemini Live token...');
   try{
+   if(Platform.OS==='android'&&NativeModules.JarvisWake?.pauseForVoice)await NativeModules.JarvisWake.pauseForVoice();
    const permission=await AudioManager.requestRecordingPermissions();if(permission!=='Granted')throw new Error('Microphone permission denied');
    AudioManager.setSystemOptions({ios:{category:'playAndRecord',mode:'voiceChat',options:['defaultToSpeaker']},android:{mode:'inCommunication',communicationDevice:'speaker'}});
    await AudioManager.setAudioSessionActivity(true);
