@@ -126,6 +126,7 @@ export default function Voice(){
   try{await AudioManager.setAudioSessionActivity(false);}catch{}
   setStatus('Disconnected');setBusy(false);
  };
+ useEffect(()=>{if(Platform.OS==='android'&&NativeModules.JarvisWake?.pauseForVoice)NativeModules.JarvisWake.pauseForVoice().catch(()=>{});return()=>{if(Platform.OS==='android'&&NativeModules.JarvisWake?.resumeIfEnabled)NativeModules.JarvisWake.resumeIfEnabled().catch(()=>{});};},[]);
  useEffect(()=>()=>{void stop();},[]);
  const start=async()=>{
   setBusy(true);setTranscript('');setStatus('Requesting secure Gemini Live token...');
