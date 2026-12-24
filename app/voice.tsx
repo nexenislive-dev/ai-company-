@@ -7,6 +7,22 @@ import {Screen,Heading,Card,Muted,styles} from '../components/Screen';
 import {runCompanyAction} from '../lib/ai';
 import {palette} from '../lib/ui';
 import {termuxListFiles,termuxReadFile,termuxWriteFile,termuxRun} from '../lib/termuxBridge';
+async function runBrowserResearch(target:string){
+ const started:any=await runCompanyAction('tools.browser.start',{url:target});
+ if(!started?.ok||!started.job_id)throw new Error(started?.error??'Isolated browser job could not be started');
+ let completed:any=null;
+ for(let attempt=0;attempt<24;attempt++){
+  await new Promise(resolve=>setTimeout(resolve,10000));
+  const status:any=await runCompanyAction('tools.browser.status',{job_id:started.job_id});
+  if(status?.status==='completed'){completed=status;break;}
+  if(status?.ok===false||status?.status==='failed')throw new Error(status?.error??'Isolated browser research failed');
+ }
+ if(!completed)throw new Error('Browser job is still running. Job ID: '+started.job_id+'. Ask the team to check this job status.');
+ const report=completed.report??{};
+ const summary=JSON.stringify({target:report.final_url??report.requested_url,title:report.title,description:report.description,http_status:report.http_status,headings:report.headings,security_headers:report.security_headers,passive_security_findings:report.passive_security_findings,forms:report.forms,links:(report.links??[]).slice(0,60),text:String(report.text??'').slice(0,18000),limitations:report.limitations,report_url:completed.report_url});
+ const shared:any=await runCompanyAction('chat',{message:'The owner requested browser-based passive research/review of '+target+'. The isolated Chromium browser completed. Analyze these observed results, distinguish evidence from hypotheses, and report practical next steps. Do not claim authenticated testing or exploitation. Browser report: '+summary});
+ return {job_id:started.job_id,report_url:completed.report_url,shared_reply:shared?.reply??'Browser report completed and saved.'};
+}
 async function executeVoiceTool(name:string,args:any){
  let result:any;
  switch(name){
@@ -32,8 +48,8 @@ async function executeVoiceTool(name:string,args:any){
    return String(shared?.reply??analysis).slice(0,12000);
   }
   case 'search_web': result=await runCompanyAction('tools.search',{query:String(args.query??'')});break;
-  case 'scrape_website': result=await runCompanyAction('tools.scrape',{url:String(args.url??'')});break;
-  case 'hunt_website': result=await runCompanyAction('website.audit',{url:String(args.url??'')});break;
+  case 'scrape_website': result=await runBrowserResearch(String(args.url??''));break;
+  case 'hunt_website': result=await runBrowserResearch(String(args.url??''));break;
   case 'audit_apk': result=await runCompanyAction('mobile.audit',{storage_path:String(args.storage_path??'')});break;
   case 'analyze_video': result=await runCompanyAction('media.video.analyze',{storage_path:String(args.storage_path??''),mime_type:String(args.mime_type??'video/mp4')});break;
   case 'generate_blender_scene': result=await runCompanyAction('blender.generate',{prompt:String(args.prompt??'')});break;
@@ -96,8 +112,8 @@ export default function Voice(){
     ws.send(JSON.stringify({setup:{model:token.model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Aoede'}}}},inputAudioTranscription:{},outputAudioTranscription:{},tools:[{function_declarations:[
     {name:'select_gallery_media',description:'Open the Android system photo picker only when the owner explicitly asks you to choose or use a photo or video from the phone gallery. The owner chooses the exact media; upload it to private Supabase Storage, analyze it when within limits, then share the findings in the same five-agent chat.',parameters:{type:'OBJECT',properties:{},required:[]}},
     {name:'search_web',description:'Search the public web for current information. Use when the owner asks to research or find information.',parameters:{type:'OBJECT',properties:{query:{type:'STRING',description:'Search query'}},required:['query']}},
-    {name:'scrape_website',description:'Fetch and extract text from a public website page with SSRF and redirect protections.',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
-    {name:'hunt_website',description:'Perform a passive defensive review of a public website page and save a report. Do not exploit or bypass controls.',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
+    {name:'scrape_website',description:'Use an isolated Chromium browser to render and extract a public website page, DOM, links, forms and security headers. Passive unauthenticated research only.',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
+    {name:'hunt_website',description:'Use isolated Chromium for a passive defensive website review, then discuss the evidence with all five agents in the shared chat. No login, form submission or exploitation.',parameters:{type:'OBJECT',properties:{url:{type:'STRING'}},required:['url']}},
     {name:'audit_apk',description:'Run a static security inspection on an APK already uploaded to the owner private cloud. Provide its private storage path.',parameters:{type:'OBJECT',properties:{storage_path:{type:'STRING'}},required:['storage_path']}},
     {name:'analyze_video',description:'Analyze a video already uploaded to private Supabase Storage, including visual events and available audio/dialogue. Use only the owner private storage path.',parameters:{type:'OBJECT',properties:{storage_path:{type:'STRING'},mime_type:{type:'STRING'}},required:['storage_path','mime_type']}},
     {name:'generate_blender_scene',description:'Generate a constrained 3D scene and animation using the temporary Blender cloud runner. This starts a compute job only when explicitly requested.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'}},required:['prompt']}},
