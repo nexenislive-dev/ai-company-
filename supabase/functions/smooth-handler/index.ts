@@ -404,7 +404,17 @@ Deno.serve(async(req)=>{
     if(typeof runtime?.waitUntil==="function")runtime.waitUntil(backgroundWork);
     else await backgroundWork;
    }
-   const final={content:discussion.length?discussion.map((x:any)=>x.name+": "+x.content).join("\n\n"):"The five agents could not produce a response. "+failed.join("; "),provider:"shared-five-agent"};
+    const internalDiscussion=discussion.map((x:any)=>x.name+" ("+x.provider+"):\n"+x.content).join("\n\n");
+    let finalContent="The team could not produce a reliable answer. "+failed.join("; ");
+    let finalProvider="shared-five-agent";
+    if(discussion.length){
+     try{
+      const synthesis=await askAI([{role:"system",content:"You are the single user-facing AI Company assistant. Synthesize the five agents\u2019 private discussion into ONE clear answer to the owner. Never expose agent names, internal debate, tool names, raw logs, task IDs or implementation chatter. Show only the useful answer, actual deliverables, essential limitations, and one focused question if required. Be concise and honest; never claim unfinished work is complete."},{role:"user",content:"Owner request:\n"+message+"\n\nPrivate team discussion (internal only):\n"+internalDiscussion.slice(0,26000)}],2,false);
+      finalContent=synthesis.content;finalProvider="ai-company-synthesized";
+     }catch(e){finalContent=discussion[discussion.length-1].content;finalProvider="shared-five-agent-fallback";}
+    }
+    const final={content:finalContent,provider:finalProvider};
+    await storeAgentMessage(db,ownerId,"AI Company",final.content);
    const memoryWork=(async()=>{
     try{
      const extraction=await askAI([{role:"system",content:"Extract at most three durable project facts, explicit owner preferences, ongoing decisions, or unresolved project constraints from this conversation. Do not save secrets, credentials, personal sensitive data, temporary status, or guesses. Return ONLY JSON {memories:[{content:string,importance:1-5}]}. Use concise, standalone facts. If nothing durable, return an empty array."},{role:"user",content:"Owner message: "+message+"\nCompany response: "+final.content+"\nProject context: "+discussion.map((x:any)=>x.content).join("\n").slice(0,12000)}]);
@@ -418,7 +428,7 @@ Deno.serve(async(req)=>{
    })();
    const runtime=(globalThis as any).EdgeRuntime;
    if(typeof runtime?.waitUntil==="function")runtime.waitUntil(memoryWork);
-   return json({ok:true,reply:final.content,provider:final.provider,agents:discussion.length,participants:discussion,discussion,failed_agents:failed,mode:"shared_group_chat",rounds:2});
+    return json({ok:true,reply:final.content,provider:final.provider,mode:"single-chat",status:autoExecution?.status??"ready"});
   }
   if(action==="memory.list"){
    const {data,error}=await db.from("agent_memories").select("id,agent_id,content,importance,created_at").eq("owner_id",ownerId).order("importance",{ascending:false}).order("created_at",{ascending:false}).limit(100);if(error)throw error;
