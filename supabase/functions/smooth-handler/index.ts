@@ -227,7 +227,8 @@ Deno.serve(async(req)=>{
    firstRound.sort((a:any,b:any)=>a.index-b.index);
    for(const result of firstRound)if(result.entry)discussion.push(result.entry);
    const firstRoundTranscript=discussion.map((entry:any)=>entry.name+" ("+entry.provider+") said:\\n"+entry.content).join("\\n\\n");
-   if(discussion.length){
+   const collaborationWork=(async()=>{
+    if(!discussion.length)return;
     const secondRound=await Promise.all(activeAgents.map(async(agent:any,index:number)=>{
      try{
       const context=[...shared,{role:"assistant" as const,content:"First-round contributions from all available agents:\\n"+firstRoundTranscript}];
@@ -235,14 +236,15 @@ Deno.serve(async(req)=>{
       await storeAgentMessage(db,ownerId,agent.name,response.content);
       return {index,entry:{name:agent.name,role:"generalist",provider:response.provider,content:response.content,round:2}};
      }catch(e){
-      const reason=String(e instanceof Error?e.message:e).slice(0,250);
-      failed.push(agent.name+" (discussion round): "+reason);
+      console.error("Background agent discussion failed",agent.name,String(e).slice(0,250));
       return {index,entry:null};
      }
     }));
     secondRound.sort((a:any,b:any)=>a.index-b.index);
     for(const result of secondRound)if(result.entry)discussion.push(result.entry);
-   }
+   })();
+   const runtime=(globalThis as any).EdgeRuntime;
+   if(typeof runtime?.waitUntil==="function")runtime.waitUntil(collaborationWork);
    let autoExecution:any=null;
    const bareCreativeRequest=/^(?:please\s+)?(?:(?:make|create|generate|render|banao|bana(?:\s+do)?)\s+)?(?:a\s+)?(?:3d\s+)?(?:video|animation|clip)(?:\s+(?:banao|bana(?:\s+do)?|please))?[.! ]*$/i.test(message)||(/\b(?:video|animation|clip)\b/i.test(message)&&/\b(?:make|create|generate|render|banao|bana|bana\s+do)\b/i.test(message)&&message.trim().length<100&&!/(?:\bof\b|\babout\b|\bshowing\b|\bfeaturing\b|\bwith\b|\bjisme\b|\bjahan\b|\bke\s+baare?\s+me\b)/i.test(message));
    const previous3DVideoRequest=(history??[]).some((m:any)=>m.kind==="user"&&String(m.content??"").trim()!==message&&/\b(?:3d\s+video|3d\s+animation|blender)\b/i.test(String(m.content??"")));
