@@ -136,6 +136,16 @@ jobs:
               if not isinstance(data,dict) or 'jobs' not in data:
                   raise SystemExit(f'Invalid workflow structure: {file}')
           print(f'Validated {len(files)} GitHub Actions workflows')
+          generated = yaml.safe_load(Path('.github/workflows/project-apk-build.yml').read_text())
+          validation = next(step for step in generated['jobs']['build']['steps'] if step.get('name') == 'Validate generated project and prepare Android')
+          script = validation['run']
+          if r'\\n          case' in script:
+              raise SystemExit('Generated APK workflow contains a literal escaped newline in its shell script')
+          import subprocess
+          parsed = subprocess.run(['bash', '-n'], input=script, text=True, capture_output=True)
+          if parsed.returncode:
+              raise SystemExit('Generated APK workflow shell syntax is invalid: ' + parsed.stderr)
+          print('Generated APK workflow path validation shell syntax passed')
           PY
 
   sql-migration:
