@@ -523,7 +523,7 @@ Deno.serve(async(req)=>{
     if(apkRequested){
      const packageFile=(result.files??[]).find((x:any)=>String(x.path??"").replace(/\\/g,"/")==="package.json");
      const appConfig=(result.files??[]).find((x:any)=>["app.json","app.config.js","app.config.ts","android/app/build.gradle","android/app/build.gradle.kts"].includes(String(x.path??"").replace(/\\/g,"/")));
-     const hasAndroidProject=(!!packageFile&&/(?:expo|react-native)/i.test(String(packageFile.content??"")))||!!appConfig;
+     const hasAndroidProject=!!packageFile&&/expo/i.test(String(packageFile.content??""))&&!!appConfig;
      if(!sourceArchivePath||!hasAndroidProject){
       apkBuild={status:"not_started",error:"Generated source did not contain a complete Expo/React Native or Gradle Android project. No fake APK was created."};
      }else{
