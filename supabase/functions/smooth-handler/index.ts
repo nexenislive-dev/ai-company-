@@ -468,7 +468,8 @@ Deno.serve(async(req)=>{
      }
      const archive=await zip.generateAsync({type:"uint8array",compression:"DEFLATE",compressionOptions:{level:6}});
      const artifactId=crypto.randomUUID(),storagePath=ownerId+"/tasks/"+taskId+"/"+artifactId+".zip";
-     sourceArchivePath=storagePath;\n     const {error:uploadError}=await db.storage.from("company-files").upload(storagePath,archive,{contentType:"application/zip",upsert:false});if(uploadError)throw uploadError;
+     sourceArchivePath=storagePath;
+     const {error:uploadError}=await db.storage.from("company-files").upload(storagePath,archive,{contentType:"application/zip",upsert:false});if(uploadError)throw uploadError;
      const {data:record,error:recordError}=await db.from("company_artifacts").insert({id:artifactId,owner_id:ownerId,task_id:taskId,name:String(task.title).slice(0,80)+"-deliverables.zip",kind:"task_source_zip",storage_path:storagePath,mime_type:"application/zip",size_bytes:archive.length}).select().single();if(recordError)throw recordError;
      artifact={id:record.id,name:record.name,size_bytes:record.size_bytes,files:names};
     }
@@ -497,10 +498,10 @@ Deno.serve(async(req)=>{
      }else githubCommitError="GITHUB_TOKEN missing; source ZIP was saved but no GitHub branch/PR was created.";
     }
     let apkBuild:any=null;
-    const apkRequested=/\\b(?:apk|android app|android application|mobile app|expo app|react native app|build.*android)\\b/i.test(String(task.title)+" "+String(task.description));
+    const apkRequested=/\b(?:apk|android app|android application|mobile app|expo app|react native app|build.*android)\b/i.test(String(task.title)+" "+String(task.description));
     if(apkRequested){
-     const packageFile=(result.files??[]).find((x:any)=>String(x.path??"").replace(/\\\\/g,"/")==="package.json");
-     const appConfig=(result.files??[]).find((x:any)=>["app.json","app.config.js","app.config.ts","android/app/build.gradle","android/app/build.gradle.kts"].includes(String(x.path??"").replace(/\\\\/g,"/")));
+     const packageFile=(result.files??[]).find((x:any)=>String(x.path??"").replace(/\\/g,"/")==="package.json");
+     const appConfig=(result.files??[]).find((x:any)=>["app.json","app.config.js","app.config.ts","android/app/build.gradle","android/app/build.gradle.kts"].includes(String(x.path??"").replace(/\\/g,"/")));
      const hasAndroidProject=!!packageFile&&(/(?:expo|react-native)/i.test(String(packageFile.content??""))||!!appConfig);
      if(!sourceArchivePath||!hasAndroidProject){
       apkBuild={status:"not_started",error:"Generated source did not contain a complete Expo/React Native or Gradle Android project. No fake APK was created."};
@@ -847,7 +848,7 @@ Deno.serve(async(req)=>{
    if(files.length>500)return json({ok:false,error:"Archive contains more than 500 files"},413);
    const selected:any[]=[];let total=0;
    for(const file of files){
-    const name=String(file.name).replace(/\\\\/g,"/");
+    const name=String(file.name).replace(/\\/g,"/");
     if(/(^|\/)(node_modules|\.git|dist|build|\.expo|\.next|vendor)(\/|$)/i.test(name)||/(^|\/)(\.env(?:\..*)?|secrets?|credentials?)(\/|$)|\.(?:pem|key|p12|pfx|keystore)$/i.test(name))continue;
     if(!/\.(?:txt|md|json|js|jsx|ts|tsx|py|sh|yml|yaml|xml|html|css|sql|toml|ini|cfg|csv|java|kt|gradle|properties|swift|go|rs|c|cpp|h|hpp)$/i.test(name))continue;
     if(selected.length>=120||total>=1_000_000)break;
