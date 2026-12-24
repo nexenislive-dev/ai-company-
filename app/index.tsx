@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {router} from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import {Alert,Text,TextInput,Pressable,ActivityIndicator,View,ScrollView,KeyboardAvoidingView,Platform} from 'react-native';
+import {Alert,Text,TextInput,Pressable,ActivityIndicator,View,ScrollView,KeyboardAvoidingView,Platform,NativeModules,PermissionsAndroid,AppState} from 'react-native';
 import {Screen} from '../components/Screen';
 import {ChatMarkdown} from '../components/ChatMarkdown';
 import {palette} from '../lib/ui';
@@ -53,17 +53,21 @@ export default function Chat(){
  const [apkAuditStatus,setApkAuditStatus]=useState('');
  const [apkAuditReport,setApkAuditReport]=useState('');
  const [apkAuditBusy,setApkAuditBusy]=useState(false);
+ const [wakeEnabled,setWakeEnabled]=useState(false);
+ const [wakeBusy,setWakeBusy]=useState(false);
  const sending=useRef(false);
  const scrollRef=useRef<ScrollView>(null);
  const repairing=useRef(false);
  const refresh=async()=>{try{setMessages(await listMessages());}catch(e){setErr(errorText(e));}};
  useEffect(()=>{
+  if(Platform.OS==='android'&&NativeModules.JarvisWake?.isRunning){NativeModules.JarvisWake.isRunning().then(setWakeEnabled).catch(()=>{});}
+  const appState=AppState.addEventListener('change',state=>{if(state==='active'&&Platform.OS==='android'&&NativeModules.JarvisWake?.isRunning)NativeModules.JarvisWake.isRunning().then(setWakeEnabled).catch(()=>{});});
   void refresh();let channel:any;
   supabase.auth.getUser().then(({data})=>{
    if(data.user)channel=supabase.channel('company-messages-'+data.user.id)
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'owner_id=eq.'+data.user.id},()=>{void refresh();}).subscribe();
   });
-  return()=>{if(channel)void supabase.removeChannel(channel);};
+  return()=>{appState.remove();if(channel)void supabase.removeChannel(channel);};
  },[]);
  const chooseAttachment=async()=>{
   try{
@@ -145,6 +149,18 @@ export default function Chat(){
   }catch(e){setErr(errorText(e));await refresh();}
   finally{setChatBusy(false);sending.current=false;}
  };
+ const toggleWakeWord=async()=>{
+  if(Platform.OS!=='android'||!NativeModules.JarvisWake){setErr('Hello Jarvis native service is unavailable in this build. Install the latest APK.');return;}
+  setWakeBusy(true);setErr('');
+  try{
+   if(wakeEnabled){await NativeModules.JarvisWake.stop();setWakeEnabled(false);return;}
+   const mic=await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+   if(mic!==PermissionsAndroid.RESULTS.GRANTED)throw new Error('Microphone permission is required for the wake word.');
+   if(Number(Platform.Version)>=33){const notification=await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS' as any);if(notification!==PermissionsAndroid.RESULTS.GRANTED)throw new Error('Notification permission is required so the always-on microphone service remains visible.');}
+   await NativeModules.JarvisWake.start();setWakeEnabled(true);
+  }catch(e){setErr(errorText(e));}
+  finally{setWakeBusy(false);}
+ };
  const checkApkAudit=async()=>{
   if(!apkAuditJobId||apkAuditBusy)return;
   setApkAuditBusy(true);setErr('');
@@ -211,6 +227,7 @@ export default function Chat(){
    <Pressable accessibilityLabel="Start live voice" onPress={()=>router.push('/voice')} style={{backgroundColor:palette.accent,borderRadius:24,width:48,height:48,alignItems:'center',justifyContent:'center'}}><Text style={{color:'#fff',fontSize:22}}>🎙</Text></Pressable>
   </View>
   <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>You + five independent AI teammates · one shared conversation</Text>
+  {Platform.OS==='android'?<View style={{backgroundColor:palette.panel,borderColor:palette.line,borderWidth:1,borderRadius:13,paddingHorizontal:11,paddingVertical:8,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}><View style={{flex:1}}><Text style={{color:palette.text,fontWeight:'800',fontSize:12}}>Hello Jarvis · {wakeEnabled?'Listening':'Off'}</Text><Text style={{color:palette.muted,fontSize:10}}>When enabled, Android shows a persistent microphone notification. Saying “Hello Jarvis” opens voice chat.</Text></View><Pressable disabled={wakeBusy} onPress={()=>void toggleWakeWord()} style={{backgroundColor:wakeEnabled?palette.red:palette.accent,paddingHorizontal:12,paddingVertical:9,borderRadius:10,opacity:wakeBusy?0.5:1}}><Text style={{color:'#fff',fontWeight:'800',fontSize:11}}>{wakeBusy?'Wait…':wakeEnabled?'Stop':'Enable'}</Text></Pressable></View>:null}
   <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={{gap:12,paddingVertical:8}} keyboardShouldPersistTaps="handled" onContentSizeChange={()=>scrollRef.current?.scrollToEnd({animated:true})}>
   {visible.length===0&&!chatBusy&&!repairBusy?<View style={{minHeight:300,justifyContent:'center',alignItems:'center',paddingHorizontal:18}}>
    <Text style={{fontSize:30,fontWeight:'800',color:palette.text,textAlign:'center'}}>What can we build today?</Text>
