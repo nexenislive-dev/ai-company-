@@ -272,6 +272,7 @@ export default function Chat(){
   {chatBusy||repairBusy?<View style={{backgroundColor:palette.panel,borderRadius:14,padding:14,flexDirection:'row',alignItems:'center',gap:10}}><ActivityIndicator color={palette.accent}/><Text style={{color:palette.muted,flex:1}}>{repairBusy?'Self Repair is working…':'AI Company is replying…'}</Text></View>:null}
   </ScrollView>
   {err?<Text style={{color:palette.red}}>{err}</Text>:null}
+   {voiceOpen?<Voice inline onClose={()=>{setVoiceOpen(false);void refresh();}}/>:null}
   <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>
 
    {attachment?<View style={{flexDirection:'row',alignItems:'center',gap:10}}>{attachment.mimeType?.startsWith('image/')?<Image source={{uri:attachment.uri}} style={{width:54,height:54,borderRadius:9}} resizeMode="cover"/>:<Text style={{fontSize:24}}>{attachment.mimeType?.startsWith('video/')?'🎬':'📎'}</Text>}<View style={{flex:1}}><Text numberOfLines={1} style={{color:palette.text,fontSize:12}}>{attachment.name}</Text><Text style={{color:palette.muted,fontSize:10}}>{attachment.size?Math.round(attachment.size/1024)+' KB':'Ready to upload'}</Text></View><Text onPress={()=>{setAttachment(null);setAttachmentStatus('');}} style={{color:palette.red}}>Remove</Text></View>:null}
