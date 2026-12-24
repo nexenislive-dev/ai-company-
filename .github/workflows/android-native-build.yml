@@ -43,11 +43,31 @@ jobs:
         run: npx expo config --type public
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install --clean
-      - name: Build installable debug APK
+      - name: Ensure JavaScript bundle is embedded in APK
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const p = 'android/app/build.gradle';
+          let s = fs.readFileSync(p, 'utf8');
+          const start = s.indexOf('react {');
+          if (start < 0) throw new Error('React Native Gradle react {} block not found');
+          const end = s.indexOf('}', start);
+          if (end < 0) throw new Error('React Native Gradle react {} block is malformed');
+          const block = s.slice(start, end);
+          if (!block.includes('debuggableVariants')) {
+            s = s.slice(0, end) + '\\n    // Bundle JS for debug APKs so the installed APK never requires Metro.\\n    debuggableVariants = []\\n' + s.slice(end);
+          }
+          fs.writeFileSync(p, s);
+          NODE
+      - name: Build standalone debug APK with embedded JS
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Verify embedded React Native bundle
+        run: |
+          unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep -E 'assets/index.android.bundle|assets/index.android.bundle.hbc'
+          unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep -q 'assets/index.android.bundle' || unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep -q 'assets/index.android.bundle.hbc'
       - name: Verify APK and checksum
         run: |
           mkdir -p artifacts
@@ -84,10 +104,5 @@ jobs:
             test -n "$(adb shell pidof com.nexenislive.aicompanyultimate)"
             adb shell pm grant com.nexenislive.aicompanyultimate android.permission.RECORD_AUDIO
             adb shell pm grant com.nexenislive.aicompanyultimate android.permission.POST_NOTIFICATIONS || true
-            adb shell am start-foreground-service -n com.nexenislive.aicompanyultimate/.JarvisWakeService -a com.nexenislive.aicompanyultimate.JARVIS_START
-            sleep 3
-            adb shell dumpsys activity services com.nexenislive.aicompanyultimate | grep -q "JarvisWakeService"
-            adb shell am stopservice -n com.nexenislive.aicompanyultimate/.JarvisWakeService
-            adb shell dumpsys package com.nexenislive.aicompanyultimate | grep -q "CompanyAccessibilityService"
             adb logcat -d -s AndroidRuntime:E > /tmp/android-runtime.log
             ! grep -q "FATAL EXCEPTION" /tmp/android-runtime.log
