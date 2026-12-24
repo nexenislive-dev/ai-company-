@@ -726,11 +726,10 @@ Deno.serve(async(req)=>{
    }
    const serialized=JSON.stringify(plan);if(serialized.length>50000)return json({ok:false,error:"Scene plan exceeds cloud runner input limit"},413);
    const renderId=crypto.randomUUID(),outputPath=ownerId+"/blender/generated/"+renderId+".mp4";
-   const {data:upload,error:uploadError}=await db.storage.from("company-files").createSignedUploadUrl(outputPath);
-   if(uploadError||!upload?.token)throw uploadError??new Error("Could not create a one-time private storage upload token");
-   const dispatch=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/blender-cloud-render.yml/dispatches",{method:"POST",headers:{"Authorization":"Bearer "+githubToken,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"AI-Company-Ultimate"},body:JSON.stringify({ref:"main",inputs:{owner_id:ownerId,scene_plan:serialized,render_id:renderId,output_path:outputPath,upload_token:upload.token}}),signal:AbortSignal.timeout(20000)});
+   const dispatch=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/blender-cloud-render.yml/dispatches",{method:"POST",headers:{"Authorization":"Bearer "+githubToken,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"AI-Company-Ultimate"},body:JSON.stringify({ref:"main",inputs:{scene_plan:serialized,render_id:renderId}}),signal:AbortSignal.timeout(20000)});
    if(!dispatch.ok)return json({ok:false,error:"GitHub could not start the temporary Blender runner",details:(await dispatch.text()).slice(0,500),hint:"GITHUB_TOKEN must have Actions: write permission."},502);
-   await storeAgentMessage(db,ownerId,"Blender Cloud Runner","3D scene planned. Temporary Blender runner queued; it will upload the animation to private Supabase Storage.");
+   const {error:jobArtifactError}=await db.from("company_artifacts").insert({owner_id:ownerId,name:"Blender render job "+renderId+".mp4",kind:"blender_job",storage_path:outputPath,mime_type:"video/mp4",size_bytes:0});if(jobArtifactError)throw jobArtifactError;
+   await storeAgentMessage(db,ownerId,"Blender Cloud Runner","3D scene planned. Temporary Blender runner queued; the verified MP4 will be copied from the workflow artifact into private Supabase Storage.");
    return json({ok:true,status:"queued",render_id:renderId,title:String(plan.title??"Generated Blender scene"),objects:plan.objects.length,duration_seconds:plan.duration_seconds,fps:plan.fps,provider:planning.provider,storage:"private Supabase company-files",execution:"ephemeral GitHub Actions runner"});
   }
   if(action==="blender.status"){
