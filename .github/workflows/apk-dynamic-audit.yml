@@ -1,0 +1,142 @@
+name: Dynamic APK Emulator Audit
+run-name: APK dynamic smoke test ${{ inputs.job_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      owner_id:
+        description: Owner UUID
+        required: true
+        type: string
+      job_id:
+        description: Unique audit job ID
+        required: true
+        type: string
+      apk_url:
+        description: Short-lived private APK download URL
+        required: true
+        type: string
+      output_path:
+        description: Private report storage path
+        required: true
+        type: string
+      upload_token:
+        description: One-time signed storage upload token
+        required: true
+        type: string
+jobs:
+  emulator-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Download private APK
+        env:
+          APK_URL: ${{ inputs.apk_url }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$APK_URL"
+          mkdir -p /tmp/apk-audit
+          curl --fail --silent --show-error --location "$APK_URL" -o /tmp/apk-audit/target.apk
+          test -s /tmp/apk-audit/target.apk
+          SIZE="$(stat -c%s /tmp/apk-audit/target.apk)"
+          test "$SIZE" -le 50000000
+          echo "APK_BYTES=$SIZE" >> "$GITHUB_ENV"
+      - name: Inspect APK package metadata
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort | tail -n 1)"
+          test -x "$SDKMANAGER"
+          BADGING="$("$SDKMANAGER" dump badging /tmp/apk-audit/target.apk)"
+          PACKAGE="$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+          ACTIVITY="$(printf '%s\n' "$BADGING" | sed -n "s/^launchable-activity: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+          test -n "$PACKAGE"
+          printf '%s' "$PACKAGE" > /tmp/apk-audit/package.txt
+          printf '%s' "$ACTIVITY" > /tmp/apk-audit/activity.txt
+          echo "APK_PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
+          echo "APK_ACTIVITY=$ACTIVITY" >> "$GITHUB_ENV"
+      - name: Install and exercise APK in isolated Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb install /tmp/apk-audit/target.apk
+            if [ -n "$APK_ACTIVITY" ]; then
+              adb shell am start -W -n "$APK_PACKAGE/$APK_ACTIVITY" > /tmp/apk-audit/launch.txt 2>&1 || true
+            else
+              adb shell monkey -p "$APK_PACKAGE" 1 > /tmp/apk-audit/launch.txt 2>&1 || true
+            fi
+            sleep 20
+            adb shell pidof "$APK_PACKAGE" > /tmp/apk-audit/pid.txt || true
+            adb shell dumpsys package "$APK_PACKAGE" > /tmp/apk-audit/package-dump.txt
+            adb logcat -d -v time -s AndroidRuntime:E ActivityManager:E > /tmp/apk-audit/runtime.log
+            if grep -q "FATAL EXCEPTION" /tmp/apk-audit/runtime.log; then echo "APK_CRASH=true" >> "$GITHUB_ENV"; else echo "APK_CRASH=false" >> "$GITHUB_ENV"; fi
+            if grep -q "ANR in $APK_PACKAGE" /tmp/apk-audit/runtime.log; then echo "APK_ANR=true" >> "$GITHUB_ENV"; else echo "APK_ANR=false" >> "$GITHUB_ENV"; fi
+            if test -s /tmp/apk-audit/pid.txt; then echo "APK_RUNNING=true" >> "$GITHUB_ENV"; else echo "APK_RUNNING=false" >> "$GITHUB_ENV"; fi
+      - name: Create dynamic test report
+        if: always()
+        env:
+          APK_PACKAGE: ${{ env.APK_PACKAGE }}
+          APK_ACTIVITY: ${{ env.APK_ACTIVITY }}
+          APK_BYTES: ${{ env.APK_BYTES }}
+          APK_CRASH: ${{ env.APK_CRASH }}
+          APK_ANR: ${{ env.APK_ANR }}
+          APK_RUNNING: ${{ env.APK_RUNNING }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          root=pathlib.Path('/tmp/apk-audit')
+          def read(name, limit=12000):
+              p=root/name
+              return p.read_text(errors='replace')[-limit:] if p.exists() else ''
+          report={
+            'ok': True,
+            'job_id': os.getenv('JOB_ID',''),
+            'mode': 'isolated Android emulator install-and-launch smoke test',
+            'package': os.getenv('APK_PACKAGE',''),
+            'launcher_activity': os.getenv('APK_ACTIVITY','') or None,
+            'apk_bytes': int(os.getenv('APK_BYTES','0') or 0),
+            'installed': (root/'package-dump.txt').exists(),
+            'process_running_after_20_seconds': os.getenv('APK_RUNNING')=='true',
+            'fatal_exception_observed': os.getenv('APK_CRASH')=='true',
+            'anr_observed': os.getenv('APK_ANR')=='true',
+            'launch_output': read('launch.txt',3000),
+            'runtime_log': read('runtime.log',12000),
+            'limitations': [
+              'This is a single API 35 emulator smoke test, not broad device compatibility testing.',
+              'No authenticated user workflows, backend credentials, payment flows or destructive actions were exercised.',
+              'A clean launch does not prove the app is free of malware or all runtime defects.'
+            ]
+          }
+          report['passed']=report['installed'] and report['process_running_after_20_seconds'] and not report['fatal_exception_observed'] and not report['anr_observed']
+          (root/'report.json').write_text(json.dumps(report,indent=2))
+          PY
+      - name: Upload report to private Supabase Storage
+        if: always()
+        env:
+          SUPABASE_URL: https://dqilmgqhgzgxygwtpcgo.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_4PQ9b-gHc3EPevViakozmA_lkE_32-T
+          OUTPUT_PATH: ${{ inputs.output_path }}
+          UPLOAD_TOKEN: ${{ inputs.upload_token }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$UPLOAD_TOKEN"
+          test -s /tmp/apk-audit/report.json
+          SIZE="$(stat -c%s /tmp/apk-audit/report.json)"
+          test "$SIZE" -le 200000
+          curl --fail --silent --show-error --retry 2 -X PUT "$SUPABASE_URL/storage/v1/object/upload/sign/company-files/$OUTPUT_PATH?token=$UPLOAD_TOKEN" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Content-Type: application/json" --data-binary "@/tmp/apk-audit/report.json"
