@@ -55,13 +55,15 @@ export default function Chat(){
  const [apkAuditBusy,setApkAuditBusy]=useState(false);
  const [wakeEnabled,setWakeEnabled]=useState(false);
  const [wakeBusy,setWakeBusy]=useState(false);
+ const [accessibilityEnabled,setAccessibilityEnabled]=useState(false);
  const sending=useRef(false);
  const scrollRef=useRef<ScrollView>(null);
  const repairing=useRef(false);
  const refresh=async()=>{try{setMessages(await listMessages());}catch(e){setErr(errorText(e));}};
  useEffect(()=>{
   if(Platform.OS==='android'&&NativeModules.JarvisWake?.isRunning){NativeModules.JarvisWake.isRunning().then(setWakeEnabled).catch(()=>{});}
-  const appState=AppState.addEventListener('change',state=>{if(state==='active'&&Platform.OS==='android'&&NativeModules.JarvisWake?.isRunning)NativeModules.JarvisWake.isRunning().then(setWakeEnabled).catch(()=>{});});
+  if(Platform.OS==='android'&&NativeModules.JarvisWake?.isAccessibilityEnabled){NativeModules.JarvisWake.isAccessibilityEnabled().then(setAccessibilityEnabled).catch(()=>{});}
+  const appState=AppState.addEventListener('change',state=>{if(state==='active'&&Platform.OS==='android'&&NativeModules.JarvisWake?.isRunning){NativeModules.JarvisWake.isRunning().then(setWakeEnabled).catch(()=>{});NativeModules.JarvisWake.isAccessibilityEnabled().then(setAccessibilityEnabled).catch(()=>{});}});
   void refresh();let channel:any;
   supabase.auth.getUser().then(({data})=>{
    if(data.user)channel=supabase.channel('company-messages-'+data.user.id)
@@ -228,6 +230,7 @@ export default function Chat(){
   </View>
   <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>You + five independent AI teammates · one shared conversation</Text>
   {Platform.OS==='android'?<View style={{backgroundColor:palette.panel,borderColor:palette.line,borderWidth:1,borderRadius:13,paddingHorizontal:11,paddingVertical:8,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}><View style={{flex:1}}><Text style={{color:palette.text,fontWeight:'800',fontSize:12}}>Hello Jarvis · {wakeEnabled?'Listening':'Off'}</Text><Text style={{color:palette.muted,fontSize:10}}>When enabled, Android shows a persistent microphone notification. Saying “Hello Jarvis” opens voice chat.</Text></View><Pressable disabled={wakeBusy} onPress={()=>void toggleWakeWord()} style={{backgroundColor:wakeEnabled?palette.red:palette.accent,paddingHorizontal:12,paddingVertical:9,borderRadius:10,opacity:wakeBusy?0.5:1}}><Text style={{color:'#fff',fontWeight:'800',fontSize:11}}>{wakeBusy?'Wait…':wakeEnabled?'Stop':'Enable'}</Text></Pressable></View>:null}
+  {Platform.OS==='android'?<View style={{backgroundColor:palette.panel,borderColor:palette.line,borderWidth:1,borderRadius:13,paddingHorizontal:11,paddingVertical:8,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}><View style={{flex:1}}><Text style={{color:palette.text,fontWeight:'800',fontSize:12}}>Phone control · {accessibilityEnabled?'Enabled':'Needs setup'}</Text><Text style={{color:palette.muted,fontSize:10}}>Optional Android Accessibility access. You must enable AI Company manually in Settings; text-based taps block sensitive confirmation labels.</Text></View><Pressable onPress={()=>NativeModules.JarvisWake?.openAccessibilitySettings?.()} style={{backgroundColor:palette.panel2,paddingHorizontal:12,paddingVertical:9,borderRadius:10}}><Text style={{color:palette.text,fontWeight:'800',fontSize:11}}>Set up</Text></Pressable></View>:null}
   <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={{gap:12,paddingVertical:8}} keyboardShouldPersistTaps="handled" onContentSizeChange={()=>scrollRef.current?.scrollToEnd({animated:true})}>
   {visible.length===0&&!chatBusy&&!repairBusy?<View style={{minHeight:300,justifyContent:'center',alignItems:'center',paddingHorizontal:18}}>
    <Text style={{fontSize:30,fontWeight:'800',color:palette.text,textAlign:'center'}}>What can we build today?</Text>
