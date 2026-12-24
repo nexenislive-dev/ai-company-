@@ -964,7 +964,39 @@ Deno.serve(async(req)=>{
    const {error:reportError}=await db.storage.from("company-files").upload(reportPath,new TextEncoder().encode(JSON.stringify(report,null,2)),{contentType:"application/json",upsert:false});if(reportError)throw reportError;
    const {data:signedReport,error:signedError}=await db.storage.from("company-files").createSignedUrl(reportPath,3600);if(signedError)throw signedError;
    await db.from("company_artifacts").insert({owner_id:ownerId,name:"APK static audit "+storagePath.split("/").pop(),kind:"apk_security_report",storage_path:reportPath,mime_type:"application/json",size_bytes:new TextEncoder().encode(JSON.stringify(report)).length});
-   return json({...report,report_url:signedReport.signedUrl});
+   let dynamic:any={status:"not_started",reason:"GITHUB_TOKEN is not configured"};
+   const gh=Deno.env.get("GITHUB_TOKEN");
+   if(gh){
+    const jobId=crypto.randomUUID(),dynamicPath=ownerId+"/reports/apk-dynamic-"+jobId+".json";
+    const {data:downloadUrl,error:downloadUrlError}=await db.storage.from("company-files").createSignedUrl(storagePath,3600);
+    const {data:upload,error:uploadError}=await db.storage.from("company-files").createSignedUploadUrl(dynamicPath);
+    if(downloadUrlError||uploadError||!upload?.token)throw downloadUrlError??uploadError??new Error("Could not create private APK audit transfer URLs");
+    const dispatch=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/apk-dynamic-audit.yml/dispatches",{method:"POST",headers:{"Authorization":"Bearer "+gh,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"AI-Company-Ultimate"},body:JSON.stringify({ref:"main",inputs:{owner_id:ownerId,job_id:jobId,apk_url:downloadUrl.signedUrl,output_path:dynamicPath,upload_token:upload.token}}),signal:AbortSignal.timeout(20000)});
+    if(!dispatch.ok)dynamic={status:"not_started",reason:"GitHub could not queue emulator test: "+(await dispatch.text()).slice(0,300)};
+    else dynamic={status:"queued",job_id:jobId};
+   }
+   return json({...report,report_url:signedReport.signedUrl,dynamic_audit:dynamic});
+  }
+  if(action==="mobile.audit.status"){
+   const jobId=String(body.job_id??"");if(!/^[0-9a-f-]{36}$/i.test(jobId))return json({ok:false,error:"A valid dynamic APK audit job ID is required"},400);
+   const outputPath=ownerId+"/reports/apk-dynamic-"+jobId+".json";
+   const {data:file,error:downloadError}=await db.storage.from("company-files").download(outputPath);
+   if(file){
+    let report:any;try{report=JSON.parse(await file.text());}catch{return json({ok:false,error:"Dynamic APK report is invalid JSON"},502);}
+    const {data:existing,error:existingError}=await db.from("company_artifacts").select("id,name,storage_path,size_bytes").eq("owner_id",ownerId).eq("storage_path",outputPath).maybeSingle();if(existingError)throw existingError;
+    let artifact=existing;
+    if(!artifact){const {data:created,error:createError}=await db.from("company_artifacts").insert({owner_id:ownerId,name:"APK emulator smoke test "+String(report.package??jobId),kind:"apk_dynamic_report",storage_path:outputPath,mime_type:"application/json",size_bytes:file.size}).select().single();if(createError)throw createError;artifact=created;}
+    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(signedError)throw signedError;
+    return json({ok:true,status:report.passed?"passed":"failed",job_id:jobId,report,artifact,report_url:signed.signedUrl});
+   }
+   if(downloadError&&downloadError.name!=="StorageUnknownError"&&!String(downloadError.message??"").toLowerCase().includes("not found"))throw downloadError;
+   const gh=Deno.env.get("GITHUB_TOKEN");if(!gh)return json({ok:true,status:"queued",job_id:jobId,detail:"The emulator report has not uploaded yet."});
+   const runs=await githubJson("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/apk-dynamic-audit.yml/runs?event=workflow_dispatch&per_page=50",gh);
+   const run=(runs.workflow_runs??[]).find((x:any)=>String(x.display_title??"").includes(jobId));
+   if(!run)return json({ok:true,status:"queued",job_id:jobId});
+   if(run.status!=="completed")return json({ok:true,status:run.status??"queued",job_id:jobId,run_url:run.html_url});
+   if(run.conclusion!=="success")return json({ok:false,status:"failed",job_id:jobId,error:"Android emulator audit workflow failed",run_url:run.html_url});
+   return json({ok:true,status:"upload_pending",job_id:jobId,run_url:run.html_url});
   }
   if(action==="website.audit"){
    const target=String(body.url??"").trim();
