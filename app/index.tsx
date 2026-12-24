@@ -108,7 +108,8 @@ export default function Chat(){
     const blob=await (await fetch(file.uri)).blob();
     const {error:uploadError}=await supabase.storage.from('company-files').upload(path,blob,{contentType:file.mimeType??'application/octet-stream',upsert:false});
     if(uploadError)throw uploadError;
-    const {data:attachmentLink}=await supabase.storage.from('company-files').createSignedUrl(path,3600);\n    let attachmentContext='\nAttachment uploaded to private Supabase Storage: '+file.name+' ('+(file.mimeType??'unknown type')+'), storage path '+path+'.'+(attachmentLink?.signedUrl?'\nAttachment link: '+attachmentLink.signedUrl:'');
+    const {data:attachmentLink}=await supabase.storage.from('company-files').createSignedUrl(path,3600);
+    let attachmentContext='\nAttachment uploaded to private Supabase Storage: '+file.name+' ('+(file.mimeType??'unknown type')+'), storage path '+path+'.'+(attachmentLink?.signedUrl?'\nAttachment link: '+attachmentLink.signedUrl:'');
     const mime=file.mimeType??'';
     if(isApk){
      setAttachmentStatus('Running APK security checks in cloud...');
@@ -271,7 +272,8 @@ export default function Chat(){
   {err?<Text style={{color:palette.red}}>{err}</Text>:null}
   <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>
 
-   {attachment?<View style={{flexDirection:'row',alignItems:'center',gap:10}}>{attachment.mimeType?.startsWith('image/')?<Image source={{uri:attachment.uri}} style={{width:54,height:54,borderRadius:9}} resizeMode="cover"/>:<Text style={{fontSize:24}}>{attachment.mimeType?.startsWith('video/')?'🎬':'📎'}</Text>}<View style={{flex:1}}><Text numberOfLines={1} style={{color:palette.text,fontSize:12}}>{attachment.name}</Text><Text style={{color:palette.muted,fontSize:10}}>{attachment.size?Math.round(attachment.size/1024)+' KB':'Ready to upload'}</Text></View><Text onPress={()=>{setAttachment(null);setAttachmentStatus('');}} style={{color:palette.red}}>Remove</Text></View>:null}\n   {attachmentStatus?<Text style={{color:palette.muted,fontSize:11}}>{attachmentStatus}</Text>:null}
+   {attachment?<View style={{flexDirection:'row',alignItems:'center',gap:10}}>{attachment.mimeType?.startsWith('image/')?<Image source={{uri:attachment.uri}} style={{width:54,height:54,borderRadius:9}} resizeMode="cover"/>:<Text style={{fontSize:24}}>{attachment.mimeType?.startsWith('video/')?'🎬':'📎'}</Text>}<View style={{flex:1}}><Text numberOfLines={1} style={{color:palette.text,fontSize:12}}>{attachment.name}</Text><Text style={{color:palette.muted,fontSize:10}}>{attachment.size?Math.round(attachment.size/1024)+' KB':'Ready to upload'}</Text></View><Text onPress={()=>{setAttachment(null);setAttachmentStatus('');}} style={{color:palette.red}}>Remove</Text></View>:null}
+   {attachmentStatus?<Text style={{color:palette.muted,fontSize:11}}>{attachmentStatus}</Text>:null}
    <TextInput value={input} onChangeText={setInput} placeholder="Message AI Company…" placeholderTextColor={palette.muted} multiline style={{color:palette.text,minHeight:54,maxHeight:150,paddingHorizontal:8,paddingTop:8,textAlignVertical:'top',fontSize:16}}/>
    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
     <Pressable accessibilityLabel="Attach a file" onPress={chooseAttachment} disabled={chatBusy} style={{backgroundColor:palette.panel2,borderRadius:18,width:42,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.text,fontSize:21}}>＋</Text></Pressable>
