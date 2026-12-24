@@ -42,4 +42,45 @@ public final class JarvisWakeModule extends ReactContextBaseJavaModule {
       promise.resolve(running);
     } catch (Exception error) { promise.reject("JARVIS_STATUS_FAILED", error); }
   }
+
+  @ReactMethod public void openAccessibilitySettings(Promise promise) {
+    try {
+      Intent intent = new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      context.startActivity(intent);
+      promise.resolve(true);
+    } catch (Exception error) { promise.reject("ACCESSIBILITY_SETTINGS_FAILED", error); }
+  }
+
+  @ReactMethod public void isAccessibilityEnabled(Promise promise) {
+    promise.resolve(CompanyAccessibilityService.isConnected());
+  }
+
+  @ReactMethod public void inspectAccessibilityUi(Promise promise) {
+    com.facebook.react.bridge.UiThreadUtil.runOnUiThread(() -> {
+      try { promise.resolve(CompanyAccessibilityService.describeCurrentUi()); }
+      catch (Exception error) { promise.reject("ACCESSIBILITY_INSPECT_FAILED", error); }
+    });
+  }
+
+  @ReactMethod public void tapAccessibilityText(String target, Promise promise) {
+    com.facebook.react.bridge.UiThreadUtil.runOnUiThread(() -> {
+      try { promise.resolve(CompanyAccessibilityService.clickText(target)); }
+      catch (Exception error) { promise.reject("ACCESSIBILITY_TAP_FAILED", error); }
+    });
+  }
+
+  @ReactMethod public void typeAccessibilityText(String value, Promise promise) {
+    com.facebook.react.bridge.UiThreadUtil.runOnUiThread(() -> {
+      try { promise.resolve(CompanyAccessibilityService.typeIntoFocusedField(value)); }
+      catch (Exception error) { promise.reject("ACCESSIBILITY_TYPE_FAILED", error); }
+    });
+  }
+
+  @ReactMethod public void pressAccessibilityAction(String action, Promise promise) {
+    com.facebook.react.bridge.UiThreadUtil.runOnUiThread(() -> {
+      try { promise.resolve(CompanyAccessibilityService.press(action)); }
+      catch (Exception error) { promise.reject("ACCESSIBILITY_ACTION_FAILED", error); }
+    });
+  }
 }
