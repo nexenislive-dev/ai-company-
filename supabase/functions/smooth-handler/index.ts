@@ -739,23 +739,32 @@ Deno.serve(async(req)=>{
    const {data:existing,error:existingError}=await db.from("company_artifacts").select("id,name,storage_path,size_bytes").eq("owner_id",ownerId).eq("kind","blender_animation").eq("storage_path",outputPath).maybeSingle();
    if(existingError)throw existingError;
    if(existing){const {data:signed,error}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(error)throw error;return json({ok:true,status:"completed",artifact:existing,url:signed.signedUrl});}
+   const {data:job,error:jobError}=await db.from("company_artifacts").select("id,name,kind,storage_path,size_bytes").eq("owner_id",ownerId).eq("kind","blender_job").eq("storage_path",outputPath).maybeSingle();
+   if(jobError)throw jobError;
+   if(!job)return json({ok:false,error:"Blender render job was not found in this owner's workspace"},404);
    const githubToken=Deno.env.get("GITHUB_TOKEN");if(!githubToken)return json({ok:false,error:"GITHUB_TOKEN is not configured"},503);
-   const response=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/blender-cloud-render.yml/runs?event=workflow_dispatch&per_page=30",{headers:{"Authorization":"Bearer "+githubToken,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"AI-Company-Ultimate"},signal:AbortSignal.timeout(15000)});
-   if(!response.ok)return json({ok:false,error:"Could not check Blender cloud job status",details:(await response.text()).slice(0,300)},502);
-   const runs=await response.json();const run=(runs.workflow_runs??[]).find((x:any)=>String(x.display_title??"").includes(renderId));
+   const runs=await githubJson("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/blender-cloud-render.yml/runs?event=workflow_dispatch&per_page=50",githubToken);
+   const run=(runs.workflow_runs??[]).find((x:any)=>String(x.display_title??"").includes(renderId));
    if(!run)return json({ok:true,status:"queued",detail:"GitHub runner is starting."});
    if(run.status!=="completed")return json({ok:true,status:run.status??"queued",detail:"Blender scene is rendering in temporary cloud compute."});
-   if(run.conclusion!=="success")return json({ok:false,status:"failed",error:"Blender cloud render failed. Open the job report for the failure reason.",run_url:run.html_url},200);
-   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);
-   if(signedError)return json({ok:false,status:"upload_missing",error:"Render finished but the private output file is not yet available."},502);
-   const {data:metadata,error:metadataError}=await db.storage.from("company-files").list(ownerId+"/blender/generated",{search:renderId});
-   if(metadataError)throw metadataError;
-   const file=metadata?.find((x:any)=>x.name===renderId+".mp4");
-   const size=Number(file?.metadata?.size??0);
-   const {data:artifact,error:artifactError}=await db.from("company_artifacts").insert({owner_id:ownerId,name:artifactName,kind:"blender_animation",storage_path:outputPath,mime_type:"video/mp4",size_bytes:size}).select().single();
-   if(artifactError&&artifactError.code!=="23505")throw artifactError;
-   const {data:finalSigned,error:finalError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(finalError)throw finalError;
-   return json({ok:true,status:"completed",artifact:artifact??{name:artifactName,storage_path:outputPath,size_bytes:size},url:finalSigned.signedUrl,run_url:run.html_url});
+   if(run.conclusion!=="success"){
+    await db.from("company_artifacts").update({kind:"blender_failed",name:"Blender render failed "+renderId+".mp4"}).eq("id",job.id).eq("owner_id",ownerId);
+    return json({ok:true,status:"failed",error:"Blender cloud render failed. Open the GitHub Actions run for the exact error.",run_url:run.html_url});
+   }
+   const artifactList=await githubJson("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/runs/"+run.id+"/artifacts?per_page=100",githubToken);
+   const renderArtifact=(artifactList.artifacts??[]).find((x:any)=>x.name==="Blender-Render-"+renderId&&!x.expired);
+   if(!renderArtifact)return json({ok:true,status:"artifact_pending",run_url:run.html_url});
+   const download=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/artifacts/"+renderArtifact.id+"/zip",{headers:{"Authorization":"Bearer "+githubToken,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"AI-Company-Ultimate"},signal:AbortSignal.timeout(60000)});
+   if(!download.ok)return json({ok:false,error:"Blender MP4 artifact download failed: HTTP "+download.status,run_url:run.html_url},502);
+   const archive=await JSZip.loadAsync(await download.arrayBuffer());
+   const mp4Entry=Object.values(archive.files).find((x:any)=>!x.dir&&String(x.name).endsWith("scene.mp4")) as any;
+   if(!mp4Entry)return json({ok:true,status:"failed",error:"Blender workflow artifact did not contain scene.mp4",run_url:run.html_url});
+   const videoBytes=await mp4Entry.async("uint8array");
+   if(videoBytes.length<1024||videoBytes.length>300_000_000)return json({ok:true,status:"failed",error:"Blender MP4 is empty or exceeds the 300MB limit",run_url:run.html_url});
+   const {error:uploadError}=await db.storage.from("company-files").upload(outputPath,videoBytes,{contentType:"video/mp4",upsert:true});if(uploadError)throw uploadError;
+   const {data:updated,error:updateError}=await db.from("company_artifacts").update({kind:"blender_animation",name:artifactName,size_bytes:videoBytes.length}).eq("id",job.id).eq("owner_id",ownerId).select().single();if(updateError)throw updateError;
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(signedError)throw signedError;
+   return json({ok:true,status:"completed",artifact:updated,url:signed.signedUrl,run_url:run.html_url});
   }
   if(action==="blender.render"){
    const storagePath=String(body.storage_path??"");const width=Number(body.width??1280),height=Number(body.height??720),frame=Number(body.frame??1);
