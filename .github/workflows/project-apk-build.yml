@@ -11,16 +11,8 @@ on:
         description: Unique APK build job ID
         required: true
         type: string
-      source_url:
-        description: One-hour signed URL for the generated source ZIP
-        required: true
-        type: string
-      output_path:
-        description: Owner-scoped private Supabase Storage path
-        required: true
-        type: string
-      upload_token:
-        description: One-time signed Supabase upload token
+      source_branch:
+        description: Generated source branch in this repository
         required: true
         type: string
 permissions:
@@ -30,7 +22,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout workflow repository
+        uses: actions/checkout@v4
+      - name: Checkout generated project source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch }}
+          path: project
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -47,46 +45,27 @@ jobs:
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-      - name: Download and inspect generated source archive
-        env:
-          SOURCE_URL: ${{ inputs.source_url }}
-          OWNER_ID: ${{ inputs.owner_id }}
-          JOB_ID: ${{ inputs.job_id }}
-        run: |
-          set -euo pipefail
-          echo "::add-mask::$SOURCE_URL"
-          mkdir -p project artifacts
-          curl --fail --silent --show-error --location "$SOURCE_URL" -o /tmp/generated-project.zip
-          test -s /tmp/generated-project.zip
-          unzip -t /tmp/generated-project.zip
-          unzip -q /tmp/generated-project.zip -d project
-          test -s project/package.json
-          node -e "const p=require('./project/package.json'); if(!p || typeof p!=='object') process.exit(1); console.log('Project:',p.name||'unnamed');"
-      - name: Install project dependencies and prepare Android
+      - name: Validate generated project and prepare Android
         working-directory: project
         run: |
           set -euo pipefail
+          test -s package.json
+          node -e "const p=require('./package.json'); if(!p || typeof p!=='object') process.exit(1); console.log('Project:',p.name||'unnamed');"
           npm install --no-audit --no-fund
-          if node -e "process.exit(require('./package.json').dependencies?.expo || require('./package.json').devDependencies?.expo ? 0 : 1)"; then
-            npx expo config --type public
-            npx expo prebuild --platform android --no-install --clean
-          elif [ ! -f android/gradlew ]; then
-            echo "Source archive is not a supported Expo or Gradle Android project." >&2
-            exit 1
-          fi
+          npx expo config --type public
+          npx expo prebuild --platform android --no-install --clean
           test -f android/gradlew
           chmod +x android/gradlew
       - name: Run project checks and build installable debug APK
-        working-directory: project/android
+        working-directory: project
         run: |
           set -euo pipefail
-          cd ..
           if node -e "process.exit(require('./package.json').scripts?.typecheck ? 0 : 1)"; then npm run typecheck; fi
+          mkdir -p artifacts
           cd android
           ./gradlew assembleDebug --no-daemon --stacktrace
           APK="$(find app/build/outputs/apk -type f -name '*.apk' | sort | head -n 1)"
           test -n "$APK" && test -s "$APK"
-          mkdir -p ../artifacts
           cp "$APK" ../artifacts/Generated-Android-App.apk
           unzip -t ../artifacts/Generated-Android-App.apk
           sha256sum ../artifacts/Generated-Android-App.apk | tee ../artifacts/SHA256SUMS.txt
@@ -95,24 +74,8 @@ jobs:
         working-directory: project
         run: |
           set -euo pipefail
-          PACKAGE=""
-          if node -e "process.exit(require('./package.json').dependencies?.expo || require('./package.json').devDependencies?.expo ? 0 : 1)"; then
-            npx expo config --type public --json > /tmp/generated-expo-config.json
-            PACKAGE="$(node -e "const x=require('/tmp/generated-expo-config.json'); process.stdout.write(x.android?.package||'')")"
-          fi
-          if [ -z "$PACKAGE" ]; then
-            PACKAGE="$(python - <<'PY'
-          import re
-          from pathlib import Path
-          candidates = list(Path("android/app").glob("build.gradle*"))
-          for path in candidates:
-              match = re.search(r'applicationId\\s*(?:=)?\\s*["\\']([^"\\']+)', path.read_text(errors="ignore"))
-              if match:
-                  print(match.group(1))
-                  break
-          PY
-          )"
-          fi
+          npx expo config --type public --json > /tmp/generated-expo-config.json
+          PACKAGE="$(node -e "const x=require('/tmp/generated-expo-config.json'); process.stdout.write(x.android?.package||'')")"
           if [ -z "$PACKAGE" ]; then echo "Could not determine Android application ID." >&2; exit 1; fi
           echo "application_id=$PACKAGE" >> "$GITHUB_OUTPUT"
           echo "Android application ID: $PACKAGE"
@@ -132,28 +95,7 @@ jobs:
             test -n "$(adb shell pidof "${{ steps.package.outputs.application_id }}")"
             adb logcat -d -s AndroidRuntime:E > /tmp/generated-apk-runtime.log
             ! grep -q "FATAL EXCEPTION" /tmp/generated-apk-runtime.log
-      - name: Upload verified APK to private Supabase Storage
-        env:
-          SUPABASE_URL: https://dqilmgqhgzgxygwtpcgo.supabase.co
-          SUPABASE_PUBLISHABLE_KEY: sb_publishable_4PQ9b-gHc3EPevViakozmA_lkE_32-T
-          OUTPUT_PATH: ${{ inputs.output_path }}
-          OWNER_ID: ${{ inputs.owner_id }}
-          JOB_ID: ${{ inputs.job_id }}
-          UPLOAD_TOKEN: ${{ inputs.upload_token }}
-        run: |
-          set -euo pipefail
-          echo "::add-mask::$UPLOAD_TOKEN"
-          echo "::add-mask::$SUPABASE_PUBLISHABLE_KEY"
-          test "$OUTPUT_PATH" = "$OWNER_ID/generated-apks/$JOB_ID.apk"
-          FILE="project/artifacts/Generated-Android-App.apk"
-          test -s "$FILE"
-          SIZE="$(stat -c%s "$FILE")"
-          test "$SIZE" -le 150000000
-          curl --fail --silent --show-error --retry 3 -X PUT "$SUPABASE_URL/storage/v1/object/upload/sign/company-files/$OUTPUT_PATH?token=$UPLOAD_TOKEN" \
-            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
-            -H "Content-Type: application/vnd.android.package-archive" --data-binary "@$FILE"
-      - name: Save GitHub build artifacts
+      - name: Save verified APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Generated-Android-APK-${{ inputs.job_id }}
