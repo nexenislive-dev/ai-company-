@@ -6,4 +6,4 @@
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="false"
     android:description="@string/company_accessibility_description"
-    android:packageNames="" />
+ />
