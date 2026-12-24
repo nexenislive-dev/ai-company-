@@ -76,9 +76,7 @@ def dimensions(aspect: str, resolution: str):
 
 
 def render_and_upload(req: GenerateRequest):
-    if not GPU_LOCK.acquire(blocking=False):
-        save_job(req.job_id, {"job_id": req.job_id, "owner_id": req.owner_id, "status": "queued", "updated_at": now(), "detail": "GPU worker is busy."})
-        return
+    GPU_LOCK.acquire()
     output = OUTPUT_DIR / (req.job_id + ".mp4")
     try:
         save_job(req.job_id, {"job_id": req.job_id, "owner_id": req.owner_id, "status": "running", "updated_at": now(), "detail": "Loading LTX open-weight model on GPU."})
