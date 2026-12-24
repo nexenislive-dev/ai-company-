@@ -243,17 +243,17 @@ Deno.serve(async(req)=>{
     for(const result of secondRound)if(result.entry)discussion.push(result.entry);
    }
    let autoExecution:any=null;
-   const bareCreativeRequest=/^(?:please\\s+)?(?:(?:make|create|generate|render|banao|bana(?:\\s+do)?)\\s+)?(?:a\\s+)?(?:3d\\s+)?(?:video|animation|clip)(?:\\s+please)?[.! ]*$/i.test(message);
-   const previous3DVideoRequest=(history??[]).some((m:any)=>m.kind==="user"&&/\\b(?:3d\\s+video|3d\\s+animation|blender)\\b/i.test(String(m.content??"")));
-   const creativeFollowup=previous3DVideoRequest&&/(?:\\b\\d{1,3}\\s*(?:sec|second|seconds)\\b|cinematic|realistic|cartoon|anime|16:9|9:16|landscape|portrait|scene|character|camera|style)/i.test(message);
-   const executionIntent=!bareCreativeRequest&&(message.startsWith("/do ")||creativeFollowup||/(?:\\b(?:go ahead|do this|make it|fix it|create it|implement it|run it|test it|deploy it|add it|remove it|generate it|scan it|audit it|hunt it|scrape it|open it|inspect it|repair it|write it|modify it|update it)\\b|\\b(?:build|fix|create|implement|run|test|deploy|add|remove|generate|scan|audit|hunt|scrape|open|inspect|repair|write|modify|update|render|install)\\b|\\b(?:kar|karo|karna|karde|kar de|bana|banao|bana do|thik kar|jod do|add kar|dekh le|khol do)\\b)/i.test(message));
+   const bareCreativeRequest=/^(?:please\s+)?(?:(?:make|create|generate|render|banao|bana(?:\s+do)?)\s+)?(?:a\s+)?(?:3d\s+)?(?:video|animation|clip)(?:\s+please)?[.! ]*$/i.test(message);
+   const previous3DVideoRequest=(history??[]).some((m:any)=>m.kind==="user"&&/\b(?:3d\s+video|3d\s+animation|blender)\b/i.test(String(m.content??"")));
+   const creativeFollowup=previous3DVideoRequest&&/(?:\b\d{1,3}\s*(?:sec|second|seconds)\b|cinematic|realistic|cartoon|anime|16:9|9:16|landscape|portrait|scene|character|camera|style)/i.test(message);
+   const executionIntent=!bareCreativeRequest&&(message.startsWith("/do ")||creativeFollowup||/(?:\b(?:go ahead|do this|make it|fix it|create it|implement it|run it|test it|deploy it|add it|remove it|generate it|scan it|audit it|hunt it|scrape it|open it|inspect it|repair it|write it|modify it|update it)\b|\b(?:build|fix|create|implement|run|test|deploy|add|remove|generate|scan|audit|hunt|scrape|open|inspect|repair|write|modify|update|render|install)\b|\b(?:kar|karo|karna|karde|kar de|bana|banao|bana do|thik kar|jod do|add kar|dekh le|khol do)\b)/i.test(message));
    if(executionIntent){
     const {data:task,error:taskError}=await db.from("tasks").insert({owner_id:ownerId,title:message.slice(0,100),description:message,status:"queued"}).select().single();
     if(taskError)throw taskError;
     autoExecution={status:"running",task_id:task.id};
     await storeAgentMessage(db,ownerId,"Autonomous Execution Agent","Task accepted. The team is continuing the work in the background; progress and results will appear in this shared chat.");
-    const videoIntent=/(?:\\b(?:generate|make|create|render|banao|bana|bana do)\\b.{0,80}\\b(?:video|clip|short|reel)\\b|\\b(?:video|clip|short|reel)\\b.{0,80}\\b(?:generate|make|create|banao|bana do)\\b)/i.test(message);
-    const blenderIntent=/(?:\\b(?:blender|3d scene|3d animation|3d video)\\b.{0,100}\\b(?:generate|create|render|make|banao|bana|kar|karo)\\b|\\b(?:generate|create|render|make|banao|bana|kar|karo)\\b.{0,100}\\b(?:blender|3d scene|3d animation|3d video)\\b)/i.test(message)||creativeFollowup;
+    const videoIntent=/(?:\b(?:generate|make|create|render|banao|bana|bana do)\b.{0,80}\b(?:video|clip|short|reel)\b|\b(?:video|clip|short|reel)\b.{0,80}\b(?:generate|make|create|banao|bana do)\b)/i.test(message);
+    const blenderIntent=/(?:\b(?:blender|3d scene|3d animation|3d video)\b.{0,100}\b(?:generate|create|render|make|banao|bana|kar|karo)\b|\b(?:generate|create|render|make|banao|bana|kar|karo)\b.{0,100}\b(?:blender|3d scene|3d animation|3d video)\b)/i.test(message)||creativeFollowup;
     const websiteUrl=message.match(/https?:\/\/[^\s<>"']+/i)?.[0]?.replace(/[),.;]+$/,"");
     const websiteAuditIntent=!!websiteUrl&&/bug hunt|bug hunting|website audit|site audit|security audit|scrape|scraping|browser research|browser scrape|website review/i.test(message);
     const backgroundWork=(async()=>{
