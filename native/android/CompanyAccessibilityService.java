@@ -36,7 +36,7 @@ public final class CompanyAccessibilityService extends AccessibilityService {
     if (root == null) return "No active app window is available.";
     StringBuilder out = new StringBuilder();
     out.append("Foreground package: ").append(root.getPackageName()).append("\n");
-    appendNodes(root, out, 0, 0);
+    appendNodes(root, out, 0, new int[]{0});
     return out.toString();
   }
 
