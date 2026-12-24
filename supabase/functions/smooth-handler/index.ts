@@ -1094,8 +1094,8 @@ Deno.serve(async(req)=>{
    const apkEntry=Object.values(archive.files).find((x:any)=>!x.dir&&String(x.name).endsWith("Generated-Android-App.apk")) as any;
    if(!apkEntry)return json({ok:true,status:"failed",job_id:jobId,error:"Build artifact did not contain Generated-Android-App.apk",run_url:run.html_url});
    const apkBytes=await apkEntry.async("uint8array");
-   if(apkBytes.length<1024||apkBytes.length>150_000_000)return json({ok:true,status:"failed",job_id:jobId,error:"Generated APK is empty or exceeds the 150MB storage limit",run_url:run.html_url});
-   const {error:uploadError}=await db.storage.from("company-files").upload(outputPath,apkBytes,{contentType:"application/vnd.android.package-archive",upsert:false});if(uploadError)throw uploadError;
+   if(apkBytes.length<1024||apkBytes.length>90_000_000)return json({ok:true,status:"failed",job_id:jobId,error:"Generated APK is empty or exceeds the 90MB storage limit",run_url:run.html_url});
+   const {error:uploadError}=await db.storage.from("company-files").upload(outputPath,apkBytes,{contentType:"application/vnd.android.package-archive",upsert:true});if(uploadError)throw uploadError;
    const size=apkBytes.length;
    const {data:updated,error:updateError}=await db.from("company_artifacts").update({kind:"apk_build",name:"Generated Android APK "+jobId+".apk",size_bytes:size}).eq("id",record.id).eq("owner_id",ownerId).select().single();if(updateError)throw updateError;
    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(signedError)throw signedError;
