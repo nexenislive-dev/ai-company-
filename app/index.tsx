@@ -248,7 +248,7 @@ export default function Chat(){
   }catch(e){setErr(errorText(e));await refresh();}
   finally{setRepairBusy(false);repairing.current=false;}
  };
- const visible=messages.filter(m=>m.room_id==='company');
+ const visible=messages.filter(m=>m.room_id==='company'&&(m.kind==='user'||m.sender_name==='AI Company'));
  return <Screen scrollable={false} style={{paddingHorizontal:14,paddingTop:10,gap:12,flex:1}}>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}>
   <View style={{paddingBottom:10,borderBottomWidth:1,borderBottomColor:palette.line,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
