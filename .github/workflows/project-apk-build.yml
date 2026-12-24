@@ -86,6 +86,7 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace
           APK="$(find app/build/outputs/apk -type f -name '*.apk' | sort | head -n 1)"
           test -n "$APK" && test -s "$APK"
+          mkdir -p ../artifacts
           cp "$APK" ../artifacts/Generated-Android-App.apk
           unzip -t ../artifacts/Generated-Android-App.apk
           sha256sum ../artifacts/Generated-Android-App.apk | tee ../artifacts/SHA256SUMS.txt
@@ -100,7 +101,17 @@ jobs:
             PACKAGE="$(node -e "const x=require('/tmp/generated-expo-config.json'); process.stdout.write(x.android?.package||'')")"
           fi
           if [ -z "$PACKAGE" ]; then
-            PACKAGE="$(grep -RhoE 'applicationId[[:space:]]+["'"'][A-Za-z0-9._]+["'"']' android/app/build.gradle* 2>/dev/null | head -n 1 | sed -E 's/.*["'"']([^"'"']+)["'"'].*/\1/' || true)"
+            PACKAGE="$(python - <<'PY'
+          import re
+          from pathlib import Path
+          candidates = list(Path("android/app").glob("build.gradle*"))
+          for path in candidates:
+              match = re.search(r'applicationId\\s*(?:=)?\\s*["\\']([^"\\']+)', path.read_text(errors="ignore"))
+              if match:
+                  print(match.group(1))
+                  break
+          PY
+          )"
           fi
           if [ -z "$PACKAGE" ]; then echo "Could not determine Android application ID." >&2; exit 1; fi
           echo "application_id=$PACKAGE" >> "$GITHUB_OUTPUT"
@@ -124,12 +135,16 @@ jobs:
       - name: Upload verified APK to private Supabase Storage
         env:
           SUPABASE_URL: https://dqilmgqhgzgxygwtpcgo.supabase.co
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_4PQ9b-gHc3EPevViakozmA_lkE_32-T
           OUTPUT_PATH: ${{ inputs.output_path }}
+          OWNER_ID: ${{ inputs.owner_id }}
+          JOB_ID: ${{ inputs.job_id }}
           UPLOAD_TOKEN: ${{ inputs.upload_token }}
         run: |
           set -euo pipefail
           echo "::add-mask::$UPLOAD_TOKEN"
+          echo "::add-mask::$SUPABASE_PUBLISHABLE_KEY"
+          test "$OUTPUT_PATH" = "$OWNER_ID/generated-apks/$JOB_ID.apk"
           FILE="project/artifacts/Generated-Android-App.apk"
           test -s "$FILE"
           SIZE="$(stat -c%s "$FILE")"
