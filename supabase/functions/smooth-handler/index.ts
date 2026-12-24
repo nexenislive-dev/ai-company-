@@ -410,7 +410,7 @@ Deno.serve(async(req)=>{
        await storeAgentMessage(db,ownerId,"AI Company",statusText+" "+resultText);
       }
     })();
-    const runtime=(globalThis as any).EdgeRuntime;
+    const collaborationRuntime=(globalThis as any).EdgeRuntime;
     if(typeof runtime?.waitUntil==="function")runtime.waitUntil(backgroundWork);
     else await backgroundWork;
    }
