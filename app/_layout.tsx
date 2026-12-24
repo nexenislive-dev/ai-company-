@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator,View,Text,Pressable } from 'react-native';
 import { palette } from '../lib/ui';
 import { supabase } from '../lib/supabase';
-const tabs = [['index','Chat','chatbubbles'],['files','Files','folder'],['media','Media','images'],['voice','Voice','mic'],['blender','Blender','cube'],['scraper','Scraper','globe'],['bug-hunter','Bug Hunter','bug']] as const;
+const tabs = [['index','Chat','chatbubbles']] as const;
 export default function Layout() {
  const [ready,setReady]=useState(false),[authError,setAuthError]=useState('');
  useEffect(()=>{
@@ -32,6 +32,7 @@ export default function Layout() {
  if(authError)return <View style={{flex:1,backgroundColor:palette.bg,alignItems:'center',justifyContent:'center',padding:24}}><Text style={{color:palette.text,textAlign:'center',marginBottom:16}}>{authError}</Text><Pressable onPress={()=>{setReady(false);setAuthError('');void supabase.auth.signInAnonymously().then(({error})=>{if(error)throw error;setReady(true);}).catch(e=>{setAuthError(e instanceof Error?e.message:String(e));setReady(true);});}} style={{backgroundColor:palette.accent,padding:14,borderRadius:12}}><Text style={{color:'#fff',fontWeight:'700'}}>Retry</Text></Pressable></View>;
  return <Tabs screenOptions={{headerStyle:{backgroundColor:palette.bg},headerTintColor:palette.text,tabBarStyle:{backgroundColor:palette.panel,borderTopColor:palette.line},tabBarActiveTintColor:palette.accent,tabBarInactiveTintColor:palette.muted}}>
     {tabs.map(([name,title,icon])=><Tabs.Screen key={name} name={name} options={{title,tabBarIcon:({color,size})=><Ionicons name={icon as any} color={color} size={size}/>,headerTitle:'AI Company Ultimate'}}/>)}
+    <Tabs.Screen name="files" options={{href:null}}/><Tabs.Screen name="media" options={{href:null}}/><Tabs.Screen name="voice" options={{href:null}}/><Tabs.Screen name="blender" options={{href:null}}/><Tabs.Screen name="scraper" options={{href:null}}/><Tabs.Screen name="bug-hunter" options={{href:null}}/>
     <Tabs.Screen name="phone" options={{href:null}}/><Tabs.Screen name="team" options={{href:null}}/><Tabs.Screen name="tasks" options={{href:null}}/>
     <Tabs.Screen name="terminal" options={{href:null}}/><Tabs.Screen name="analytics" options={{href:null}}/><Tabs.Screen name="deploy" options={{href:null}}/>
     <Tabs.Screen name="builder" options={{href:null}}/><Tabs.Screen name="audit" options={{href:null}}/>
