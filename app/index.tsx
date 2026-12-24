@@ -162,10 +162,11 @@ export default function Chat(){
     setAttachment(null);setAttachmentStatus('Uploaded: '+file.name);
    }
    if(q.startsWith('/do '))q=q.slice(4).trim();
+   setInput('');
    const response:any=await askCompany(q,{screen:'chat'});
    if(!response?.ok||typeof response.reply!=='string'||!response.reply.trim())throw new Error(response?.error??'AI Company returned an empty reply');
-   setInput('');setAttachment(null);await refresh();
-  }catch(e){setErr(errorText(e));await refresh();}
+   setAttachment(null);await refresh();
+  }catch(e){if(q&&!input.trim())setInput(q);setErr(errorText(e));await refresh();}
   finally{setChatBusy(false);sending.current=false;}
  };
  const checkProviders=async()=>{
