@@ -709,7 +709,7 @@ Deno.serve(async(req)=>{
    return json({ok:results.every((x:any)=>x.ok),checked_at:new Date().toISOString(),providers:results});
   }
   if(action==="system.health"){
-   const checks:any={supabase:{ok:false,detail:"Not checked"},providers:{},piston:{ok:false},web_scraper:{ok:true,detail:"Edge Function route is active"},github:{configured:!!Deno.env.get("GITHUB_TOKEN")},gemini_live:{configured:!!Deno.env.get("AI_KEY_3")}};
+   const checks:any={supabase:{ok:false,detail:"Not checked"},providers:{},piston:{ok:false},web_scraper:{ok:true,detail:"Edge Function route is active"},github:{configured:!!Deno.env.get("GITHUB_TOKEN")},gemini_live:{configured:!!providerKey(providers.find((provider:any)=>provider.name==="gemini"))}};
    const {error:dbError}=await db.from("agents").select("id").eq("owner_id",ownerId).limit(1);checks.supabase={ok:!dbError,detail:dbError?.message??"Owner-scoped database query succeeded"};checks.supabase_task_engine={ok:!dbError,detail:dbError?"Database unavailable":"On-demand task execution is available through the Supabase Edge Function; no always-on worker is used."};
    const {data:heartbeat,error:heartbeatError}=await db.from("company_worker_heartbeats").select("last_seen,status,details").eq("worker_name","task-worker").maybeSingle();const heartbeatAge=heartbeat?Date.now()-new Date(heartbeat.last_seen).getTime():Infinity;checks.task_worker={ok:!heartbeatError&&!!heartbeat&&heartbeatAge<90000,last_seen:heartbeat?.last_seen??null,detail:heartbeatError?.message??(heartbeat?("Last heartbeat "+Math.round(heartbeatAge/1000)+" seconds ago"):"No worker heartbeat recorded")};
    for(const provider of providers)checks.providers[provider.name]={configured:!!providerKey(provider)};
