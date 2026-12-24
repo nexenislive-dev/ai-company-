@@ -41,6 +41,12 @@ public final class JarvisWakeModule extends ReactContextBaseJavaModule {
     try {
       boolean enabled = context.getSharedPreferences("jarvis_wake_settings", android.content.Context.MODE_PRIVATE).getBoolean("enabled", false);
       if (!enabled) { promise.resolve(false); return; }
+      android.app.ActivityManager manager = (android.app.ActivityManager) context.getSystemService(android.content.Context.ACTIVITY_SERVICE);
+      if (manager != null) {
+        for (android.app.ActivityManager.RunningServiceInfo info : manager.getRunningServices(Integer.MAX_VALUE)) {
+          if (JarvisWakeService.class.getName().equals(info.service.getClassName())) { promise.resolve(true); return; }
+        }
+      }
       Intent intent = new Intent(context, JarvisWakeService.class);
       intent.setAction(JarvisWakeService.ACTION_START);
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ContextCompat.startForegroundService(context, intent);
