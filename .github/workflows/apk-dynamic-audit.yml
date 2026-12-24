@@ -75,6 +75,8 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
+            adb shell svc wifi disable || true
+            adb shell svc data disable || true
             adb install /tmp/apk-audit/target.apk
             if [ -n "$APK_ACTIVITY" ]; then
               adb shell am start -W -n "$APK_PACKAGE/$APK_ACTIVITY" > /tmp/apk-audit/launch.txt 2>&1 || true
