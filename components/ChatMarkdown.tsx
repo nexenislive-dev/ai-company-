@@ -1,20 +1,24 @@
 import React from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Image, Linking, Text, View } from 'react-native';
 import { palette } from '../lib/ui';
 
-const inlineToken = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|https?:\/\/[^\s)]+)/g;
+const inlineToken = /(\\*\\*[^*]+\\*\\*|`[^`]+`|\\*[^*]+\\*|https?:\\/\\/[^\\s)]+)/g;
 
 function Inline({ text }: { text: string }) {
   const parts = text.split(inlineToken).filter(Boolean);
-  return <Text style={{ color: palette.text, fontSize: 15, lineHeight: 23 }}>
+  return <View style={{ gap: 6 }}>
     {parts.map((part, index) => {
-      if (part.startsWith('**') && part.endsWith('**')) return <Text key={index} style={{ fontWeight: '800' }}>{part.slice(2, -2)}</Text>;
-      if (part.startsWith('`') && part.endsWith('`')) return <Text key={index} style={{ fontFamily: 'monospace', backgroundColor: palette.panel2, color: palette.accent }}>{part.slice(1, -1)}</Text>;
-      if (part.startsWith('*') && part.endsWith('*')) return <Text key={index} style={{ fontStyle: 'italic' }}>{part.slice(1, -1)}</Text>;
-      if (/^https?:\/\//.test(part)) return <Text key={index} style={{ color: palette.accent, textDecorationLine: 'underline' }} onPress={() => { void Linking.openURL(part.replace(/[.,!?]+$/, '')); }}>{part}</Text>;
-      return <Text key={index}>{part}</Text>;
+      const cleanUrl = part.replace(/[.,!?]+$/, '');
+      if (/^https?:\\/\\//.test(part) && /\\.(?:png|jpe?g|webp|gif)(?:\\?|$)/i.test(cleanUrl)) {
+        return <Image key={index} source={{ uri: cleanUrl }} style={{ width: '100%', height: 220, borderRadius: 12, backgroundColor: palette.panel2 }} resizeMode="contain" />;
+      }
+      if (part.startsWith('**') && part.endsWith('**')) return <Text key={index} style={{ color: palette.text, fontSize: 15, lineHeight: 23, fontWeight: '800' }}>{part.slice(2, -2)}</Text>;
+      if (part.startsWith('`') && part.endsWith('`')) return <Text key={index} style={{ color: palette.accent, fontFamily: 'monospace', fontSize: 14 }}>{part.slice(1, -1)}</Text>;
+      if (part.startsWith('*') && part.endsWith('*')) return <Text key={index} style={{ color: palette.text, fontSize: 15, fontStyle: 'italic' }}>{part.slice(1, -1)}</Text>;
+      if (/^https?:\\/\\//.test(part)) return <Text key={index} style={{ color: palette.accent, fontSize: 14, textDecorationLine: 'underline' }} onPress={() => { void Linking.openURL(cleanUrl); }}>{part}</Text>;
+      return <Text key={index} style={{ color: palette.text, fontSize: 15, lineHeight: 23 }}>{part}</Text>;
     })}
-  </Text>;
+  </View>;
 }
 
 export function ChatMarkdown({ content }: { content: string }) {
