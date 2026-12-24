@@ -7,8 +7,8 @@ const providers=[
  {name:'grok',key:'AI_KEY_1',url:'https://api.x.ai/v1/chat/completions',model:process.env.GROK_MODEL||'grok-4.7'},
  {name:'openrouter',key:'AI_KEY_2',url:'https://openrouter.ai/api/v1/chat/completions',model:process.env.OPENROUTER_MODEL||'openai/gpt-4o-mini'},
  {name:'gemini',key:'AI_KEY_3',url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:process.env.GEMINI_MODEL||'gemini-3.8-flash'},
- {name:'claude',key:'AI_KEY_4',url:'https://api.anthropic.com/v1/messages',model:process.env.CLAUDE_MODEL||'claude-opus-5-5'},
- {name:'nvidia',key:'AI_KEY_5',url:'https://integrate.api.nvidia.com/v1/chat/completions',model:process.env.NVIDIA_MODEL||'nvidia/nemotron-3.5-super-vl-120b-a12b'}
+ {name:'nvidia',key:'AI_KEY_4',url:'https://integrate.api.nvidia.com/v1/chat/completions',model:process.env.NVIDIA_MODEL||'nvidia/nemotron-3.5-lightning-30b-a3b'},
+ {name:'claude',key:'AI_KEY_5',url:'https://api.anthropic.com/v1/messages',model:process.env.CLAUDE_MODEL||'claude-opus-5-5'}
 ];
 async function ask(messages){
  const errors=[];
