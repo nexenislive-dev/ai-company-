@@ -17,6 +17,19 @@ module.exports = function withJarvisWakeService(config) {
         manifest['uses-permission'].push({ $: { 'android:name': permission } });
       }
     }
+    manifest.queries = manifest.queries || [];
+    const hasLauncherQuery = manifest.queries.some(query =>
+      query.intent?.some(intent =>
+        intent.action?.some(action => action.$?.['android:name'] === 'android.intent.action.MAIN') &&
+        intent.category?.some(category => category.$?.['android:name'] === 'android.intent.category.LAUNCHER')
+      )
+    );
+    if (!hasLauncherQuery) {
+      manifest.queries.push({ intent: [{
+        action: [{ $: { 'android:name': 'android.intent.action.MAIN' } }],
+        category: [{ $: { 'android:name': 'android.intent.category.LAUNCHER' } }]
+      }] });
+    }
     const app = manifest.application?.[0];
     if (!app) throw new Error('Android application manifest entry missing');
     app.service = app.service || [];
