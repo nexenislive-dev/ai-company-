@@ -113,5 +113,6 @@ jobs:
           path: |
             project/${{ inputs.project_path }}/artifacts/Generated-Android-App.apk
             project/${{ inputs.project_path }}/artifacts/SHA256SUMS.txt
+            project/${{ inputs.project_path }}/artifacts/BUILD-INFO.txt
           if-no-files-found: error
           retention-days: 30
