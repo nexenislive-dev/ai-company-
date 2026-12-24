@@ -1105,13 +1105,24 @@ Deno.serve(async(req)=>{
    const artifactList=await githubJson("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/runs/"+run.id+"/artifacts?per_page=100",gh);
    const buildArtifact=(artifactList.artifacts??[]).find((x:any)=>x.name==="Generated-Android-APK-"+jobId&&!x.expired);
    if(!buildArtifact)return json({ok:true,status:"artifact_pending",job_id:jobId,run_url:run.html_url});
+   const artifactUrl="https://github.com/nexenislive-dev/ai-company-/actions/runs/"+run.id+"/artifacts/"+buildArtifact.id;
+   if(record.kind==="apk_build_github_artifact")return json({ok:true,status:"done",job_id:jobId,url:artifactUrl,download_type:"zip",size_bytes:record.size_bytes,run_url:run.html_url,note:"APK exceeds the Supabase Free 50MB per-file limit. Download the GitHub artifact ZIP and extract Generated-Android-App.apk."});
    const download=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/artifacts/"+buildArtifact.id+"/zip",{headers:{"Authorization":"Bearer "+gh,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"AI-Company-Ultimate"},signal:AbortSignal.timeout(60000)});
    if(!download.ok)return json({ok:false,status:"artifact_download_failed",job_id:jobId,error:"GitHub APK artifact download failed: HTTP "+download.status,run_url:run.html_url},502);
    const archive=await JSZip.loadAsync(await download.arrayBuffer());
+   const infoEntry=Object.values(archive.files).find((x:any)=>!x.dir&&String(x.name).endsWith("BUILD-INFO.txt")) as any;
+   if(!infoEntry)return json({ok:true,status:"failed",job_id:jobId,error:"APK build artifact is missing BUILD-INFO.txt",run_url:run.html_url});
+   const infoText=await infoEntry.async("text"),sizeMatch=infoText.match(/apk_size_bytes=(\d+)/);
+   const apkSize=Number(sizeMatch?.[1]??0);
+   if(!Number.isFinite(apkSize)||apkSize<1024)return json({ok:true,status:"failed",job_id:jobId,error:"APK build metadata contains an invalid file size",run_url:run.html_url});
+   if(apkSize>45_000_000){
+    const {data:updated,error:updateError}=await db.from("company_artifacts").update({kind:"apk_build_github_artifact",name:"Generated Android APK GitHub artifact "+jobId+".zip",size_bytes:apkSize}).eq("id",record.id).eq("owner_id",ownerId).select().single();if(updateError)throw updateError;
+    return json({ok:true,status:"done",job_id:jobId,artifact:updated,url:artifactUrl,download_type:"zip",size_bytes:apkSize,run_url:run.html_url,note:"APK exceeds the Supabase Free 50MB per-file limit. Download the GitHub artifact ZIP and extract Generated-Android-App.apk."});
+   }
    const apkEntry=Object.values(archive.files).find((x:any)=>!x.dir&&String(x.name).endsWith("Generated-Android-App.apk")) as any;
    if(!apkEntry)return json({ok:true,status:"failed",job_id:jobId,error:"Build artifact did not contain Generated-Android-App.apk",run_url:run.html_url});
    const apkBytes=await apkEntry.async("uint8array");
-   if(apkBytes.length<1024||apkBytes.length>90_000_000)return json({ok:true,status:"failed",job_id:jobId,error:"Generated APK is empty or exceeds the 90MB storage limit",run_url:run.html_url});
+   if(apkBytes.length<1024||apkBytes.length>45_000_000)return json({ok:true,status:"failed",job_id:jobId,error:"Generated APK is empty or exceeds the 45MB Supabase Free per-file limit",run_url:run.html_url});
    const {error:uploadError}=await db.storage.from("company-files").upload(outputPath,apkBytes,{contentType:"application/vnd.android.package-archive",upsert:true});if(uploadError)throw uploadError;
    const size=apkBytes.length;
    const {data:updated,error:updateError}=await db.from("company_artifacts").update({kind:"apk_build",name:"Generated Android APK "+jobId+".apk",size_bytes:size}).eq("id",record.id).eq("owner_id",ownerId).select().single();if(updateError)throw updateError;
