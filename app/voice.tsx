@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {supabase} from '../lib/supabase';
-import {Text,Pressable,ScrollView,NativeModules,Platform} from 'react-native';
+import {Text,Pressable,ScrollView,NativeModules,Platform,View} from 'react-native';
 import {AudioRecorder,AudioContext,AudioManager} from 'react-native-audio-api';
 import {Screen,Heading,Card,Muted,styles} from '../components/Screen';
 import {runCompanyAction} from '../lib/ai';
@@ -201,5 +201,6 @@ export default function Voice(){
   }catch(e){setStatus(e instanceof Error?e.message:String(e));await stop();}
  };
  useEffect(()=>{void start();},[]);
- return <Screen><Heading>AI Company Voice</Heading><Muted>One live voice control for your shared AI team. Speak naturally; the five agents use the same company chat and available tools.</Muted><Card><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End voice':'🎙 Start voice'}</Text></Pressable><Text style={styles.small}>Live transcription · interruptible speech · Gemini Live WebSocket</Text></Card><Card><Text style={styles.text}>Conversation</Text><ScrollView style={{maxHeight:300}}><Text selectable style={styles.text}>{transcript||'Your voice conversation will appear here.'}</Text></ScrollView></Card></Screen>;
+  const panel=<><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Heading>Voice chat</Heading>{onClose?<Pressable onPress={()=>{void stop();onClose();}}><Text style={{color:palette.accent,fontWeight:'700'}}>Close</Text></Pressable>:null}</View><Muted>Speak naturally. Your requests go through the same shared AI Company chat.</Muted><Card><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End voice':'🎙 Start voice'}</Text></Pressable><Text style={styles.small}>Live microphone · spoken replies · five-agent shared chat</Text></Card><Card><Text style={styles.text}>Voice transcript</Text><ScrollView style={{maxHeight:inline?150:300}}><Text selectable style={styles.text}>{transcript||'Your voice conversation will appear here.'}</Text></ScrollView></Card></>;
+  return inline?<View style={{backgroundColor:palette.panel,borderColor:palette.line,borderWidth:1,borderRadius:18,padding:12,gap:10,maxHeight:340}}>{panel}</View>:<Screen>{panel}</Screen>;
 }
