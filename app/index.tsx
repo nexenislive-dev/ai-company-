@@ -56,6 +56,8 @@ export default function Chat(){
  const [wakeEnabled,setWakeEnabled]=useState(false);
  const [wakeBusy,setWakeBusy]=useState(false);
  const [accessibilityEnabled,setAccessibilityEnabled]=useState(false);
+ const [providerBusy,setProviderBusy]=useState(false);
+ const [providerReport,setProviderReport]=useState<string[]>([]);
  const sending=useRef(false);
  const scrollRef=useRef<ScrollView>(null);
  const repairing=useRef(false);
@@ -151,6 +153,17 @@ export default function Chat(){
   }catch(e){setErr(errorText(e));await refresh();}
   finally{setChatBusy(false);sending.current=false;}
  };
+ const checkProviders=async()=>{
+  if(providerBusy)return;
+  setProviderBusy(true);setErr('');
+  try{
+   const result:any=await runCompanyAction('providers.test');
+   const rows=(result.providers??[]).map((p:any)=>p.name+': '+(p.ok?'connected · '+(p.model??'model unknown')+' · '+(p.latency_ms??'?')+'ms':'FAILED · '+(p.error??'provider unavailable')));
+   setProviderReport(rows);
+   if(!result.ok)setErr('One or more AI providers failed the live connection test. See the provider results above.');
+  }catch(e){setErr(errorText(e));}
+  finally{setProviderBusy(false);}
+ };
  const toggleWakeWord=async()=>{
   if(Platform.OS!=='android'||!NativeModules.JarvisWake){setErr('Hello Jarvis native service is unavailable in this build. Install the latest APK.');return;}
   setWakeBusy(true);setErr('');
@@ -231,6 +244,7 @@ export default function Chat(){
   <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>You + five independent AI teammates · one shared conversation</Text>
   {Platform.OS==='android'?<View style={{backgroundColor:palette.panel,borderColor:palette.line,borderWidth:1,borderRadius:13,paddingHorizontal:11,paddingVertical:8,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}><View style={{flex:1}}><Text style={{color:palette.text,fontWeight:'800',fontSize:12}}>Hello Jarvis · {wakeEnabled?'Listening':'Off'}</Text><Text style={{color:palette.muted,fontSize:10}}>When enabled, Android shows a persistent microphone notification. Saying “Hello Jarvis” opens voice chat.</Text></View><Pressable disabled={wakeBusy} onPress={()=>void toggleWakeWord()} style={{backgroundColor:wakeEnabled?palette.red:palette.accent,paddingHorizontal:12,paddingVertical:9,borderRadius:10,opacity:wakeBusy?0.5:1}}><Text style={{color:'#fff',fontWeight:'800',fontSize:11}}>{wakeBusy?'Wait…':wakeEnabled?'Stop':'Enable'}</Text></Pressable></View>:null}
   {Platform.OS==='android'?<View style={{backgroundColor:palette.panel,borderColor:palette.line,borderWidth:1,borderRadius:13,paddingHorizontal:11,paddingVertical:8,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}><View style={{flex:1}}><Text style={{color:palette.text,fontWeight:'800',fontSize:12}}>Phone control · {accessibilityEnabled?'Enabled':'Needs setup'}</Text><Text style={{color:palette.muted,fontSize:10}}>Optional Android Accessibility access. You must enable AI Company manually in Settings; text-based taps block sensitive confirmation labels.</Text></View><Pressable onPress={()=>NativeModules.JarvisWake?.openAccessibilitySettings?.()} style={{backgroundColor:palette.panel2,paddingHorizontal:12,paddingVertical:9,borderRadius:10}}><Text style={{color:palette.text,fontWeight:'800',fontSize:11}}>Set up</Text></Pressable></View>:null}
+  <View style={{backgroundColor:palette.panel,borderColor:palette.line,borderWidth:1,borderRadius:13,paddingHorizontal:11,paddingVertical:8,gap:7}}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{color:palette.text,fontWeight:'800',fontSize:12}}>Five AI providers · live connection test</Text><Pressable disabled={providerBusy} onPress={()=>void checkProviders()} style={{backgroundColor:palette.accent,paddingHorizontal:12,paddingVertical:8,borderRadius:9,opacity:providerBusy?0.5:1}}><Text style={{color:'#fff',fontWeight:'800',fontSize:11}}>{providerBusy?'Testing…':'Test all five'}</Text></Pressable></View>{providerReport.map((line,i)=><Text key={i} style={{color:line.includes('FAILED')?palette.red:palette.muted,fontSize:11}}>{line}</Text>)}</View>
   <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={{gap:12,paddingVertical:8}} keyboardShouldPersistTaps="handled" onContentSizeChange={()=>scrollRef.current?.scrollToEnd({animated:true})}>
   {visible.length===0&&!chatBusy&&!repairBusy?<View style={{minHeight:300,justifyContent:'center',alignItems:'center',paddingHorizontal:18}}>
    <Text style={{fontSize:30,fontWeight:'800',color:palette.text,textAlign:'center'}}>What can we build today?</Text>
