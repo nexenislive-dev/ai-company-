@@ -82,5 +82,12 @@ jobs:
             adb shell monkey -p com.nexenislive.aicompanyultimate 1
             sleep 20
             test -n "$(adb shell pidof com.nexenislive.aicompanyultimate)"
+            adb shell pm grant com.nexenislive.aicompanyultimate android.permission.RECORD_AUDIO
+            adb shell pm grant com.nexenislive.aicompanyultimate android.permission.POST_NOTIFICATIONS || true
+            adb shell am start-foreground-service -n com.nexenislive.aicompanyultimate/.JarvisWakeService -a com.nexenislive.aicompanyultimate.JARVIS_START
+            sleep 3
+            adb shell dumpsys activity services com.nexenislive.aicompanyultimate | grep -q "JarvisWakeService"
+            adb shell am stopservice -n com.nexenislive.aicompanyultimate/.JarvisWakeService
+            adb shell dumpsys package com.nexenislive.aicompanyultimate | grep -q "CompanyAccessibilityService"
             adb logcat -d -s AndroidRuntime:E > /tmp/android-runtime.log
             ! grep -q "FATAL EXCEPTION" /tmp/android-runtime.log
