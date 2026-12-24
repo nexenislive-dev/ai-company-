@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {supabase} from '../lib/supabase';
-import {Text,Pressable,ScrollView} from 'react-native';
+import {Text,Pressable,ScrollView,NativeModules,Platform} from 'react-native';
 import {AudioRecorder,AudioContext,AudioManager} from 'react-native-audio-api';
 import {Screen,Heading,Card,Muted,styles} from '../components/Screen';
 import {runCompanyAction} from '../lib/ai';
@@ -53,6 +53,27 @@ async function executeVoiceTool(name:string,args:any){
   case 'audit_apk': result=await runCompanyAction('mobile.audit',{storage_path:String(args.storage_path??'')});break;
   case 'analyze_video': result=await runCompanyAction('media.video.analyze',{storage_path:String(args.storage_path??''),mime_type:String(args.mime_type??'video/mp4')});break;
   case 'generate_blender_scene': result=await runCompanyAction('blender.generate',{prompt:String(args.prompt??'')});break;
+  case 'control_phone': {
+   if(Platform.OS!=='android'||!NativeModules.JarvisWake)throw new Error('Android phone control is unavailable in this build.');
+   const action=String(args.action??'inspect');
+   if(action==='inspect')return await NativeModules.JarvisWake.inspectAccessibilityUi();
+   if(action==='tap'){
+    const target=String(args.target??'').trim();if(!target)throw new Error('A visible text label is required.');
+    const ok=await NativeModules.JarvisWake.tapAccessibilityText(target);if(!ok)throw new Error('Tap was blocked, the label was not found, or Accessibility is not enabled. Sensitive confirmation labels are blocked.');
+    return 'Tapped visible UI label: '+target;
+   }
+   if(action==='type'){
+    const value=String(args.text??'');if(!value||value.length>4000)throw new Error('Text is empty or exceeds 4000 characters.');
+    const ok=await NativeModules.JarvisWake.typeAccessibilityText(value);if(!ok)throw new Error('Could not type: no focused editable non-password field was found, or Accessibility is not enabled.');
+    return 'Text entered into the currently focused non-password field.';
+   }
+   if(['back','home','recents','notifications','quick_settings'].includes(action)){
+    const ok=await NativeModules.JarvisWake.pressAccessibilityAction(action);if(!ok)throw new Error('System action failed or Accessibility is not enabled.');
+    return 'Android system action completed: '+action;
+   }
+   if(action==='open_accessibility_settings'){await NativeModules.JarvisWake.openAccessibilitySettings();return 'Opened Android Accessibility settings. The owner must enable AI Company manually.';}
+   throw new Error('Unsupported phone control action.');
+  }
   case 'termux_list_files': result=await termuxListFiles(args.path?String(args.path):undefined);break;
   case 'termux_read_file': result=await termuxReadFile(String(args.path??''));break;
   case 'termux_write_file': result=await termuxWriteFile(String(args.path??''),String(args.content??''));break;
@@ -117,6 +138,7 @@ export default function Voice(){
     {name:'audit_apk',description:'Run a static security inspection on an APK already uploaded to the owner private cloud. Provide its private storage path.',parameters:{type:'OBJECT',properties:{storage_path:{type:'STRING'}},required:['storage_path']}},
     {name:'analyze_video',description:'Analyze a video already uploaded to private Supabase Storage, including visual events and available audio/dialogue. Use only the owner private storage path.',parameters:{type:'OBJECT',properties:{storage_path:{type:'STRING'},mime_type:{type:'STRING'}},required:['storage_path','mime_type']}},
     {name:'generate_blender_scene',description:'Generate a constrained 3D scene and animation using the temporary Blender cloud runner. This starts a compute job only when explicitly requested.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'}},required:['prompt']}},
+    {name:'control_phone',description:'Use the owner-enabled Android Accessibility service only when the owner directly asks to control the phone. Actions: inspect current visible screen, tap a visible text label (sensitive confirmation labels are blocked), type into the currently focused non-password field, or press back/home/recents/notifications/quick_settings. Never submit payments, purchases, transfers, deletions, installs or permission confirmations. If not enabled, open Accessibility settings and ask the owner to enable AI Company manually.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',enum:['inspect','tap','type','back','home','recents','notifications','quick_settings','open_accessibility_settings']},target:{type:'STRING'},text:{type:'STRING'}},required:['action']}},
     {name:'termux_list_files',description:'List files inside the paired local Termux workspace or shared storage. Never assume a path; list first.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'}},required:[]}},
     {name:'termux_read_file',description:'Read a text file from the paired local Termux workspace or shared storage.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'}},required:['path']}},
     {name:'termux_write_file',description:'Write or update a text file only inside the paired Termux AI Company workspace.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'},content:{type:'STRING'}},required:['path','content']}},
@@ -127,7 +149,7 @@ export default function Voice(){
     {name:'execute_code',description:'Execute a short code snippet in the remote sandbox and return stdout/stderr.',parameters:{type:'OBJECT',properties:{language:{type:'STRING'},code:{type:'STRING'},stdin:{type:'STRING'}},required:['language','code']}},
     {name:'company_group_chat',description:'Send the owner request into the same persistent AI Company shared chat. All five company agents will read the shared history, discuss sequentially, save their own replies in the shared room, and all five agents contribute independently to the same chat. Use for normal questions, planning, analysis and collaboration. Do not create a background task unless the owner explicitly asks for execution.',parameters:{type:'OBJECT',properties:{message:{type:'STRING',description:'The exact owner request or question'}},required:['message']}},
     {name:'execute_task',description:'Create and actually execute a multi-step task using the company AI agents. Use only when the owner explicitly asks you to perform work.',parameters:{type:'OBJECT',properties:{title:{type:'STRING'},description:{type:'STRING'}},required:['title','description']}}
-   ]}],systemInstruction:{parts:[{text:'You are AI Company Ultimate, a senior-level multilingual voice assistant and operating partner. Always reply in the same language and mix of languages the owner uses, including natural Hindi, Hinglish, and English code-switching. Speak clearly and naturally, keep spoken answers concise unless asked for detail, and help with advanced research, software engineering, debugging, architecture, media, video, voice, 3D, automation, and project execution. For normal questions, planning or team discussion, call company_group_chat so all five independent agents participate in the persistent shared room; do not act as a leader or manager, and speak naturally about the combined team findings without exposing code or raw JSON. Use select_gallery_media only when the owner explicitly asks to use or choose a photo/video from the phone gallery. Never browse the gallery silently. Use execute_task only when the owner explicitly asks you to perform background work. Ask one focused clarification only when essential. Never claim a tool action, file change, test, or deployment happened unless confirmed. If a request needs tools unavailable in this voice session, say so plainly and direct the owner to the relevant in-app workflow.'}]}}}));
+   ]}],systemInstruction:{parts:[{text:'You are AI Company Ultimate, a senior-level multilingual voice assistant and operating partner. Always reply in the same language and mix of languages the owner uses, including natural Hindi, Hinglish, and English code-switching. Speak clearly and naturally, keep spoken answers concise unless asked for detail, and help with advanced research, software engineering, debugging, architecture, media, video, voice, 3D, automation, and project execution. For normal questions, planning or team discussion, call company_group_chat so all five independent agents participate in the persistent shared room; do not act as a leader or manager, and speak naturally about the combined team findings without exposing code or raw JSON. Use select_gallery_media only when the owner explicitly asks to use or choose a photo/video from the phone gallery. Never browse the gallery silently. Use control_phone only for direct owner instructions and only after the owner has manually enabled Android Accessibility; never perform payments, purchases, transfers, deletions, installations or permission confirmations. Use execute_task only when the owner explicitly asks you to perform background work. Ask one focused clarification only when essential. Never claim a tool action, file change, test, or deployment happened unless confirmed. If a request needs tools unavailable in this voice session, say so plainly and direct the owner to the relevant in-app workflow.'}]}}}));
    };
    ws.onmessage=(event)=>{
     try{
