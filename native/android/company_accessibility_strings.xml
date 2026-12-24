@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="company_accessibility_description">Allows AI Company to read visible screen text and perform limited text-based taps only when you explicitly request phone control. Password fields and sensitive confirmation actions are blocked.</string>
+</resources>
