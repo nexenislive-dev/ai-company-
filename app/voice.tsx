@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {supabase} from '../lib/supabase';
-import {Text,Pressable,ScrollView,NativeModules,Platform,View} from 'react-native';
+import {Text,Pressable,ScrollView,NativeModules,Platform,View,Alert,Linking} from 'react-native';
 import {AudioRecorder,AudioContext,AudioManager} from 'react-native-audio-api';
 import {Screen,Heading,Card,Muted,styles} from '../components/Screen';
 import {runCompanyAction} from '../lib/ai';
@@ -132,7 +132,7 @@ export default function Voice({inline=false,onClose}:{inline?:boolean;onClose?:(
   setBusy(true);setTranscript('');setStatus('Requesting secure Gemini Live token...');
   try{
    if(Platform.OS==='android'&&NativeModules.JarvisWake?.pauseForVoice)await NativeModules.JarvisWake.pauseForVoice();
-   const permission=await AudioManager.requestRecordingPermissions();if(permission!=='Granted')throw new Error('Microphone permission denied');
+   const permission=await AudioManager.requestRecordingPermissions();if(permission!=='Granted'){Alert.alert('Microphone permission needed','AI Company uses the microphone only for live voice chat. Allow Microphone permission in Android Settings → Apps → AI Company Ultimate → Permissions → Microphone, then try again.',[{text:'Not now',style:'cancel'},{text:'Open Settings',onPress:()=>{void Linking.openSettings();}}]);throw new Error('Microphone permission is required for live voice chat. Enable it in Android Settings → Apps → AI Company Ultimate → Permissions → Microphone.');}
    AudioManager.setSystemOptions({ios:{category:'playAndRecord',mode:'voiceChat',options:['defaultToSpeaker']},android:{mode:'inCommunication',communicationDevice:'speaker'}});
    await AudioManager.setAudioSessionActivity(true);
    const token:any=await runCompanyAction('voice.token');if(!token.token||!token.websocket_url)throw new Error(token.error??'Gemini Live token was not issued');

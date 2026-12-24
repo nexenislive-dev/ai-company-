@@ -38,7 +38,6 @@ const roleLabel=(name:string,kind:string)=>{
 export default function Chat(){
  const [messages,setMessages]=useState<Message[]>([]);
  const [input,setInput]=useState('');
- const [voiceOpen,setVoiceOpen]=useState(false);
  const [attachment,setAttachment]=useState<DocumentPicker.DocumentPickerAsset|null>(null);
  const [attachmentStatus,setAttachmentStatus]=useState('');
  const [repairMode,setRepairMode]=useState(false);
@@ -46,6 +45,7 @@ export default function Chat(){
  const [repairError,setRepairError]=useState('');
  const [repairCode,setRepairCode]=useState('');
  const [chatBusy,setChatBusy]=useState(false);
+ const [voiceOpen,setVoiceOpen]=useState(false);
  const [repairBusy,setRepairBusy]=useState(false);
  const [err,setErr]=useState('');
  const [repairPrNumber,setRepairPrNumber]=useState<number|null>(null);
@@ -162,10 +162,11 @@ export default function Chat(){
     setAttachment(null);setAttachmentStatus('Uploaded: '+file.name);
    }
    if(q.startsWith('/do '))q=q.slice(4).trim();
+   setInput('');
    const response:any=await askCompany(q,{screen:'chat'});
    if(!response?.ok||typeof response.reply!=='string'||!response.reply.trim())throw new Error(response?.error??'AI Company returned an empty reply');
-   setInput('');setAttachment(null);await refresh();
-  }catch(e){setErr(errorText(e));await refresh();}
+   setAttachment(null);await refresh();
+  }catch(e){if(q&&!input.trim())setInput(q);setErr(errorText(e));await refresh();}
   finally{setChatBusy(false);sending.current=false;}
  };
  const checkProviders=async()=>{
@@ -250,13 +251,13 @@ export default function Chat(){
  };
  const visible=messages.filter(m=>m.room_id==='company'&&(m.kind==='user'||m.sender_name==='AI Company'));
  return <Screen scrollable={false} style={{paddingHorizontal:14,paddingTop:10,gap:12,flex:1}}>
-  <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}>
+  <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
   <View style={{paddingBottom:10,borderBottomWidth:1,borderBottomColor:palette.line,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
    <View><Text style={{color:palette.text,fontSize:23,fontWeight:'800'}}>AI Company</Text>
    <Text style={{color:palette.muted,fontSize:12}}>One shared chat · five equal AI teammates</Text></View>
   </View>
   <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>You + five independent AI teammates · one shared conversation</Text>
-  <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={{gap:12,paddingVertical:8}} keyboardShouldPersistTaps="handled" onContentSizeChange={()=>scrollRef.current?.scrollToEnd({animated:true})}>
+  <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={{gap:12,paddingVertical:8,flexGrow:1}} keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} keyboardShouldPersistTaps="handled" onContentSizeChange={()=>scrollRef.current?.scrollToEnd({animated:true})}>
   {visible.length===0&&!chatBusy&&!repairBusy?<View style={{minHeight:300,justifyContent:'center',alignItems:'center',paddingHorizontal:18}}>
    <Text style={{fontSize:30,fontWeight:'800',color:palette.text,textAlign:'center'}}>What can we build today?</Text>
    <Text style={{color:palette.muted,textAlign:'center',marginTop:10,lineHeight:22}}>Ask anything, build something, or repair code. The agents respond together in this conversation.</Text>
@@ -272,8 +273,8 @@ export default function Chat(){
   {chatBusy||repairBusy?<View style={{backgroundColor:palette.panel,borderRadius:14,padding:14,flexDirection:'row',alignItems:'center',gap:10}}><ActivityIndicator color={palette.accent}/><Text style={{color:palette.muted,flex:1}}>{repairBusy?'Self Repair is working…':'AI Company is replying…'}</Text></View>:null}
   </ScrollView>
   {err?<Text style={{color:palette.red}}>{err}</Text>:null}
-   {voiceOpen?<Voice inline onClose={()=>{setVoiceOpen(false);void refresh();}}/>:null}
-  <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>
+  {voiceOpen?<Voice inline onClose={()=>{setVoiceOpen(false);void refresh();}}/>:null}
+   <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>
 
    {attachment?<View style={{flexDirection:'row',alignItems:'center',gap:10}}>{attachment.mimeType?.startsWith('image/')?<Image source={{uri:attachment.uri}} style={{width:54,height:54,borderRadius:9}} resizeMode="cover"/>:<Text style={{fontSize:24}}>{attachment.mimeType?.startsWith('video/')?'🎬':'📎'}</Text>}<View style={{flex:1}}><Text numberOfLines={1} style={{color:palette.text,fontSize:12}}>{attachment.name}</Text><Text style={{color:palette.muted,fontSize:10}}>{attachment.size?Math.round(attachment.size/1024)+' KB':'Ready to upload'}</Text></View><Text onPress={()=>{setAttachment(null);setAttachmentStatus('');}} style={{color:palette.red}}>Remove</Text></View>:null}
    {attachmentStatus?<Text style={{color:palette.muted,fontSize:11}}>{attachmentStatus}</Text>:null}
