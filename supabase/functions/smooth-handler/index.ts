@@ -243,7 +243,7 @@ Deno.serve(async(req)=>{
     for(const result of secondRound)if(result.entry)discussion.push(result.entry);
    }
    let autoExecution:any=null;
-   const bareCreativeRequest=/^(?:please\s+)?(?:(?:make|create|generate|render|banao|bana(?:\s+do)?)\s+)?(?:a\s+)?(?:3d\s+)?(?:video|animation|clip)(?:\s+(?:banao|bana(?:\s+do)?|please))?[.! ]*$/i.test(message);
+   const bareCreativeRequest=/^(?:please\s+)?(?:(?:make|create|generate|render|banao|bana(?:\s+do)?)\s+)?(?:a\s+)?(?:3d\s+)?(?:video|animation|clip)(?:\s+(?:banao|bana(?:\s+do)?|please))?[.! ]*$/i.test(message)||(/\b(?:video|animation|clip)\b/i.test(message)&&/\b(?:make|create|generate|render|banao|bana|bana\s+do)\b/i.test(message)&&message.trim().length<100&&!/(?:\bof\b|\babout\b|\bshowing\b|\bfeaturing\b|\bwith\b|\bjisme\b|\bjahan\b|\bke\s+baare?\s+me\b)/i.test(message));
    const previous3DVideoRequest=(history??[]).some((m:any)=>m.kind==="user"&&String(m.content??"").trim()!==message&&/\b(?:3d\s+video|3d\s+animation|blender)\b/i.test(String(m.content??"")));
    const creativeFollowup=previous3DVideoRequest&&message.trim().length>=12;
     const apkStatusIntent=/(?:\bapk\b.*\b(?:status|check|ready|download|link)\b|\b(?:status|check)\b.*\bapk\b)/i.test(message);
