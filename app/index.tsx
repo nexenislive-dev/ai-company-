@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import {Alert,Text,TextInput,Pressable,ActivityIndicator,View,ScrollView,KeyboardAvoidingView,Image,Platform,NativeModules,PermissionsAndroid,AppState} from 'react-native';
 import {Screen} from '../components/Screen';
+import Voice from './voice';
 import {ChatMarkdown} from '../components/ChatMarkdown';
 import {palette} from '../lib/ui';
 import {askCompany,runCompanyAction} from '../lib/ai';
@@ -44,6 +45,7 @@ export default function Chat(){
  const [repairError,setRepairError]=useState('');
  const [repairCode,setRepairCode]=useState('');
  const [chatBusy,setChatBusy]=useState(false);
+ const [voiceOpen,setVoiceOpen]=useState(false);
  const [repairBusy,setRepairBusy]=useState(false);
  const [err,setErr]=useState('');
  const [repairPrNumber,setRepairPrNumber]=useState<number|null>(null);
@@ -270,6 +272,7 @@ export default function Chat(){
   {chatBusy||repairBusy?<View style={{backgroundColor:palette.panel,borderRadius:14,padding:14,flexDirection:'row',alignItems:'center',gap:10}}><ActivityIndicator color={palette.accent}/><Text style={{color:palette.muted,flex:1}}>{repairBusy?'Self Repair is working…':'AI Company is replying…'}</Text></View>:null}
   </ScrollView>
   {err?<Text style={{color:palette.red}}>{err}</Text>:null}
+  {voiceOpen?<Voice inline onClose={()=>{setVoiceOpen(false);void refresh();}}/>:null}
    <View style={{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line,borderRadius:22,padding:11,gap:9}}>
 
    {attachment?<View style={{flexDirection:'row',alignItems:'center',gap:10}}>{attachment.mimeType?.startsWith('image/')?<Image source={{uri:attachment.uri}} style={{width:54,height:54,borderRadius:9}} resizeMode="cover"/>:<Text style={{fontSize:24}}>{attachment.mimeType?.startsWith('video/')?'🎬':'📎'}</Text>}<View style={{flex:1}}><Text numberOfLines={1} style={{color:palette.text,fontSize:12}}>{attachment.name}</Text><Text style={{color:palette.muted,fontSize:10}}>{attachment.size?Math.round(attachment.size/1024)+' KB':'Ready to upload'}</Text></View><Text onPress={()=>{setAttachment(null);setAttachmentStatus('');}} style={{color:palette.red}}>Remove</Text></View>:null}
@@ -278,6 +281,7 @@ export default function Chat(){
    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
     <Pressable accessibilityLabel="Attach a file" onPress={chooseAttachment} disabled={chatBusy} style={{backgroundColor:palette.panel2,borderRadius:18,width:42,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.text,fontSize:21}}>＋</Text></Pressable>
     <Pressable accessibilityLabel="Attach a photo or video" onPress={chooseGallery} disabled={chatBusy} style={{backgroundColor:palette.panel2,borderRadius:18,width:42,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.text,fontSize:19}}>▧</Text></Pressable>
+    <Pressable accessibilityLabel={voiceOpen?"Close voice chat":"Start voice chat"} onPress={()=>setVoiceOpen(v=>!v)} disabled={chatBusy} style={{backgroundColor:palette.panel2,borderRadius:18,width:42,height:42,alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.text,fontSize:19}}>{voiceOpen?'×':'🎙'}</Text></Pressable>
     <View style={{flex:1}}/>
     <Pressable onPress={send} disabled={chatBusy||(!input.trim()&&!attachment)} style={{backgroundColor:palette.accent,borderRadius:18,paddingHorizontal:22,paddingVertical:11,opacity:chatBusy?0.5:1}}>
      <Text style={{color:'#fff',fontWeight:'800'}}>{chatBusy?'Working…':'Send'}</Text>
