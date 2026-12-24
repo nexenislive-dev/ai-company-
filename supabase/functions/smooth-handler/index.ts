@@ -7,8 +7,8 @@ const providers = [
  {name:"grok",key:"AI_KEY_1",aliases:["XAI_API_KEY","GROK_API_KEY"],url:"https://api.x.ai/v1/chat/completions",model:Deno.env.get("GROK_MODEL")??"grok-4.7",fallbackModels:["grok-4.7","grok-4.6","grok-4.5"]},
  {name:"openrouter",key:"AI_KEY_2",aliases:["OPENROUTER_API_KEY"],url:"https://openrouter.ai/api/v1/chat/completions",model:Deno.env.get("OPENROUTER_MODEL")??"openai/gpt-4o-mini"},
  {name:"gemini",key:"AI_KEY_3",aliases:["GEMINI_API_KEY"],url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:Deno.env.get("GEMINI_MODEL")??"gemini-3.8-flash",fallbackModels:["gemini-3.8-flash","gemini-3.5-flash-lite"]},
- {name:"claude",key:"AI_KEY_4",aliases:["ANTHROPIC_API_KEY","CLAUDE_API_KEY"],url:"https://api.anthropic.com/v1/messages",model:Deno.env.get("CLAUDE_MODEL")??"claude-opus-5-5"},
- {name:"nvidia",key:"AI_KEY_5",aliases:["NVIDIA_API_KEY"],url:"https://integrate.api.nvidia.com/v1/chat/completions",model:Deno.env.get("NVIDIA_MODEL")??"nvidia/nemotron-3.5-lightning-30b-a3b",fallbackModels:["nvidia/nemotron-3.5-lightning-30b-a3b","nvidia/nemotron-3.5-bolt-e4b"]}
+ {name:"nvidia",key:"AI_KEY_4",aliases:["NVIDIA_API_KEY"],url:"https://integrate.api.nvidia.com/v1/chat/completions",model:Deno.env.get("NVIDIA_MODEL")??"nvidia/nemotron-3.5-lightning-30b-a3b",fallbackModels:["nvidia/nemotron-3.5-lightning-30b-a3b","nvidia/nemotron-3.5-bolt-e4b"]},
+ {name:"claude",key:"AI_KEY_5",aliases:["ANTHROPIC_API_KEY","CLAUDE_API_KEY"],url:"https://api.anthropic.com/v1/messages",model:Deno.env.get("CLAUDE_MODEL")??"claude-opus-5-5"}
 ];
 function providerKey(p:any):string{return Deno.env.get(p.key)??(p.aliases??[]).map((name:string)=>Deno.env.get(name)).find((value:string|undefined)=>!!value)??"";}
 type Msg={role:"system"|"user"|"assistant";content:string};
