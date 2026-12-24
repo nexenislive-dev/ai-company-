@@ -744,10 +744,30 @@ Deno.serve(async(req)=>{
    let plan:any;try{plan=JSON.parse(match[0]);}catch{return json({ok:false,error:"Scene plan could not be parsed"},502);}
    if(!Array.isArray(plan.objects)||plan.objects.length<1||plan.objects.length>60||!Number.isInteger(Number(plan.duration_seconds))||Number(plan.duration_seconds)<2||Number(plan.duration_seconds)>120||![24,30].includes(Number(plan.fps)))return json({ok:false,error:"Scene plan failed validation"},422);
    const allowed=new Set(["cube","sphere","cylinder","cone","torus","monkey","text","plane"]);
+   const clamp=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value));
+   const vector=(value:any,fallback:number[],kind:"location"|"scale"|"rotation")=>{
+    if(!Array.isArray(value)||value.length!==3||value.some((v:any)=>!Number.isFinite(Number(v))))return [...fallback];
+    return value.map((v:any)=>{
+     const n=Number(v);
+     if(kind==="location")return clamp(n,-20,20);
+     if(kind==="scale")return clamp(Math.abs(n),0.05,8);
+     return ((n%360)+360)%360;
+    });
+   };
    for(const item of plan.objects){
-    if(!item||!allowed.has(item.type)||!Array.isArray(item.location)||item.location.length!==3||!Array.isArray(item.scale)||item.scale.length!==3||!Array.isArray(item.rotation)||item.rotation.length!==3)return json({ok:false,error:"Scene contains an invalid object or transform"},422);
-    if([...item.location,...item.scale,...item.rotation].some((v:any)=>!Number.isFinite(Number(v)))||item.location.some((v:any)=>Math.abs(Number(v))>20)||item.scale.some((v:any)=>Math.abs(Number(v))<0.05||Math.abs(Number(v))>8))return json({ok:false,error:"Scene transform outside safe bounds"},422);
-    if(item.motion!==undefined){const motion=item.motion;if(!motion||typeof motion!=="object")return json({ok:false,error:"Invalid animation motion data"},422);for(const key of ["start_location","end_location","start_rotation","end_rotation","start_scale","end_scale"]){if(motion[key]!==undefined&&(!Array.isArray(motion[key])||motion[key].length!==3||motion[key].some((v:any)=>!Number.isFinite(Number(v)))))return json({ok:false,error:"Invalid animation transform"},422);}for(const key of ["start_location","end_location"]){if(motion[key]?.some((v:any)=>Math.abs(Number(v))>20))return json({ok:false,error:"Animation location outside safe bounds"},422);}for(const key of ["start_scale","end_scale"]){if(motion[key]?.some((v:any)=>Math.abs(Number(v))<0.05||Math.abs(Number(v))>8))return json({ok:false,error:"Animation scale outside safe bounds"},422);}for(const key of ["start_rotation","end_rotation"]){if(motion[key]?.some((v:any)=>Math.abs(Number(v))>3600))return json({ok:false,error:"Animation rotation outside safe bounds"},422);}}
+    if(!item||!allowed.has(item.type))return json({ok:false,error:"Scene contains an unsupported object type"},422);
+    item.location=vector(item.location,[0,0,0],"location");
+    item.scale=vector(item.scale,[1,1,1],"scale");
+    item.rotation=vector(item.rotation,[0,0,0],"rotation");
+    if(item.motion!==undefined){
+     const motion=item.motion;if(!motion||typeof motion!=="object"||Array.isArray(motion))return json({ok:false,error:"Invalid animation motion data"},422);
+     motion.start_location=vector(motion.start_location,item.location,"location");
+     motion.end_location=vector(motion.end_location,item.location,"location");
+     motion.start_rotation=vector(motion.start_rotation,item.rotation,"rotation");
+     motion.end_rotation=vector(motion.end_rotation,[item.rotation[0],item.rotation[1],(item.rotation[2]+360)%360],"rotation");
+     motion.start_scale=vector(motion.start_scale,item.scale,"scale");
+     motion.end_scale=vector(motion.end_scale,item.scale,"scale");
+    }
    }
    const serialized=JSON.stringify(plan);if(serialized.length>50000)return json({ok:false,error:"Scene plan exceeds cloud runner input limit"},413);
    const renderId=crypto.randomUUID(),outputPath=ownerId+"/blender/generated/"+renderId+".mp4";
