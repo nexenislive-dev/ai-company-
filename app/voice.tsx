@@ -53,6 +53,15 @@ async function executeVoiceTool(name:string,args:any){
   case 'audit_apk': result=await runCompanyAction('mobile.audit',{storage_path:String(args.storage_path??'')});break;
   case 'analyze_video': result=await runCompanyAction('media.video.analyze',{storage_path:String(args.storage_path??''),mime_type:String(args.mime_type??'video/mp4')});break;
   case 'generate_blender_scene': result=await runCompanyAction('blender.generate',{prompt:String(args.prompt??'')});break;
+  case 'check_browser_job': {
+   const status:any=await runCompanyAction('tools.browser.status',{job_id:String(args.job_id??'')});
+   if(status?.status==='completed'){
+    const report=status.report??{};
+    const shared:any=await runCompanyAction('chat',{message:'The owner asked to check this Chromium browser job. It completed. Review the evidence, summarize the page, distinguish passive observations from hypotheses, and give next steps. Target: '+String(report.final_url??report.requested_url??'unknown')+'. Findings: '+JSON.stringify(report.passive_security_findings??[])+'; headers: '+JSON.stringify(report.security_headers??{})+'; page text: '+String(report.text??'').slice(0,12000)+'; limitations: '+JSON.stringify(report.limitations??[])});
+    return {status:'completed',report_url:status.report_url,shared_reply:shared?.reply??'Browser report is complete.'};
+   }
+   return {status:status?.status??'unknown',detail:status?.detail??status?.error??'No status detail',run_url:status?.run_url??null};
+  }
   case 'control_phone': {
    if(Platform.OS!=='android'||!NativeModules.JarvisWake)throw new Error('Android phone control is unavailable in this build.');
    const action=String(args.action??'inspect');
@@ -138,6 +147,7 @@ export default function Voice(){
     {name:'audit_apk',description:'Run a static security inspection on an APK already uploaded to the owner private cloud. Provide its private storage path.',parameters:{type:'OBJECT',properties:{storage_path:{type:'STRING'}},required:['storage_path']}},
     {name:'analyze_video',description:'Analyze a video already uploaded to private Supabase Storage, including visual events and available audio/dialogue. Use only the owner private storage path.',parameters:{type:'OBJECT',properties:{storage_path:{type:'STRING'},mime_type:{type:'STRING'}},required:['storage_path','mime_type']}},
     {name:'generate_blender_scene',description:'Generate a constrained 3D scene and animation using the temporary Blender cloud runner. This starts a compute job only when explicitly requested.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'}},required:['prompt']}},
+    {name:'check_browser_job',description:'Check an existing isolated Chromium browser research job using its job ID. If completed, bring the report back into the shared five-agent chat.',parameters:{type:'OBJECT',properties:{job_id:{type:'STRING'}},required:['job_id']}},
     {name:'control_phone',description:'Use the owner-enabled Android Accessibility service only when the owner directly asks to control the phone. Actions: inspect current visible screen, tap a visible text label (sensitive confirmation labels are blocked), type into the currently focused non-password field, or press back/home/recents/notifications/quick_settings. Never submit payments, purchases, transfers, deletions, installs or permission confirmations. If not enabled, open Accessibility settings and ask the owner to enable AI Company manually.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',enum:['inspect','tap','type','back','home','recents','notifications','quick_settings','open_accessibility_settings']},target:{type:'STRING'},text:{type:'STRING'}},required:['action']}},
     {name:'termux_list_files',description:'List files inside the paired local Termux workspace or shared storage. Never assume a path; list first.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'}},required:[]}},
     {name:'termux_read_file',description:'Read a text file from the paired local Termux workspace or shared storage.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'}},required:['path']}},
