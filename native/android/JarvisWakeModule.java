@@ -32,7 +32,7 @@ public final class JarvisWakeModule extends ReactContextBaseJavaModule {
 
   @ReactMethod public void isRunning(Promise promise) {
     try {
-      android.app.ActivityManager manager = (android.app.ActivityManager) context.getSystemService(ReactApplicationContext.ACTIVITY_SERVICE);
+      android.app.ActivityManager manager = (android.app.ActivityManager) context.getSystemService(android.content.Context.ACTIVITY_SERVICE);
       boolean running = false;
       if (manager != null) {
         for (android.app.ActivityManager.RunningServiceInfo info : manager.getRunningServices(Integer.MAX_VALUE)) {
