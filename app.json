@@ -11,6 +11,7 @@
       "expo-router",
       "expo-document-picker",
       "./plugins/withTermuxLoopback.js",
+      "./plugins/withJarvisWakeService.js",
       [
         "react-native-audio-api",
         {
@@ -45,7 +46,10 @@
         "INTERNET",
         "RECORD_AUDIO",
         "MODIFY_AUDIO_SETTINGS",
-        "CAMERA"
+        "CAMERA",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_MICROPHONE",
+        "POST_NOTIFICATIONS"
       ]
     },
     "extra": {
