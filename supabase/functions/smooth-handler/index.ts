@@ -320,7 +320,7 @@ Deno.serve(async(req)=>{
        }
        if(completed){
         await db.from("tasks").update({status:"completed",result:JSON.stringify({type:"blender_animation",artifact:completed.artifact,url:completed.url}),updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
-        await storeAgentMessage(db,ownerId,"Blender Cloud Agent","Blender animation finished and is saved in private Supabase Storage. A temporary playback link is ready.");
+        await storeAgentMessage(db,ownerId,"Blender Cloud Agent","**Blender video ready**\n\nYour MP4 has been saved to private Supabase Storage. Tap the video below to play it or use the player controls to download it. This secure playback link expires in 1 hour.\n\n"+completed.url);
        }else{
         await db.from("tasks").update({status:"running",result:JSON.stringify({type:"blender_animation",render_id:generated.render_id,status:"rendering"}),updated_at:new Date().toISOString()}).eq("id",task.id).eq("owner_id",ownerId);
         await storeAgentMessage(db,ownerId,"Blender Cloud Agent","The Blender render is still running in the temporary cloud runner. Render ID: "+generated.render_id+".");
