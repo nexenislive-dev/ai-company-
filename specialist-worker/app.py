@@ -107,7 +107,7 @@ def comfy_result(data: ComfyResultRequest, authorization: str | None = Header(de
     auth(authorization)
     if not COMFY_URL: raise HTTPException(503, "COMFYUI_URL is not configured")
     if "/" in data.filename or "\\" in data.filename or data.filename in {".", ".."}: raise HTTPException(400, "Invalid ComfyUI output filename")
-    normalized_subfolder = data.subfolder.replace("\\\\", "/")
+    normalized_subfolder = data.subfolder.replace("\\", "/")
     if normalized_subfolder.startswith("/") or ":" in normalized_subfolder or any(part in {".", ".."} for part in normalized_subfolder.split("/")): raise HTTPException(400, "Invalid ComfyUI output subfolder")
     try:
         response = requests.get(COMFY_URL + "/view", params={"filename": data.filename, "subfolder": data.subfolder, "type": data.file_type}, timeout=60, stream=True)
