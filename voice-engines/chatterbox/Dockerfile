@@ -5,7 +5,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt
 COPY app.py .
-RUN useradd --create-home --uid 10001 worker && mkdir -p /home/worker/.cache/huggingface
+RUN useradd --create-home --uid 10001 worker && mkdir -p /home/worker/.cache/huggingface && chown -R worker:worker /home/worker/.cache
 USER worker
 ENV HOME=/home/worker
 EXPOSE 8096
