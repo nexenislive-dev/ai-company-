@@ -1,6 +1,6 @@
-"""Private endpoint router for optional open TTS engines.
-The app never downloads model weights or executes arbitrary repository code.
-Each engine must be deployed separately and exposed over a private HTTPS endpoint.
+"""Private router for the five neural TTS inference workers.
+Compose-local engine hostnames are allowed only on the private Docker network;
+external engine endpoints must use HTTPS and bearer authentication.
 """
 import os
 from urllib.parse import urlparse
