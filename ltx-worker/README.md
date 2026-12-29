@@ -4,7 +4,7 @@ This is a separate GPU inference service. Supabase stores jobs and private MP4 a
 
 ## Model
 
-The worker uses the open-weight LTX-Video 2B distilled pipeline from the official Lightricks repository and the `ltxv-2b-0.9.8-distilled.yaml` pipeline configuration. The worker refuses to run inference without a CUDA GPU. It does not call Grok, Synexa, Replicate, or another paid video-generation API.
+The worker uses the open-weight LTX-Video 2B distilled pipeline and `ltxv-2b-0.9.8-distilled.yaml`, pinned to upstream commit `4b2d053057623ddd4d0a1d3e9cd28890e9ef487f` so the legacy 0.9.8 API cannot silently change when upstream moves. The current LTX-Video default branch has since been marked legacy; this worker deliberately keeps the compatible 2B path rather than pretending it is the newer LTX-2.5 model. The worker refuses inference without a CUDA GPU and does not call Grok, Synexa, Replicate, or another paid video-generation API.
 
 ## Required deployment configuration
 
@@ -36,7 +36,7 @@ Expose the worker only over HTTPS and restrict access at the host/firewall. Neve
 
 ## API
 
-- `GET /health`: worker status.
+- `GET /health`: authenticated worker status; send the same bearer token used for `/generate`.
 - `POST /generate`: enqueue a job. The caller provides a one-time Supabase signed upload token and an owner-scoped storage path.
 - `GET /status/{job_id}?owner_id=...`: read a job status.
 
