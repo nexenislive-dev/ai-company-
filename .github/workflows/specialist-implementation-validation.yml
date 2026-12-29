@@ -105,6 +105,9 @@ jobs:
           assert 'Signal.NEWNYM' in Path('ip-rotation-worker/app.py').read_text()
           assert 'operation==="ip.rotation.public_ip"?"GET":"POST"' in edge
           tor_worker = Path('ip-rotation-worker/app.py').read_text()
+          blackbird_worker = Path('blackbird-worker/app.py').read_text()
+          assert 'RESULTS_LINK.symlink_to(run_results' in blackbird_worker
+          assert 'no_json_report_generated' in blackbird_worker
           assert 'previous_ip = fetch_exit_ip()' in tor_worker
           assert 'current_ip != previous_ip' in tor_worker
           assert 'rotation-state.json' in compose
