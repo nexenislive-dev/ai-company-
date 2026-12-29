@@ -25,7 +25,6 @@ The Edge Function sends the selected provider key for one request only. The work
 
 - `GET /health`
 - `POST /agent/run`: clones the allowlisted repository and requested base branch into a temporary workspace, runs one agent, commits changes and pushes a new isolated branch. It never pushes to the base branch.
-- `POST /blood-browser/html`: fetches rendered HTML from a separately deployed Blood Browser service. HTTPS only; DNS resolution rejects private/reserved IPs.
 
 ## Isolation and limits
 
