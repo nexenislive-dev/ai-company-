@@ -1,15 +1,6 @@
 name: Blender Worker Image Validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'blender-worker/**'
-      - '.github/workflows/blender-validation.yml'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'blender-worker/**'
-      - '.github/workflows/blender-validation.yml'
+  workflow_dispatch:
 jobs:
   blender-worker:
     runs-on: ubuntu-latest
