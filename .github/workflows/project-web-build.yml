@@ -32,30 +32,49 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install and validate website project
+      - name: Install and build website or Remotion video project
         env:
           PROJECT_PATH: ${{ inputs.project_path }}
+          JOB_ID: ${{ inputs.job_id }}
         run: |
           set -euo pipefail
           case "$PROJECT_PATH" in generated-projects/[0-9a-f-]*) ;; *) echo "Unsafe project path" >&2; exit 1 ;; esac
           case "$PROJECT_PATH" in *..*) echo "Unsafe project path" >&2; exit 1 ;; esac
           cd "project/$PROJECT_PATH"
           test -s package.json
-          node -e "const p=require('./package.json'); if(!p.scripts?.build) process.exit(1); if(!p.dependencies?.next && !p.devDependencies?.next && !p.dependencies?.astro && !p.devDependencies?.astro) process.exit(2);"
+          node - <<'NODE'
+          const p=require('./package.json');
+          const deps={...(p.dependencies||{}),...(p.devDependencies||{})};
+          const web=!!(deps.next||deps.astro);
+          const remotion=!!(deps.remotion||deps['@remotion/cli']||deps['@remotion/renderer']);
+          if (!web && !(remotion && p.scripts?.['render:video'])) {
+            console.error('Project must be Next.js/Astro or include Remotion and a render:video script');
+            process.exit(1);
+          }
+          if (web && !p.scripts?.build) process.exit(2);
+          NODE
           npm install --no-audit --no-fund
           if node -e "process.exit(require('./package.json').scripts?.typecheck ? 0 : 1)"; then npm run typecheck; fi
-          npm run build
-          if [ -d .next ]; then OUT=.next; elif [ -d dist ]; then OUT=dist; else echo "Build completed without a recognized Next.js/Astro output directory" >&2; exit 1; fi
           mkdir -p artifacts
-          tar -czf artifacts/Website-Build.tar.gz "$OUT"
-          test -s artifacts/Website-Build.tar.gz
-          sha256sum artifacts/Website-Build.tar.gz > artifacts/SHA256SUMS.txt
+          if node -e "const p=require('./package.json');const d={...(p.dependencies||{}),...(p.devDependencies||{})};process.exit(d.next||d.astro?0:1)"; then
+            npm run build
+            if [ -d .next ]; then OUT=.next; elif [ -d dist ]; then OUT=dist; else echo "Build completed without a recognized Next.js/Astro output directory" >&2; exit 1; fi
+            tar -czf artifacts/Website-Build.tar.gz "$OUT"
+          fi
+          if node -e "process.exit(require('./package.json').scripts?.['render:video'] ? 0 : 1)"; then
+            npm run render:video
+            VIDEO="$(find out artifacts build -maxdepth 2 -type f -name '*.mp4' -print -quit 2>/dev/null || true)"
+            if [ -z "$VIDEO" ] || [ ! -s "$VIDEO" ]; then echo "Remotion render script did not produce an MP4 under out/, artifacts/ or build/" >&2; exit 1; fi
+            cp "$VIDEO" artifacts/Video-Render.mp4
+          fi
+          test -n "$(find artifacts -maxdepth 1 -type f -size +0c -print -quit)"
+          (cd artifacts && sha256sum * > SHA256SUMS.txt)
       - name: Save website build artifact
         uses: actions/upload-artifact@v4
         with:
           name: Website-Build-${{ inputs.job_id }}
           path: |
-            project/${{ inputs.project_path }}/artifacts/Website-Build.tar.gz
+            project/${{ inputs.project_path }}/artifacts/*
             project/${{ inputs.project_path }}/artifacts/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
