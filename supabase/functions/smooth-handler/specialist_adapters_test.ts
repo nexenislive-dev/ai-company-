@@ -5,8 +5,8 @@ import { specialistSkillsForTask } from "./specialist_skills.ts";
 Deno.test("adapter registry has explicit and honest integration statuses", () => {
   const counts = specialistAdapterCounts();
   assertEquals(counts.total, 51);
-  assertEquals(counts.integrated, 50);
-  assertEquals(counts.reference_only, 1);
+  assertEquals(counts.integrated, 49);
+  assertEquals(counts.reference_only, 2);
 });
 
 
@@ -34,19 +34,19 @@ Deno.test("browser, Expo and Supabase routes map to implemented runtime paths", 
   assertEquals(specialistAdaptersForTask("Use Supabase storage and database")[0]?.status, "integrated");
 });
 
-Deno.test("Decepticon and Blackbird expose owner-authorized defensive execution paths", () => {
+Deno.test("Blackbird and Tor privacy egress expose owner-authorized execution paths", () => {
   const decepticon = specialistAdaptersForTask("Run a Decepticon defensive red team assessment");
   const blackbird = specialistAdaptersForTask("Run Blackbird self audit for my public profile");
   assert(decepticon.some(x => x.repository === "BitterSecurity/Decepticon" && x.status === "integrated" && x.invocation.includes("security.decepticon.assess")));
   assert(blackbird.some(x => x.repository === "antoniaci/blackbird" && x.status === "integrated" && x.invocation.includes("security.blackbird.self_audit")));
-  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 50);
-  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "reference_only").length, 1);
+  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 49);
+  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "reference_only").length, 2);
 });
 
 Deno.test("PentAGI has a standalone installer while IP rotation stays restricted", () => {
   const pentagi = specialistAdaptersForTask("Deploy PentAGI standalone security platform");
   assert(pentagi.some(x => x.repository === "vxcontrol/pentagi" && x.status === "integrated" && x.invocation.includes("deploy/pentagi/install.sh")));
-  assertEquals(specialistAdaptersForTask("IP changer defensive review")[0]?.status, "reference_only");
+  assertEquals(specialistAdaptersForTask("Use Decepticon autonomous red team agent")[0]?.status, "reference_only");
 });
 
 Deno.test("Next.js and Astro routes map to isolated website build workflow", () => {
