@@ -98,6 +98,36 @@ jobs:
           assert 'Grok' not in source
           print('LTX worker contract checks passed')
           PY
+
+  framepack-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate FramePack worker API and pinned GPU deployment contract
+        run: |
+          python -m py_compile framepack-worker/app.py
+          python - <<'PY'
+          from pathlib import Path
+          source = Path('framepack-worker/app.py').read_text()
+          docker = Path('framepack-worker/Dockerfile').read_text()
+          compose = Path('deploy/specialists/compose.yaml').read_text()
+          edge = Path('supabase/functions/smooth-handler/index.ts').read_text()
+          for required in ['/health', '/generate', '/status/', 'torch.cuda.is_available()', 'gradio_client', 'upload_token', 'owner_id']:
+              if required not in source:
+                  raise SystemExit('FramePack worker missing: ' + required)
+          for required in ['FRAMEPACK_REPO_REF=97fe5dbe06ac1f337ece08935b1076a35eefeeb9', 'framepack-worker/app.py']:
+              if required not in docker:
+                  raise SystemExit('FramePack Dockerfile missing: ' + required)
+          if 'framepack-worker:' not in compose or 'FRAMEPACK_WORKER_TOKEN' not in compose:
+              raise SystemExit('FramePack Compose service or token missing')
+          if 'media.framepack.generate' not in edge or 'media.framepack.status' not in edge:
+              raise SystemExit('FramePack Edge Function actions missing')
+          print('FramePack worker, pinned source, Compose service and Edge Function contract validated')
+          PY
+
   task-worker:
     runs-on: ubuntu-latest
     steps:
@@ -159,7 +189,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           source = Path('specialist-worker/app.py').read_text()
-          required = ['/youtube/transcript', '/youtube/metadata', '/youtube/upload', '/comfyui/queue', '/memory/add', '/memory/search', '/reddit/search', '/maps/geocode', '/telegram/send']
+          required = ['/youtube/transcript', '/youtube/metadata', '/youtube/upload', '/comfyui/upload', '/comfyui/queue', '/memory/add', '/memory/search', '/reddit/search', '/maps/geocode', '/telegram/send']
           missing = [route for route in required if route not in source]
           if missing:
               raise SystemExit('Missing specialist worker routes: ' + ', '.join(missing))
