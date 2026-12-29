@@ -52,6 +52,7 @@ services:
     shm_size: "8gb"
     volumes:
       - framepack-data:/data
+      - framepack-model-cache:/opt/FramePack/hf_download
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python3.10", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8080/health',headers={'Authorization':'Bearer '+os.environ['FRAMEPACK_WORKER_TOKEN']}); urllib.request.urlopen(q,timeout=10)"]
