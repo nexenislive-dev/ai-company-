@@ -92,6 +92,9 @@ services:
       IP_ROTATION_TOKEN: ${IP_ROTATION_TOKEN:?set IP_ROTATION_TOKEN}
       TOR_CONTROL_PASSWORD: ${TOR_CONTROL_PASSWORD:?set TOR_CONTROL_PASSWORD}
       TOR_ROTATION_COOLDOWN_SECONDS: ${TOR_ROTATION_COOLDOWN_SECONDS:-600}
+      TOR_ROTATION_STATE_FILE: /var/lib/tor/rotation-state.json
+    volumes:
+      - tor-data:/var/lib/tor
     expose:
       - "9050"
       - "8088"
@@ -313,6 +316,7 @@ volumes:
   framepack-model-cache:
   specialist-data:
   blackbird-data:
+  tor-data:
   comfyui-models:
   comfyui-custom-nodes:
   comfyui-output:
