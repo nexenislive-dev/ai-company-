@@ -27,7 +27,7 @@ The registry currently contains 49 repository references. These are **49 code pa
 ## Repository coverage
 
 - Static source comparison confirms 49 unique upstream repositories in the repository index, adapter registry, runtime registry and import script, with no missing or extra entries between those lists. This confirms routing/reference parity only; it does not mean all upstream projects have been imported, deployed or executed.
-- The GitHub submodule import run is still pending. The 49 upstream repositories are not yet confirmed as committed `third_party/` submodules.
+- The import script, routing registry, adapter registry and runtime registry each contain the same 49 unique upstream repositories. This is source-list parity only. GitHub Actions import run `52493277321` is still pending; the preceding run `52493269907` was cancelled. No successful `third_party/` submodule-import commit is confirmed.
 
 ## Shared five-provider chat
 
@@ -44,6 +44,8 @@ The registry currently contains 49 repository references. These are **49 code pa
 - The specialist Compose stack includes the Kokoro inference service and routes voice synthesis to it over the private Docker network.
 - The specialist Compose stack includes F5-TTS, Coqui XTTS, OpenVoice V2 and Chatterbox as optional GPU profiles; the main voice worker forwards explicit reference audio (and transcript for F5-TTS) and language settings to the matching inference service.
 - Pipecat has a dedicated worker image, authenticated session creation, expiring client tokens, WebRTC SDP negotiation and ICE candidate endpoints. The Edge Function passes the configured OpenRouter key only to session creation.
+- LTX worker runtime fixes: the inference runner now lives in the writable per-job data directory (not the read-only upstream checkout), subprocesses use the active Python interpreter, the frame count rounds up to the model's `8n+1` requirement, configured `LTX_MAX_SECONDS` is enforced, and interrupted in-process jobs are marked failed after worker restart. The persistent model cache and job/output directories are owned by the non-root worker. `/health` now requires the worker bearer token and the Compose health check supplies it.
+- LTX source is pinned to upstream commit `4b2d053057623ddd4d0a1d3e9cd28890e9ef487f`, preserving the compatible 2B distilled pipeline instead of cloning a moving default branch. The upstream LTX-Video default branch has since been marked legacy; this worker is explicitly the legacy 2B path, not the newer LTX-2.5 model.
 - GitHub Actions is configured to publish the specialist, coding-agent, Blood Browser, Pipecat, ComfyUI and all five neural TTS inference images; the latest image-publish run is pending, so successful publication has not yet been verified.
 - The specialist registry and runtime resolver now use the actual upstream `hexgrad/kokoro` repository name.
 - smooth-handler no longer requires SPECIALIST_WORKER_URL/TOKEN for voice.session, because Pipecat uses its own PIPECAT_SESSION_URL/TOKEN endpoint.
