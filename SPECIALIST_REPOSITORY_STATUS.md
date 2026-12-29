@@ -32,7 +32,7 @@ The registry currently contains 49 repository references. These are **49 code pa
 - The specialist Compose stack includes the Kokoro inference service and routes voice synthesis to it over the private Docker network.
 - The specialist Compose stack includes F5-TTS, Coqui XTTS, OpenVoice V2 and Chatterbox as optional GPU profiles; the main voice worker forwards explicit reference audio (and transcript for F5-TTS) and language settings to the matching inference service.
 - Pipecat has a dedicated worker image, authenticated session creation, expiring client tokens, WebRTC SDP negotiation and ICE candidate endpoints. The Edge Function passes the configured OpenRouter key only to session creation.
-- GitHub Actions now publishes the Kokoro inference image alongside the voice, coding-agent, specialist and Blood Browser images.
+- GitHub Actions now publishes the specialist, coding-agent, Blood Browser, Pipecat, ComfyUI and all five neural TTS inference images.
 - The specialist registry and runtime resolver now use the actual upstream `hexgrad/kokoro` repository name.
 - smooth-handler no longer requires SPECIALIST_WORKER_URL/TOKEN for voice.session, because Pipecat uses its own PIPECAT_SESSION_URL/TOKEN endpoint.
 - voice.session endpoint URL trimming uses a slash-safe expression.
@@ -44,9 +44,10 @@ The registry currently contains 49 repository references. These are **49 code pa
 - Kokoro is included in the default specialist Compose stack; its token is worker-internal and its model weights download on first use. F5-TTS, Coqui XTTS, OpenVoice V2 and Chatterbox are included behind the optional `gpu` Compose profile and require an NVIDIA GPU plus their engine tokens.
 - Configure Pipecat's public HTTPS reverse proxy and TURN ICE servers for restrictive NATs.
 - ComfyUI is included behind the optional `gpu` Compose profile; its persistent model volume starts empty and needs compatible model weights/custom nodes.
+- LTX-Video is a separate CUDA worker (`deploy/ltx`) and needs a GPU host plus `LTX_WORKER_URL/TOKEN` Edge Function secrets.
 - Deploy PentAGI separately using deploy/pentagi/install.sh. The installer needs a supported provider key supplied by the operator at deployment time; it does not extract secrets from Supabase.
 - Configure the required third-party OAuth/API credentials for YouTube, Telegram, Reddit, Maps and Mem0 features.
 
 ## Verification status
 
-Tests and cloud deployments have intentionally not been run during the implementation phase. A GitHub commit proves that source files were changed, not that external workers are live or that every integration works end to end. The requested combined verification remains deferred until implementation is complete.
+No test suite was manually run during the implementation phase. Automatic GitHub validation triggers have been paused until the implementation phase is complete. A GitHub commit proves that source files were changed, not that external workers are live or that every integration works end to end. The requested combined verification remains deferred until implementation is complete.
