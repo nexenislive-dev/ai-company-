@@ -96,6 +96,29 @@ services:
       retries: 4
       start_period: 10m
 
+  openvoice-engine:
+    profiles: ["gpu"]
+    build:
+      context: ../../voice-engines/openvoice
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      OPENVOICE_WORKER_TOKEN: ${OPENVOICE_ENGINE_TOKEN:-}
+      OPENVOICE_DEVICE: ${OPENVOICE_DEVICE:-cuda:0}
+      OPENVOICE_MODEL_DIR: /models
+    expose:
+      - "8097"
+    gpus: all
+    volumes:
+      - openvoice-models:/models
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8097/health',headers={'Authorization':'Bearer '+os.environ['OPENVOICE_WORKER_TOKEN']}); urllib.request.urlopen(q,timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 4
+      start_period: 10m
+
   voice-worker:
     build:
       context: ../..
@@ -115,6 +138,8 @@ services:
       COQUI_TTS_ENGINE_TOKEN: ${COQUI_TTS_ENGINE_TOKEN:-}
       CHATTERBOX_ENGINE_URL: http://chatterbox-engine:8096
       CHATTERBOX_ENGINE_TOKEN: ${CHATTERBOX_ENGINE_TOKEN:-}
+      OPENVOICE_ENGINE_URL: http://openvoice-engine:8097
+      OPENVOICE_ENGINE_TOKEN: ${OPENVOICE_ENGINE_TOKEN:-}
     ports:
       - "127.0.0.1:8090:8090"
     restart: unless-stopped
@@ -170,3 +195,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 180s
+
+volumes:
+  openvoice-models:
