@@ -21,7 +21,6 @@ const BINDINGS: RuntimeBinding[] = [
   { repository: "expo/expo", capability: "Android app build", action: "deploy.github_eas", worker: "GitHub Actions EAS workflow", requiredSecrets: ["GITHUB_TOKEN", "EAS_TOKEN"], readiness: "secret_gated", limitation: "Cloud build requires configured GitHub/EAS credentials." },
   { repository: "supabase/supabase", capability: "Auth, database, realtime and private storage", action: "Supabase client and Edge Function", worker: "Supabase managed services", requiredSecrets: ["SUPABASE_URL", "SUPABASE_ANON_KEY"], readiness: "secret_gated", limitation: "Supabase is orchestration/storage, not a GPU inference host." },
   { repository: "comfyanonymous/ComfyUI", capability: "Diffusion image workflows", action: "media.generate", worker: "Gemini image endpoint currently used", requiredSecrets: ["AI_KEY_3"], readiness: "secret_gated", limitation: "ComfyUI itself is not connected; current image generation is Gemini, not ComfyUI." },
-  { repository: "Lightricks/LTX-Video", capability: "Open-weight video generation", action: "media.video.generate", worker: "ltx-worker GPU service", requiredSecrets: ["LTX_WORKER_URL", "LTX_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Requires a separately hosted GPU worker and model weights." },
 ];
 
 export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
@@ -33,7 +32,6 @@ export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
     "expo/expo": ["apk", "android app", "expo", "react native"],
     "supabase/supabase": ["supabase", "database", "auth", "storage", "realtime"],
     "comfyanonymous/ComfyUI": ["comfyui", "diffusion workflow", "image generation"],
-    "Lightricks/LTX-Video": ["video generation", "generate video", "text to video", "ltx"],
   };
   return BINDINGS.filter((binding) =>
     (terms[binding.repository] ?? []).some((term) => value.includes(term))
