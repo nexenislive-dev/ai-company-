@@ -1,0 +1,183 @@
+name: ai-company-hpc
+services:
+  comfyui:
+    networks: [hpc]
+    profiles: ["gpu"]
+    build:
+      context: ../../comfyui-worker
+      dockerfile: Dockerfile
+    expose:
+      - "8188"
+    gpus: all
+    volumes:
+      - comfyui-models:/app/models
+      - comfyui-custom-nodes:/app/custom_nodes
+      - comfyui-output:/app/output
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8188/system_stats',timeout=8)"]
+      interval: 60s
+      timeout: 15s
+      retries: 4
+      start_period: 10m
+
+  framepack-worker:
+    networks: [hpc]
+    image: ghcr.io/${GHCR_OWNER:-nexenislive-dev}/ai-company-framepack-worker:${FRAMEPACK_IMAGE_TAG:-latest}
+    profiles: ["gpu"]
+    build:
+      context: ../..
+      dockerfile: framepack-worker/Dockerfile
+      args:
+        FRAMEPACK_REPO_REF: ${FRAMEPACK_REPO_REF:-97fe5dbe06ac1f337ece08935b1076a35eefeeb9}
+    env_file: .env
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?set SUPABASE_PUBLISHABLE_KEY}
+      FRAMEPACK_WORKER_TOKEN: ${FRAMEPACK_WORKER_TOKEN:?set FRAMEPACK_WORKER_TOKEN}
+      FRAMEPACK_MAX_SECONDS: ${FRAMEPACK_MAX_SECONDS:-10}
+      FRAMEPACK_DATA_DIR: /data
+      HF_HOME: /data/huggingface
+    expose:
+      - "8080"
+    ports:
+      - "127.0.0.1:8081:8080"
+    gpus: all
+    shm_size: "8gb"
+    volumes:
+      - framepack-data:/data
+      - framepack-model-cache:/opt/FramePack/hf_download
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3.10", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8080/health',headers={'Authorization':'Bearer '+os.environ['FRAMEPACK_WORKER_TOKEN']}); urllib.request.urlopen(q,timeout=10)"]
+      interval: 60s
+      timeout: 15s
+      retries: 5
+      start_period: 30m
+
+  f5-tts-engine:
+    networks: [hpc]
+    profiles: ["gpu"]
+    build:
+      context: ../../voice-engines/f5-tts
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      F5_TTS_WORKER_TOKEN: ${F5_TTS_ENGINE_TOKEN:-}
+      F5_TTS_DEVICE: ${F5_TTS_DEVICE:-cuda}
+    expose:
+      - "8093"
+    gpus: all
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8093/health',headers={'Authorization':'Bearer '+os.environ['F5_TTS_WORKER_TOKEN']}); urllib.request.urlopen(q,timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 4
+      start_period: 10m
+
+  coqui-engine:
+    networks: [hpc]
+    profiles: ["gpu"]
+    build:
+      context: ../../voice-engines/coqui
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      COQUI_WORKER_TOKEN: ${COQUI_TTS_ENGINE_TOKEN:-}
+      COQUI_DEVICE: ${COQUI_DEVICE:-cuda}
+    expose:
+      - "8094"
+    gpus: all
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8094/health',headers={'Authorization':'Bearer '+os.environ['COQUI_WORKER_TOKEN']}); urllib.request.urlopen(q,timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 4
+      start_period: 10m
+
+  chatterbox-engine:
+    networks: [hpc]
+    profiles: ["gpu"]
+    build:
+      context: ../../voice-engines/chatterbox
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      CHATTERBOX_WORKER_TOKEN: ${CHATTERBOX_ENGINE_TOKEN:-}
+      CHATTERBOX_DEVICE: ${CHATTERBOX_DEVICE:-cuda}
+      CHATTERBOX_MODEL_VERSION: ${CHATTERBOX_MODEL_VERSION:-v3}
+    expose:
+      - "8096"
+    gpus: all
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8096/health',headers={'Authorization':'Bearer '+os.environ['CHATTERBOX_WORKER_TOKEN']}); urllib.request.urlopen(q,timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 4
+      start_period: 10m
+
+  openvoice-engine:
+    networks: [hpc]
+    profiles: ["gpu"]
+    build:
+      context: ../../voice-engines/openvoice
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      OPENVOICE_WORKER_TOKEN: ${OPENVOICE_ENGINE_TOKEN:-}
+      OPENVOICE_DEVICE: ${OPENVOICE_DEVICE:-cuda:0}
+      OPENVOICE_MODEL_DIR: /models
+    expose:
+      - "8097"
+    gpus: all
+    volumes:
+      - openvoice-models:/models
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8097/health',headers={'Authorization':'Bearer '+os.environ['OPENVOICE_WORKER_TOKEN']}); urllib.request.urlopen(q,timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 4
+      start_period: 10m
+
+  ltx-worker:
+    networks: [hpc]
+    image: ghcr.io/${GHCR_OWNER:-nexenislive-dev}/ai-company-ltx-worker:${LTX_IMAGE_TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: ltx-worker/Dockerfile
+    image: ai-company-ltx-worker:local
+    restart: unless-stopped
+    environment:
+      LTX_WORKER_TOKEN: ${LTX_WORKER_TOKEN:?set LTX_WORKER_TOKEN}
+      SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?set SUPABASE_PUBLISHABLE_KEY}
+      LTX_MAX_SECONDS: ${LTX_MAX_SECONDS:-10}
+      LTX_DATA_DIR: /data
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ltx-data:/data
+    gpus: all
+    shm_size: "8gb"
+    healthcheck:
+      test: ["CMD", "python3.10", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8080/health',headers={'Authorization':'Bearer '+os.environ['LTX_WORKER_TOKEN']}); urllib.request.urlopen(q, timeout=8)"]
+      interval: 60s
+      timeout: 15s
+      retries: 5
+      start_period: 15m
+
+networks:
+  hpc:
+    name: ai-company-hpc
+volumes:
+  comfyui-models:
+  comfyui-custom-nodes:
+  comfyui-output:
+  framepack-data:
+  framepack-model-cache:
+  openvoice-models:
+  ltx-data:
