@@ -18,6 +18,21 @@ export const SPECIALIST_REPOSITORIES = [
   { area:"memory-backend", keywords:["memory","database","backend","auth","storage","supabase","vector"], task:"Persistent agent memory, database, authentication, storage and backend services", repos:["mem0ai/mem0","supabase/supabase"] },
   { area:"security-defensive", keywords:["security","vulnerability","audit","semgrep","defensive","pentest","bug hunt","secret scan"], task:"Authorized application security review, static analysis, dependency and secret scanning", repos:["semgrep/semgrep","BitterSecurity/Decepticon","vxcontrol/pentagi","gr33n37/gr33n37-ip-changer","antoniaci/blackbird"] },
   { area:"agent-skills", keywords:["skill","workflow","orchestration","prompt","agent workflow"], task:"Reusable skills, agent workflows and multi-agent orchestration", repos:["affaan-m/ECC","Panniantong/Agent-Reach","obra/superpowers"] },
+  { area:"video-generation", keywords:["hunyuanvideo","hunyuan video","wan2.1","wan video","ltx video","video generation"], task:"Open video-generation model runtimes and media pipeline adapters", repos:["Tencent-Hunyuan/HunyuanVideo","Lightricks/LTX-Video","Wan-Video/Wan2.1"] },
+  { area:"talking-media", keywords:["sadtalker","talking head","wav2lip","lip sync","lip-sync"], task:"Talking-head animation and lip-sync pipelines", repos:["OpenTalker/SadTalker","Rudrabha/Wav2Lip"] },
+  { area:"voice-conversion", keywords:["rvc","voice conversion","voice changer"], task:"Owner-authorized voice conversion and speech processing", repos:["RVC-Project/Retrieval-based-Voice-Conversion-WebUI"] },
+  { area:"local-model-runtime", keywords:["llama.cpp","llama cpp","ollama","vllm","local llm","self hosted model"], task:"Local and self-hosted language-model serving runtimes", repos:["ggml-org/llama.cpp","ollama/ollama","vllm-project/vllm"] },
+  { area:"model-frameworks", keywords:["transformers","huggingface","diffusers","model inference","fine tune"], task:"Model loading, inference and diffusion pipelines", repos:["huggingface/transformers","huggingface/diffusers"] },
+  { area:"agent-orchestration", keywords:["langchain","crewai","crew ai","autogen","multi agent"], task:"Agent orchestration and workflow frameworks", repos:["langchain-ai/langchain","crewAIInc/crewAI","microsoft/autogen"] },
+  { area:"browser-crawling", keywords:["browser-use","firecrawl","scrapy","crawl","web extraction"], task:"Browser agents, crawling and web extraction frameworks", repos:["browser-use/browser-use","firecrawl/firecrawl","scrapy/scrapy"] },
+  { area:"security-scanning", keywords:["nuclei","owasp zap","zap scan","vulnerability scan"], task:"Authorized defensive template scanning and web application security assessment", repos:["projectdiscovery/nuclei","zaproxy/zaproxy"] },
+  { area:"coding-agents", keywords:["continue dev","continue ide","swe-agent","software engineering agent"], task:"IDE coding assistance and autonomous software engineering agents", repos:["continuedev/continue","SWE-agent/SWE-agent"] },
+  { area:"model-gateway", keywords:["llama-gpt","litellm","model gateway","llm proxy"], task:"Self-hosted chat UI and unified model gateway routing", repos:["getumbrel/llama-gpt","BerriAI/litellm"] },
+  { area:"workflow-automation", keywords:["flowise","n8n","workflow automation"], task:"Visual AI flows and business workflow automation", repos:["FlowiseAI/Flowise","n8n-io/n8n"] },
+  { area:"mcp-tools", keywords:["mcp server","model context protocol","mcp tools"], task:"Model Context Protocol server integrations and tool discovery", repos:["modelcontextprotocol/servers"] },
+  { area:"provider-sdk", keywords:["anthropic cookbook","gemini python","google genai","provider sdk"], task:"Official provider SDK examples and API integration references", repos:["anthropics/anthropic-cookbook","googleapis/python-genai"] },
+  { area:"gpu-inference", keywords:["tensorrt llm","nvidia nemo","gpu inference","model optimization"], task:"GPU-optimized inference and model training infrastructure", repos:["NVIDIA/TensorRT-LLM","NVIDIA/NeMo"] },
+  { area:"3d-game-engine", keywords:["gltf","godot","opencv","computer vision"], task:"3D asset interchange, game-engine projects and computer-vision processing", repos:["KhronosGroup/glTF","godotengine/godot","opencv/opencv"] },
 ] as const;
 
 export const REPOSITORY_ROUTING_POLICY = String.raw`
