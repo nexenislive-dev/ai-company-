@@ -34,6 +34,8 @@ This Compose stack builds and runs the private specialist, voice, realtime, brow
 
 The FramePack and LTX worker images are also published to GHCR as `ghcr.io/nexenislive-dev/ai-company-framepack-worker:latest` and `ghcr.io/nexenislive-dev/ai-company-ltx-worker:latest`. Set `GHCR_OWNER` and the matching image tag variables in the respective `.env` files, authenticate to GHCR on the deployment host, then run `docker compose pull` before `docker compose up -d` to deploy the published images instead of building them locally. The Compose files retain their build definitions for local builds.
 
+The Blackbird and Tor images are published separately as `ghcr.io/nexenislive-dev/ai-company-blackbird-worker:latest` and `ghcr.io/nexenislive-dev/ai-company-tor-worker:latest`. The same GHCR authentication requirement applies if the packages are private: log in on the deployment host, run `docker compose pull blackbird-worker tor-worker`, then `docker compose up -d --build`. The specialist proxy now waits for both workers to pass their authenticated health checks before starting, so an unavailable Tor bootstrap or Blackbird service does not silently appear ready.
+
 The ports bind to loopback by default. For Pipecat, set `PIPECAT_PUBLIC_URL` to the HTTPS reverse-proxy URL and configure `PIPECAT_ICE_SERVERS_JSON` with TURN credentials for restrictive NATs. If Supabase Edge Functions run on a separate host, expose them only through a private network/VPN or an authenticated HTTPS reverse proxy; do not publish these worker ports directly to the public internet.
 
 ## Blackbird and privacy egress operations
