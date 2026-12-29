@@ -55,7 +55,7 @@ services:
       retries: 3
 
   specialist-worker:
-    networks: [hpc]
+    networks: [default, hpc]
     build:
       context: ../../specialist-worker
       dockerfile: Dockerfile
@@ -106,7 +106,7 @@ services:
       start_period: 180s
 
   voice-worker:
-    networks: [hpc]
+    networks: [default, hpc]
     build:
       context: ../..
       dockerfile: voice-worker/Dockerfile
