@@ -80,7 +80,7 @@ class TelegramRequest(OwnerRequest):
 @app.get("/health")
 def health(authorization: str | None = Header(default=None)):
     auth(authorization)
-    return {"ok": True, "service": "specialist-worker", "capabilities": {"youtube_transcript": True, "youtube_metadata": True, "comfyui": bool(COMFY_URL), "mem0": bool(MEM0_API_KEY), "reddit": bool(REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET), "google_maps": bool(GOOGLE_MAPS_API_KEY), "telegram": bool(TELEGRAM_BOT_TOKEN), "blood_browser": bool(BLOOD_BROWSER_URL and BLOOD_BROWSER_TOKEN)}}
+    return {"ok": True, "service": "specialist-worker", "capabilities": {"youtube_transcript": True, "youtube_metadata": True, "comfyui": bool(COMFY_URL), "mem0": bool(MEM0_API_KEY), "reddit": bool(REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET), "google_maps": bool(GOOGLE_MAPS_API_KEY), "telegram": bool(TELEGRAM_BOT_TOKEN), "blood_browser": bool(BLOOD_BROWSER_URL and BLOOD_BROWSER_TOKEN), "decepticon_defensive_assessment": True, "blackbird_consent_self_audit": True}}
 
 @app.post("/youtube/transcript")
 def youtube_transcript(data: TranscriptRequest, authorization: str | None = Header(default=None)):
