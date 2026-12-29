@@ -10,12 +10,12 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: specialist-repository-import
+  group: specialist-repository-import-v2
   cancel-in-progress: false
 jobs:
   import:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
