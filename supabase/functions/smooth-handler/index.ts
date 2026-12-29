@@ -880,6 +880,17 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
     if(!response.ok||result.ok!==true)return json({ok:false,error:String(result.detail??result.error??("Coding agent worker HTTP "+response.status)).slice(0,1200),operation,result},response.status>=400&&response.status<500?response.status:502);
     return json({ok:true,operation,result});
    }
+   if(operation==="semgrep.scan"){
+    const scanWorkerUrl=(Deno.env.get("CODING_AGENT_WORKER_URL")??"").replace(/\\/+$/,"");
+    const scanWorkerToken=Deno.env.get("CODING_AGENT_WORKER_TOKEN")??"";
+    if(!scanWorkerUrl||!scanWorkerToken)return json({ok:false,error:"Coding agent worker is not deployed/configured for Semgrep scanning"},503);
+    let scanEndpoint:URL;try{scanEndpoint=new URL(scanWorkerUrl);}catch{return json({ok:false,error:"CODING_AGENT_WORKER_URL is invalid"},503);}
+    if(scanEndpoint.protocol!=="https:"&&scanEndpoint.hostname!=="localhost"&&scanEndpoint.hostname!=="127.0.0.1")return json({ok:false,error:"Coding agent worker URL must use HTTPS"},503);
+    const response=await fetch(scanEndpoint.toString()+"/security/scan",{method:"POST",headers:{"Authorization":"Bearer "+scanWorkerToken,"Content-Type":"application/json"},body:JSON.stringify({...payload,owner_id:ownerId}),signal:AbortSignal.timeout(180000)});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||result.ok!==true)return json({ok:false,error:String(result.detail??result.error??("Semgrep worker HTTP "+response.status)).slice(0,1200),operation},response.status>=400&&response.status<500?response.status:502);
+    return json({ok:true,operation,result});
+   }
    const routes:Record<string,string>={"youtube.transcript":"/youtube/transcript","youtube.metadata":"/youtube/metadata","youtube.upload":"/youtube/upload","comfyui.queue":"/comfyui/queue","comfyui.status":"/comfyui/status","memory.add":"/memory/add","memory.search":"/memory/search","reddit.search":"/reddit/search","maps.geocode":"/maps/geocode","telegram.send":"/telegram/send","blood-browser.html":"/blood-browser/html","security.catalog":"/security/catalog"};
    const route=routes[operation];if(!route)return json({ok:false,error:"Unsupported specialist operation"},400);
    const response=await fetch(workerUrl+route,{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({...payload,owner_id:ownerId}),signal:AbortSignal.timeout(180000)});
