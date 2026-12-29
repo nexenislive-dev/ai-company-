@@ -22,6 +22,7 @@ services:
     gpus: all
     volumes:
       - comfyui-models:/app/models
+      - comfyui-custom-nodes:/app/custom_nodes
       - comfyui-output:/app/output
     restart: unless-stopped
     healthcheck:
@@ -231,5 +232,6 @@ services:
 
 volumes:
   comfyui-models:
+  comfyui-custom-nodes:
   comfyui-output:
   openvoice-models:
