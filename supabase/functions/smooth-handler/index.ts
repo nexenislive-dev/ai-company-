@@ -928,7 +928,7 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    if(!workerUrl||!workerToken)return json({ok:false,error:"Voice worker is not deployed/configured; set VOICE_WORKER_URL and VOICE_WORKER_TOKEN."},503);
    let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"VOICE_WORKER_URL is invalid"},503);}
    if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"Voice worker URL must use HTTPS"},503);
-   const textValue=String(body.text??"").trim(),voice=String(body.voice??"en-US-AriaNeural"),rate=String(body.rate??"+0%"),volume=String(body.volume??"+0%"),engine=String(body.engine??"edge"),language=String(body.language??"en").slice(0,12);
+   const textValue=String(body.text??"").trim(),voice=String(body.voice??"en-US-AriaNeural"),rate=String(body.rate??"+0%"),volume=String(body.volume??"+0%"),engine=String(body.engine??"auto"),language=String(body.language??"en").slice(0,12);
    if(!["auto","edge","kokoro","f5-tts","coqui","openvoice","chatterbox"].includes(engine))return json({ok:false,error:"Unsupported TTS engine"},400);
    if(!textValue||textValue.length>5000)return json({ok:false,error:"Text must contain 1-5000 characters"},400);
    if(!/^[+-]\d{1,3}%$/.test(rate)||!/^[+-]\d{1,3}%$/.test(volume))return json({ok:false,error:"Invalid speech rate or volume"},400);
