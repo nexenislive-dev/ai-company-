@@ -36,6 +36,8 @@ COMFY_JOBS = load_comfy_jobs()
 def remember_comfy_job(prompt_id: str, owner_id: str):
     with COMFY_JOB_LOCK:
         COMFY_JOBS[prompt_id] = owner_id
+        while len(COMFY_JOBS) > 5000:
+            COMFY_JOBS.pop(next(iter(COMFY_JOBS)))
         COMFY_JOB_STORE.parent.mkdir(parents=True, exist_ok=True)
         temp = COMFY_JOB_STORE.with_suffix(".tmp")
         temp.write_text(json.dumps(COMFY_JOBS))
