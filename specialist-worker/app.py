@@ -3,6 +3,7 @@ from typing import Any
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 import requests
+from guarded_security import get_security_catalog, SAFE_CATALOG
 
 app = FastAPI(title="AI Company Specialist Worker", version="1.0.0")
 TOKEN = os.getenv("SPECIALIST_WORKER_TOKEN", "")
@@ -230,3 +231,13 @@ def blood_browser_html(data: BrowserRequest, authorization: str | None = Header(
     except requests.RequestException as exc:
         raise HTTPException(502, "Blood Browser request failed: " + str(exc)[:300])
 
+
+
+class SecurityCatalogRequest(OwnerRequest):
+    repository: str = Field(min_length=2, max_length=32)
+    owner_authorized: bool = False
+
+@app.get("/security/catalog")
+def security_catalog(repository: str, owner_authorized: bool = False, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    return get_security_catalog(repository, owner_authorized)
