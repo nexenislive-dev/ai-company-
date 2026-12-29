@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
-# Import every curated upstream as a pinned Git submodule. This keeps each
-# complete upstream Git repository intact and avoids copying source into a
-# monolithic application tree. Submodules are checked out under third_party/.
+# Keep each upstream as a complete, pinned Git submodule under third_party/.
 mkdir -p third_party
-: > third_party/REPOSITORY_IMPORT_MANIFEST.tsv
+manifest="third_party/REPOSITORY_IMPORT_MANIFEST.tsv"
+tmp_manifest="$(mktemp)"
+trap 'rm -f "$tmp_manifest"' EXIT
+printf 'STATUS\tREPOSITORY\tCOMMIT\tPATH\n' > "$tmp_manifest"
 
 repos=(
   "remotion-dev/remotion"
@@ -56,35 +57,53 @@ repos=(
   "affaan-m/ECC"
 )
 
-for repo in "${repos[@]}"; do
-  path="third_party/$repo"
-  url="https://github.com/$repo.git"
-  if [[ -e "$path/.git" || -f "$path" ]]; then
-    echo "Already present: $repo"
+failed=0
+for upstream in "${repos[@]}"; do
+  path="third_party/$upstream"
+  url="https://github.com/$upstream.git"
+  echo "::group::Import $upstream"
+
+  if git -C "$path" rev-parse --verify HEAD >/dev/null 2>&1; then
     sha="$(git -C "$path" rev-parse HEAD)"
-    printf 'PRESENT\t%s\t%s\t%s\n' "$repo" "$sha" "$path" >> third_party/REPOSITORY_IMPORT_MANIFEST.tsv
+    printf 'PRESENT\t%s\t%s\t%s\n' "$upstream" "$sha" "$path" >> "$tmp_manifest"
+    echo "Already present at $sha"
+    echo "::endgroup::"
     continue
   fi
-  echo "Importing complete repository history: $repo"
-  git submodule add "$url" "$path" || {
-    echo "FAILED"
+
+  if [[ -e "$path" && ! -d "$path/.git" ]]; then
+    echo "Refusing to overwrite non-submodule path: $path" >&2
+    printf 'FAILED\t%s\t-\t%s\n' "$upstream" "$path" >> "$tmp_manifest"
+    failed=$((failed + 1))
+    echo "::endgroup::"
+    continue
+  fi
+
+  if git submodule add "$url" "$path"; then
+    sha="$(git -C "$path" rev-parse HEAD)"
+    printf 'IMPORTED\t%s\t%s\t%s\n' "$upstream" "$sha" "$path" >> "$tmp_manifest"
+    echo "Imported full repository at $sha"
+  else
+    echo "Import failed: $upstream" >&2
+    printf 'FAILED\t%s\t-\t%s\n' "$upstream" "$path" >> "$tmp_manifest"
+    failed=$((failed + 1))
+  fi
+  echo "::endgroup::"
 done
 
+mv "$tmp_manifest" "$manifest"
+trap - EXIT
+
 git submodule sync --recursive
-git submodule update --init --recursive
+if ! git submodule update --init --recursive; then
+  echo "One or more submodules could not be checked out." >&2
+  failed=$((failed + 1))
+fi
 git submodule status --recursive
 
-failed="$(grep -c '^FAILED\t' third_party/REPOSITORY_IMPORT_MANIFEST.tsv || true)"
-if [[ "$failed" -ne 0 ]]; then
-  echo "$failed upstream repositories failed to import."
+if (( failed > 0 )); then
+  echo "$failed of ${#repos[@]} upstream imports/checkouts failed." >&2
   exit 1
 fi
-\t'"$repo" >> third_party/REPOSITORY_IMPORT_MANIFEST.tsv
-    continue
-  }
-  sha="$(git -C "$path" rev-parse HEAD)"
-  printf 'IMPORTED\t%s\t%s\t%s\n' "$repo" "$sha" "$path" >> third_party/REPOSITORY_IMPORT_MANIFEST.tsv
-done
 
-git submodule sync --recursive
-git submodule status --recursive
+echo "Successfully imported all ${#repos[@]} upstream repositories."
