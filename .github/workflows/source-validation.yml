@@ -36,6 +36,8 @@ jobs:
         run: deno check --config supabase/functions/smooth-handler/deno.json supabase/functions/smooth-handler/index.ts
       - name: Test defensive security catalogue and policy boundaries
         run: deno test --config supabase/functions/smooth-handler/deno.json supabase/functions/smooth-handler/security_tool_catalog_test.ts
+      - name: Test specialist runtime adapter routing
+        run: deno test --config supabase/functions/smooth-handler/deno.json supabase/functions/smooth-handler/specialist_adapters_test.ts
   termux-bridge:
     runs-on: ubuntu-latest
     steps:
