@@ -121,10 +121,7 @@ export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
     "myshell-ai/OpenVoice": ["openvoice", "voice style conversion"],
     "resemble-ai/chatterbox": ["chatterbox tts"],
     "pipecat-ai/pipecat": ["pipecat", "realtime voice session"],
-    "BitterSecurity/Decepticon": ["decepticon", "active directory defensive review"],
     "vxcontrol/pentagi": ["pentagi", "penetration testing agent", "authorized security assessment"],
-    "gr33n37/gr33n37-ip-changer": ["ip changer defensive review"],
-    "antoniaci/blackbird": ["blackbird", "blackbird self audit", "my username exposure", "my public profile exposure"],
   };
   return BINDINGS.filter((binding) =>
     (terms[binding.repository] ?? []).some((term) => value.includes(term))
