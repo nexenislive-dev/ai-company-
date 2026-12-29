@@ -13,6 +13,10 @@ REDDIT_CLIENT_ID = os.getenv("REDDIT_CLIENT_ID", "")
 REDDIT_CLIENT_SECRET = os.getenv("REDDIT_CLIENT_SECRET", "")
 REDDIT_USER_AGENT = os.getenv("REDDIT_USER_AGENT", "AICompanyUltimate/1.0")
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+YOUTUBE_CLIENT_ID = os.getenv("YOUTUBE_CLIENT_ID", "")
+YOUTUBE_CLIENT_SECRET = os.getenv("YOUTUBE_CLIENT_SECRET", "")
+YOUTUBE_REFRESH_TOKEN = os.getenv("YOUTUBE_REFRESH_TOKEN", "")
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 
 def auth(authorization: str | None):
     if not TOKEN or authorization != "Bearer " + TOKEN:
@@ -117,21 +121,66 @@ def maps_geocode(data: MapsRequest, authorization: str | None = Header(default=N
     auth(authorization)
     if not GOOGLE_MAPS_API_KEY: raise HTTPException(503, "GOOGLE_MAPS_API_KEY is not configured")
     try:
-        r = requests.get("https://maps.googleapis.com/maps/api/geocode/json", params={"address": data.address, "key": GOOGLE_MAPS_API_KEY}, timeout=20); r.raise_for_status()
-        result = r.json()
-        if result.get("status") != "OK": raise HTTPException(502, "Google Maps geocoding: " + str(result.get("status")))
-        return {"ok": True, "results": [{"formatted_address": x.get("formatted_address"), "location": x.get("geometry", {}).get("location"), "place_id": x.get("place_id")} for x in result.get("results", [])[:5]]}
+        import googlemaps
+        client = googlemaps.Client(key=GOOGLE_MAPS_API_KEY)
+        results = client.geocode(data.address)
+        if not results: raise HTTPException(404, "Address not found")
+        return {"ok": True, "results": [{"formatted_address": x.get("formatted_address"), "location": x.get("geometry", {}).get("location"), "place_id": x.get("place_id")} for x in results[:5]]}
     except HTTPException: raise
     except Exception as exc: raise HTTPException(502, "Google Maps request failed: " + str(exc)[:300])
+
+
+class YouTubeUploadRequest(OwnerRequest):
+    storage_url: str = Field(min_length=20, max_length=4096)
+    title: str = Field(min_length=1, max_length=100)
+    description: str = Field(default="", max_length=5000)
+    tags: list[str] = Field(default_factory=list, max_length=30)
+    privacy_status: str = Field(default="private", pattern="^(private|unlisted|public)$")
+    category_id: str = Field(default="22", max_length=4)
+
+@app.post("/youtube/upload")
+def youtube_upload(data: YouTubeUploadRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not all([YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN]):
+        raise HTTPException(503, "YouTube OAuth client and refresh token are not configured")
+    if not SUPABASE_URL or not data.storage_url.startswith(SUPABASE_URL + "/storage/v1/object/sign/"):
+        raise HTTPException(400, "Only signed files from this project's Supabase Storage are accepted")
+    try:
+        from google.oauth2.credentials import Credentials
+        from googleapiclient.discovery import build
+        from googleapiclient.http import MediaFileUpload
+        import tempfile
+        creds = Credentials(None, refresh_token=YOUTUBE_REFRESH_TOKEN, token_uri="https://oauth2.googleapis.com/token", client_id=YOUTUBE_CLIENT_ID, client_secret=YOUTUBE_CLIENT_SECRET, scopes=["https://www.googleapis.com/auth/youtube.upload"])
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as tmp:
+            response = requests.get(data.storage_url, stream=True, timeout=(15, 180))
+            response.raise_for_status()
+            total = 0
+            for chunk in response.iter_content(1024 * 1024):
+                if chunk:
+                    total += len(chunk)
+                    if total > 1_500_000_000: raise HTTPException(413, "Video exceeds 1.5GB upload limit")
+                    tmp.write(chunk)
+            tmp.flush()
+            if total == 0: raise HTTPException(400, "Video file is empty")
+            youtube = build("youtube", "v3", credentials=creds, cache_discovery=False)
+            request = youtube.videos().insert(part="snippet,status", body={"snippet":{"title":data.title,"description":data.description,"tags":data.tags,"categoryId":data.category_id},"status":{"privacyStatus":data.privacy_status}}, media_body=MediaFileUpload(tmp.name, mimetype="video/mp4", chunksize=8*1024*1024, resumable=True))
+            result = None
+            while result is None: _, result = request.next_chunk()
+        return {"ok": True, "video_id": result["id"], "url": "https://www.youtube.com/watch?v=" + result["id"], "privacy_status": data.privacy_status}
+    except HTTPException: raise
+    except Exception as exc: raise HTTPException(502, "YouTube upload failed: " + str(exc)[:300])
 
 @app.post("/telegram/send")
 def telegram_send(data: TelegramRequest, authorization: str | None = Header(default=None)):
     auth(authorization)
     if not TELEGRAM_BOT_TOKEN: raise HTTPException(503, "TELEGRAM_BOT_TOKEN is not configured")
     try:
-        r = requests.post("https://api.telegram.org/bot" + TELEGRAM_BOT_TOKEN + "/sendMessage", json={"chat_id": data.chat_id, "text": data.text, "disable_web_page_preview": True}, timeout=20); r.raise_for_status()
-        result = r.json()
-        if not result.get("ok"): raise HTTPException(502, "Telegram API rejected the message")
-        return {"ok": True, "message_id": result["result"]["message_id"], "chat_id": result["result"]["chat"]["id"]}
+        import asyncio
+        from telegram import Bot
+        async def send():
+            async with Bot(token=TELEGRAM_BOT_TOKEN) as bot:
+                return await bot.send_message(chat_id=data.chat_id, text=data.text, disable_web_page_preview=True)
+        message = asyncio.run(send())
+        return {"ok": True, "message_id": message.message_id, "chat_id": message.chat_id}
     except HTTPException: raise
     except Exception as exc: raise HTTPException(502, "Telegram send failed: " + str(exc)[:300])
