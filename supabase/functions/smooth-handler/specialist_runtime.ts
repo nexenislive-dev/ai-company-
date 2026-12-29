@@ -81,7 +81,7 @@ export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
     "obra/superpowers": ["superpowers", "systematic debugging", "test driven development", "tdd"],
     "Panniantong/Agent-Reach": ["agent reach", "public web research", "research sources"],
     "affaan-m/ECC": ["ecc", "engineering coding standards", "code quality"],
-    "BitterSecurity/Decepticon": ["decepticon", "defensive red team assessment", "authorized security assessment"],
+    "BitterSecurity/Decepticon": ["decepticon", "autonomous red team agent", "red team agent"],\n    "gr33n37/gr33n37-ip-changer": ["tor ip rotation", "tor privacy circuit", "rotate tor circuit", "privacy egress"],
     "antoniaci/blackbird": ["blackbird self audit", "my username exposure", "my public profile exposure"],
     "blender/blender": ["blender", "3d scene", "3d render"],
     "remotion-dev/remotion": ["remotion", "react video", "video render project", "render mp4", "motion graphics video"],
