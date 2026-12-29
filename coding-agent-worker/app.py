@@ -130,6 +130,8 @@ def run_agent(data: AgentRequest, authorization: str | None = Header(default=Non
                     "https://github.com/" + repo + ".git", str(work))
         if clone.returncode:
             raise HTTPException(502, "Repository checkout failed: " + clone.stderr[-800:])
+        git(work, GITHUB_TOKEN, "config", "user.name", "AI Company Agent")
+        git(work, GITHUB_TOKEN, "config", "user.email", "ai-company-agent@users.noreply.github.com")
         created = git(work, GITHUB_TOKEN, "checkout", "-b", branch)
         if created.returncode:
             raise HTTPException(502, "Could not create isolated agent branch")
