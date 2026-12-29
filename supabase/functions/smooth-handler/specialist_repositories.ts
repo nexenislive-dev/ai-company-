@@ -1,6 +1,6 @@
 /**
  * Curated specialist repository routing for AI Company Ultimate.
- * 49 valid, unique upstream references. These are routed and inspected on demand;
+ * 49 curated upstream references. These are routed and inspected on demand;
  * they are NOT represented as vendored or fully integrated source code.
  */
 export const SPECIALIST_REPOSITORIES = [
@@ -16,7 +16,7 @@ export const SPECIALIST_REPOSITORIES = [
   { area:"business-social", keywords:["maps","location","reddit","telegram","messaging","business","social"], task:"Maps, Reddit research, Telegram bots and business messaging", repos:["googlemaps/google-maps-services-python","praw-dev/praw","python-telegram-bot/python-telegram-bot"] },
   { area:"browser-research", keywords:["browser","playwright","scrape","scraping","research","website test","web qa"], task:"Browser automation, public web research, website QA and evidence capture", repos:["microsoft/playwright","Panniantong/Agent-Reach","context-dot-dev/blood-browser"] },
   { area:"memory-backend", keywords:["memory","database","backend","auth","storage","supabase","vector"], task:"Persistent agent memory, database, authentication, storage and backend services", repos:["mem0ai/mem0","supabase/supabase"] },
-  { area:"security-defensive", keywords:["security","vulnerability","audit","semgrep","defensive","pentest","bug hunt","secret scan"], task:"Authorized application security review, static analysis, dependency and secret scanning", repos:["semgrep/semgrep","BitterSecurity/Decepticon","vxc0ntrol/pentagi","gr33n37/gr33n37-ip-changer","antoniaci/blackbird"] },
+  { area:"security-defensive", keywords:["security","vulnerability","audit","semgrep","defensive","pentest","bug hunt","secret scan"], task:"Authorized application security review, static analysis, dependency and secret scanning", repos:["semgrep/semgrep","BitterSecurity/Decepticon","vxcontrol/pentagi","gr33n37/gr33n37-ip-changer","antoniaci/blackbird"] },
   { area:"agent-skills", keywords:["skill","workflow","orchestration","prompt","agent workflow"], task:"Reusable skills, agent workflows and multi-agent orchestration", repos:["affaan-m/ECC","Panniantong/Agent-Reach","obra/superpowers"] },
 ] as const;
 
