@@ -103,6 +103,7 @@ jobs:
           assert '@app.post(\"/ip-rotation/rotate\")' in specialist
           assert '@app.get(\"/ip-rotation/public-ip\")' in specialist
           assert 'Signal.NEWNYM' in Path('ip-rotation-worker/app.py').read_text()
+          assert 'operation==="ip.rotation.public_ip"?"GET":"POST"' in edge
           tor_worker = Path('ip-rotation-worker/app.py').read_text()
           assert 'previous_ip = fetch_exit_ip()' in tor_worker
           assert 'current_ip != previous_ip' in tor_worker
