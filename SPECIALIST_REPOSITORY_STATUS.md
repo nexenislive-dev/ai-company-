@@ -1,65 +1,79 @@
 # Specialist Repository Integration Status
 
-Last audited: 2026-12-29
-Registry source: `supabase/functions/smooth-handler/specialist_adapters.ts`
+Last implementation update: 2026-12-29
+Registry: `supabase/functions/smooth-handler/specialist_adapters.ts`
 
-## Current count
+## Registry count
 
 | Measure | Count |
 |---|---:|
-| Total curated repository references | 49 |
-| Main app integration status = integrated | 34 |
-| Reference-only | 15 |
-| TTS repositories excluded from the active count by owner request | 5 |
-| Active non-TTS set | 44 |
-| Active non-TTS integrated | 34 |
-| Active non-TTS remaining | 10 |
+| Total references | 49 |
+| Integrated adapter/runtime paths | 39 |
+| Reference-only | 10 |
+| TTS repositories excluded from active work count | 5 |
+| Active non-TTS repositories | 44 |
+| Active non-TTS integrated | 39 |
+| Active non-TTS still pending | 5 |
 
-**Important meaning:** `integrated` means a concrete adapter/runtime path exists in this repository. It does not mean every upstream source is vendored, every worker is deployed, or every external credential is configured. The 34 comprises 26 runtime adapter paths plus 8 task-triggered skill packs. The 8 skill packs load pinned `SKILL.md` guidance; they are not standalone CLI/runtime integrations.
+The 39 integrated entries include concrete runtime adapters, task-triggered skill loaders, and dedicated worker routes. They are not a claim that every remote worker has been deployed or every secret configured.
 
-## Added in this pass
+## Added in the latest implementation pass
 
-Eight pinned task-triggered skills now load in `task.run` from fixed commit SHAs, with a maximum of three skills and 16 KB per skill. Loaded text is explicitly treated as untrusted task guidance and cannot override system/security policy.
+### Coding agent runtimes
+- `anthropics/claude-code` — Claude Code CLI, using the Anthropic provider key from Supabase.
+- `openai/codex` — Codex CLI with an OpenRouter custom provider, because no OpenAI API key is configured.
+- `All-Hands-AI/OpenHands` — OpenHands headless CLI.
+- `Aider-AI/aider` — Aider non-interactive repository editor.
 
-- `heygen-com/hyperframes` — motion-design skill; video tasks route to the Remotion MP4 build path.
-- `AgriciDaniel/claude-youtube` — YouTube creator/research workflow.
-- `Anil-matcha/AI-Youtube-Shorts-Generator` — Shorts scripting workflow.
-- `nextlevelbuilder/ui-ux-pro-max-skill` — UI/UX design system guidance.
-- `anthropics/skills` — frontend-design skill.
-- `obra/superpowers` — systematic debugging skill.
-- `Panniantong/Agent-Reach` — research workflow skill.
-- `affaan-m/ECC` — coding-standards skill.
+Worker implementation:
+- `coding-agent-worker/app.py`
+- `coding-agent-worker/Dockerfile`
+- `coding-agent-worker/requirements.txt`
+- `coding-agent-worker/.env.example`
 
-## Remaining 10 active non-TTS references
+The worker checks an exact `AI_AGENT_ALLOWED_REPOS` allowlist, clones a temporary repository checkout, runs the chosen CLI in a separate non-root container, and pushes changes only to a new `ai-company-agent/*` branch. It does not push directly to the base branch. Configure a fine-grained GitHub token with Contents read/write limited to the intended repository. No Docker socket or host filesystem should be mounted into this worker.
 
-| Repository | Status / reason |
+### Browser runtime
+- `context-dot-dev/blood-browser` — separate lightweight rendered-page browser service.
+- `blood-browser-worker/Dockerfile` and README provide the upstream service deployment.
+- `specialist-worker/app.py` exposes `/blood-browser/html`, with HTTPS-only URL validation and private/reserved DNS rejection.
+- Edge Function operation: `specialist.call` / `blood-browser.html`.
+
+Blood Browser is pre-alpha and its TLS implementation is unaudited. Keep it private, use a bearer token, and do not send sensitive authenticated sessions.
+
+## Still not integrated: 5 active non-TTS references
+
+| Repository | Reason |
 |---|---|
-| `anthropics/claude-code` | Not integrated. Requires a separately isolated CLI execution worker; provider API support alone is not Claude Code. |
-| `openai/codex` | Not integrated. Requires a separately isolated Codex CLI runtime and supported authentication. |
-| `All-Hands-AI/OpenHands` | Not integrated. Requires its own sandboxed agent-server/runtime and resource controls. |
-| `Aider-AI/aider` | Not integrated. Requires a repository-scoped code-editing worker, credential handoff and isolated execution. |
-| `context-dot-dev/blood-browser` | Not integrated. Existing Playwright worker already covers the current browser-testing/research need; this is redundant until a distinct capability is demonstrated. |
-| `BitterSecurity/Decepticon` | Intentionally not integrated. Offensive Active Directory/red-team tooling is not enabled in the owner-facing production workflow. |
-| `vxc0ntrol/pentagi` | Blocked. Upstream GitHub repository lookup returned 404; no source/runtime can be verified. |
-| `gr33n37/gr33n37-ip-changer` | Intentionally not integrated. Network identity switching/evasion is not enabled. |
-| `antoniaci/blackbird` | Not integrated. Broad username OSINT is privacy-sensitive and has no authorized-target scope in the app. |
-| `pipecat-ai/pipecat` | Deferred. It is voice-session orchestration; voice-specific expansion was previously deferred by the owner. |
+| `BitterSecurity/Decepticon` | Offensive Active Directory/red-team tooling. Not enabled in the general production app. |
+| `vxc0ntrol/pentagi` | Upstream GitHub lookup previously returned 404; source cannot be verified or installed. |
+| `gr33n37/gr33n37-ip-changer` | Network identity switching/evasion capability is not enabled. |
+| `antoniaci/blackbird` | Broad username OSINT is privacy-sensitive; no target-authorization model exists in this app. |
+| `pipecat-ai/pipecat` | Deferred voice-session orchestration. The owner previously asked to stop voice-specific expansion; current one-shot voice worker remains separate. |
 
-## Five TTS references excluded from the active count
+## Five TTS repositories excluded from active work count
 
-- `hexgrad/kokoro`
+- `hexgrad/Kokoro-82M`
 - `SWivid/F5-TTS`
 - `coqui-ai/TTS`
 - `myshell-ai/OpenVoice`
 - `resemble-ai/chatterbox`
 
-These remain reference-only and are not counted in the 44 active non-TTS set.
+## Deployment configuration still required
 
-## Deployment / verification caveats
+Coding-agent worker:
+- `CODING_AGENT_WORKER_URL`
+- `CODING_AGENT_WORKER_TOKEN`
+- `CODING_AGENT_TOKEN`
+- `GITHUB_TOKEN` (fine-grained, repository-scoped)
+- `AI_AGENT_ALLOWED_REPOS` (exact repository names)
 
-- Specialist worker adapters require `SPECIALIST_WORKER_URL` and `SPECIALIST_WORKER_TOKEN`; individual capabilities also require their documented external credentials and services.
-- ComfyUI still requires a separate GPU/model server.
-- YouTube publishing still requires channel OAuth credentials.
-- The pinned skill loader is part of `task.run`; its upstream skill sources are fetched at runtime over HTTPS.
-- GitHub Actions validation and Semgrep must pass on the latest commit before these changes are considered verified.
-- The upstream submodule import workflow is a separate process. A registry adapter does not prove a submodule checkout succeeded.
+Specialist worker:
+- `SPECIALIST_WORKER_URL`
+- `SPECIALIST_WORKER_TOKEN`
+- `BLOOD_BROWSER_URL`
+- `BLOOD_BROWSER_TOKEN`
+
+AI provider keys are forwarded from Supabase for one request and are not persisted by the coding-agent worker. The coding-agent worker must be deployed as a dedicated non-root container with CPU, memory, PID and outbound-network limits. Its GitHub token must have access only to the allowlisted repository.
+
+No test or APK build was intentionally started as part of this implementation pass. GitHub Actions may still run automatically on pushes according to repository workflow triggers.
