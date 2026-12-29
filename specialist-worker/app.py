@@ -50,7 +50,8 @@ class TelegramRequest(OwnerRequest):
     text: str = Field(min_length=1, max_length=4000)
 
 @app.get("/health")
-def health():
+def health(authorization: str | None = Header(default=None)):
+    auth(authorization)
     return {"ok": True, "service": "specialist-worker", "capabilities": {"youtube_transcript": True, "youtube_metadata": True, "comfyui": bool(COMFY_URL), "mem0": bool(MEM0_API_KEY), "reddit": bool(REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET), "google_maps": bool(GOOGLE_MAPS_API_KEY), "telegram": bool(TELEGRAM_BOT_TOKEN), "blood_browser": bool(BLOOD_BROWSER_URL and BLOOD_BROWSER_TOKEN)}}
 
 @app.post("/youtube/transcript")
@@ -91,9 +92,10 @@ def memory_add(data: MemoryRequest, authorization: str | None = Header(default=N
     auth(authorization)
     if not MEM0_API_KEY: raise HTTPException(503, "MEM0_API_KEY is not configured")
     if not data.text: raise HTTPException(400, "text is required")
+    if data.user_id and data.user_id != data.owner_id: raise HTTPException(403, "Memory user_id must match authenticated owner_id")
     try:
         from mem0 import MemoryClient
-        result = MemoryClient(api_key=MEM0_API_KEY).add(data.text, user_id=data.user_id or data.owner_id, metadata={"owner_id": data.owner_id})
+        result = MemoryClient(api_key=MEM0_API_KEY).add(data.text, user_id=data.owner_id, metadata={"owner_id": data.owner_id})
         return {"ok": True, "result": result}
     except Exception as exc: raise HTTPException(502, "Mem0 add failed: " + str(exc)[:300])
 
@@ -102,9 +104,10 @@ def memory_search(data: MemoryRequest, authorization: str | None = Header(defaul
     auth(authorization)
     if not MEM0_API_KEY: raise HTTPException(503, "MEM0_API_KEY is not configured")
     if not data.query: raise HTTPException(400, "query is required")
+    if data.user_id and data.user_id != data.owner_id: raise HTTPException(403, "Memory user_id must match authenticated owner_id")
     try:
         from mem0 import MemoryClient
-        result = MemoryClient(api_key=MEM0_API_KEY).search(data.query, user_id=data.user_id or data.owner_id)
+        result = MemoryClient(api_key=MEM0_API_KEY).search(data.query, user_id=data.owner_id)
         return {"ok": True, "results": result}
     except Exception as exc: raise HTTPException(502, "Mem0 search failed: " + str(exc)[:300])
 
