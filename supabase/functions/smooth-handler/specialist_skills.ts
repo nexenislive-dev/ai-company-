@@ -33,5 +33,5 @@ export async function loadSpecialistSkills(task: string): Promise<Array<{ reposi
     } catch {
       return null;
     }
-  })).then(items => items.filter((item): item is { repository: string; name: string; content: string } => item !== null);
+  })).then(items => items.filter((item): item is { repository: string; name: string; content: string } => item !== null));
 }
