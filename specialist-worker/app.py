@@ -1,4 +1,4 @@
-import os, re, ipaddress, socket, json
+import os, re, ipaddress, socket, json, base64
 from typing import Any
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -107,7 +107,8 @@ def comfy_result(data: ComfyResultRequest, authorization: str | None = Header(de
     auth(authorization)
     if not COMFY_URL: raise HTTPException(503, "COMFYUI_URL is not configured")
     if "/" in data.filename or "\\" in data.filename or data.filename in {".", ".."}: raise HTTPException(400, "Invalid ComfyUI output filename")
-    if any(part in {".", ".."} for part in data.subfolder.replace("\\\\", "/").split("/")): raise HTTPException(400, "Invalid ComfyUI output subfolder")
+    normalized_subfolder = data.subfolder.replace("\\\\", "/")
+    if normalized_subfolder.startswith("/") or ":" in normalized_subfolder or any(part in {".", ".."} for part in normalized_subfolder.split("/")): raise HTTPException(400, "Invalid ComfyUI output subfolder")
     try:
         response = requests.get(COMFY_URL + "/view", params={"filename": data.filename, "subfolder": data.subfolder, "type": data.file_type}, timeout=60, stream=True)
         response.raise_for_status()
@@ -122,7 +123,7 @@ def comfy_result(data: ComfyResultRequest, authorization: str | None = Header(de
                 chunks.append(chunk)
         raw = b"".join(chunks)
         if not raw: raise HTTPException(502, "ComfyUI returned an empty output")
-        return {"ok": True, "filename": data.filename, "mime_type": content_type, "size_bytes": len(raw), "image_base64": __import__("base64").b64encode(raw).decode("ascii")}
+        return {"ok": True, "filename": data.filename, "mime_type": content_type, "size_bytes": len(raw), "image_base64": base64.b64encode(raw).decode("ascii")}
     except HTTPException:
         raise
     except requests.RequestException as exc:
