@@ -818,7 +818,8 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
     if(!apiKey)return json({ok:false,error:"Required AI provider secret is not configured in Supabase"},503);
     const endpoint=new URL(agentWorkerUrl);
     if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"Coding agent worker URL must use HTTPS"},503);
-    const response=await fetch(endpoint.toString()+"/agent/run",{method:"POST",headers:{"Authorization":"Bearer "+agentWorkerToken,"Content-Type":"application/json"},body:JSON.stringify({...payload,owner_id:ownerId,provider:agent==="claude-code"?"anthropic":"openrouter",provider_api_key:apiKey}),signal:AbortSignal.timeout(1900000)});
+    const defaultModel=agent==="claude-code"?(Deno.env.get("CLAUDE_MODEL")??providers.find(p=>p.name==="claude")?.model??"claude-sonnet-4-5"):(Deno.env.get("OPENROUTER_MODEL")??providers.find(p=>p.name==="openrouter")?.model??"openai/gpt-4o-mini");
+    const response=await fetch(endpoint.toString()+"/agent/run",{method:"POST",headers:{"Authorization":"Bearer "+agentWorkerToken,"Content-Type":"application/json"},body:JSON.stringify({...payload,model:(payload as any).model??defaultModel,owner_id:ownerId,provider:agent==="claude-code"?"anthropic":"openrouter",provider_api_key:apiKey}),signal:AbortSignal.timeout(180000)});
     const result=await response.json().catch(()=>({}));
     if(!response.ok||result.ok!==true)return json({ok:false,error:String(result.detail??result.error??("Coding agent worker HTTP "+response.status)).slice(0,1200),operation,result},response.status>=400&&response.status<500?response.status:502);
     return json({ok:true,operation,result});
