@@ -112,6 +112,8 @@ jobs:
           assert 'current_ip != previous_ip' in tor_worker
           assert 'rotation-state.json' in compose
           assert 'tor-data:/var/lib/tor' in compose
+          assert 'ai-company-blackbird-worker' in compose
+          assert 'ai-company-tor-worker' in compose
           assert 'PROGRESS=(\\d+)' in tor_worker
           assert 'tor_bootstrap_progress(controller) >= 100' in tor_worker
           assert 'session.trust_env = False' in tor_worker
@@ -147,7 +149,7 @@ jobs:
           workflow = yaml.safe_load(Path('.github/workflows/publish-specialist-worker-images.yml').read_text())
           matrix = workflow['jobs']['publish']['strategy']['matrix']['include']
           names = {x['image'] for x in matrix}
-          if not {'framepack-worker', 'ltx-worker', 'specialist-worker', 'voice-worker', 'pipecat-worker', 'coding-agent-worker', 'comfyui-worker'} <= names:
+          if not {'framepack-worker', 'ltx-worker', 'specialist-worker', 'blackbird-worker', 'tor-worker', 'voice-worker', 'pipecat-worker', 'coding-agent-worker', 'comfyui-worker'} <= names:
               raise SystemExit('GPU/specialist worker image matrix is incomplete')
           print('Specialist deployment YAML and worker image matrix validated.')
           PY
