@@ -32,13 +32,13 @@ def self_audit(data:AuditRequest,authorization:str|None=Header(default=None)):
     run_id=uuid.uuid4().hex
     try:
         RESULTS.mkdir(parents=True,exist_ok=True)
-        started=set(RESULTS.glob("*"))
+        started={p.resolve() for p in RESULTS.rglob("*") if p.is_file()}
         command=["python","blackbird.py","--username",username,"--json","--no-nsfw","--max-concurrent-requests","5","--timeout","12"]
         try:
             result=subprocess.run(command,cwd=ROOT,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=240,check=False,env={**os.environ,"HOME":"/tmp"})
         except subprocess.TimeoutExpired:
             raise HTTPException(504,"Blackbird audit exceeded the 240-second safety limit")
-        created=[p for p in RESULTS.rglob("*") if p.is_file() and p not in started]
+        created=[p for p in RESULTS.rglob("*") if p.is_file() and p.resolve() not in started]
         reports=[]
         for path in created[:10]:
             try:
