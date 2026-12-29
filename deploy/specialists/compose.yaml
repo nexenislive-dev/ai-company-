@@ -25,8 +25,6 @@ services:
     environment:
       KOKORO_WORKER_TOKEN: ${KOKORO_ENGINE_TOKEN:?set KOKORO_ENGINE_TOKEN}
       KOKORO_DEFAULT_VOICE: ${KOKORO_DEFAULT_VOICE:-af_heart}
-      F5_TTS_ENGINE_URL: http://f5-tts-engine:8093
-      F5_TTS_ENGINE_TOKEN: ${F5_TTS_ENGINE_TOKEN:-}
     expose:
       - "8092"
     restart: unless-stopped
@@ -70,6 +68,8 @@ services:
       KOKORO_ENGINE_URL: http://kokoro-engine:8092
       KOKORO_ENGINE_TOKEN: ${KOKORO_ENGINE_TOKEN:?set KOKORO_ENGINE_TOKEN}
       KOKORO_DEFAULT_VOICE: ${KOKORO_DEFAULT_VOICE:-af_heart}
+      F5_TTS_ENGINE_URL: http://f5-tts-engine:8093
+      F5_TTS_ENGINE_TOKEN: ${F5_TTS_ENGINE_TOKEN:-}
     ports:
       - "127.0.0.1:8090:8090"
     restart: unless-stopped
