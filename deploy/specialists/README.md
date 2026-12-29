@@ -51,3 +51,8 @@ Optional integrations fail closed until their credentials are set. Configure the
 - This stack includes a CPU-capable Kokoro-82M inference container and optional ComfyUI, F5-TTS, Coqui XTTS, Chatterbox and OpenVoice GPU profiles. It does not deploy PentAGI. Those are separate runtimes with distinct hardware/security requirements.
 - PentAGI remains a separate, owner-controlled deployment; see `deploy/pentagi/README.md`.
 - No tests or deployment are run by this file addition. A successful image build/start is still required before the services can be called working in production.
+
+
+## Isolated HPC/GPU compute plane
+
+GPU-heavy services (ComfyUI/ControlNet, FramePack, LTX-Video and CUDA voice engines) now live in `deploy/hpc/compose.yaml`, not in this low-memory core stack. Before starting this stack, create the shared network once with `docker network create ai-company-hpc` (if it already exists, leave it unchanged). Then deploy the HPC plane separately from `deploy/hpc/` using `docker compose --profile gpu up -d`; only after that start this core stack. `specialist-worker` and `voice-worker` join both the core default network and the shared HPC network. See `deploy/hpc/README.md` for GPU prerequisites and honest test limits.
