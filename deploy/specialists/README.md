@@ -34,6 +34,6 @@ Optional integrations fail closed until their credentials are set. Configure the
 
 ## Important boundaries
 
-- This stack includes a CPU-capable Kokoro-82M inference container and optional F5-TTS and Coqui XTTS GPU profiles. It does not deploy PentAGI. Those are separate runtimes with distinct hardware/security requirements.
+- This stack includes a CPU-capable Kokoro-82M inference container and optional ComfyUI, F5-TTS, Coqui XTTS, Chatterbox and OpenVoice GPU profiles. It does not deploy PentAGI. Those are separate runtimes with distinct hardware/security requirements.
 - PentAGI remains a separate, owner-controlled deployment; see `deploy/pentagi/README.md`.
 - No tests or deployment are run by this file addition. A successful image build/start is still required before the services can be called working in production.
