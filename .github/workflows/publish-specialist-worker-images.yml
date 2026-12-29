@@ -13,6 +13,8 @@ on:
       - 'pipecat-worker/**'
       - 'coding-agent-worker/**'
       - 'specialist-worker/**'
+      - 'blackbird-worker/**'
+      - 'ip-rotation-worker/**'
       - 'blood-browser-worker/**'
       - 'comfyui-worker/**'
       - 'framepack-worker/**'
@@ -60,6 +62,12 @@ jobs:
             dockerfile: Dockerfile
           - image: specialist-worker
             context: ./specialist-worker
+            dockerfile: Dockerfile
+          - image: blackbird-worker
+            context: ./blackbird-worker
+            dockerfile: Dockerfile
+          - image: tor-worker
+            context: ./ip-rotation-worker
             dockerfile: Dockerfile
           - image: blood-browser-worker
             context: ./blood-browser-worker
