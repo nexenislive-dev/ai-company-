@@ -112,7 +112,7 @@ mv "$tmp_manifest" "$manifest"
 trap - EXIT
 
 git submodule sync --recursive
-if ! git submodule update --init --depth 1; then
+if ! GIT_LFS_SKIP_SMUDGE=1 git -c filter.lfs.smudge= -c filter.lfs.process= -c filter.lfs.required=false submodule update --init --depth 1; then
   echo "One or more submodules could not be checked out." >&2
   failed=$((failed + 1))
 fi
