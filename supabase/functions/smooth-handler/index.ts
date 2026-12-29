@@ -1056,6 +1056,8 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    const prompt=String(body.prompt??"").trim();if(!prompt||prompt.length>2000)return json({ok:false,error:"Image prompt must contain 1-2000 characters"},400);
    const workerUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
    if(!workerUrl||!workerToken)return json({ok:false,error:"Private ComfyUI worker is not connected. Configure SPECIALIST_WORKER_URL and SPECIALIST_WORKER_TOKEN."},503);
+   let comfyEndpoint:URL;try{comfyEndpoint=new URL(workerUrl);}catch{return json({ok:false,error:"SPECIALIST_WORKER_URL is invalid"},503);}
+   if(comfyEndpoint.protocol!=="https:"&&comfyEndpoint.hostname!=="localhost"&&comfyEndpoint.hostname!=="127.0.0.1")return json({ok:false,error:"SPECIALIST_WORKER_URL must use HTTPS"},503);
    const checkpoint=String(body.checkpoint??"sd_xl_base_1.0.safetensors").trim();
    if(!/^[A-Za-z0-9_.-]{3,160}$/.test(checkpoint))return json({ok:false,error:"COMFYUI_CHECKPOINT is invalid"},500);
    const jobSeed=crypto.randomUUID();
@@ -1087,6 +1089,8 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    if(!job)return json({ok:false,error:"ComfyUI image job was not found in your workspace"},404);
    const workerUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
    if(!workerUrl||!workerToken)return json({ok:false,error:"Private ComfyUI worker is not connected"},503);
+   let comfyEndpoint:URL;try{comfyEndpoint=new URL(workerUrl);}catch{return json({ok:false,error:"SPECIALIST_WORKER_URL is invalid"},503);}
+   if(comfyEndpoint.protocol!=="https:"&&comfyEndpoint.hostname!=="localhost"&&comfyEndpoint.hostname!=="127.0.0.1")return json({ok:false,error:"SPECIALIST_WORKER_URL must use HTTPS"},503);
    const statusResponse=await fetch(workerUrl+"/comfyui/status",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,prompt_id:requestId}),signal:AbortSignal.timeout(45000)});
    const statusResult=await statusResponse.json().catch(()=>({}));
    if(!statusResponse.ok||statusResult.ok!==true)return json({ok:false,error:String(statusResult.detail??statusResult.error??"ComfyUI status check failed").slice(0,500)},502);
