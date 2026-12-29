@@ -27,11 +27,16 @@ def auth(value):
 
 
 def load_last_rotation():
+    if not STATE_FILE.exists():
+        return 0.0
     try:
         value = json.loads(STATE_FILE.read_text())
-        return float(value.get("last_rotation", 0))
-    except (OSError, ValueError, TypeError, AttributeError):
-        return 0.0
+        timestamp = float(value["last_rotation"])
+        if not (timestamp > 0 and timestamp < float("inf")):
+            raise ValueError("invalid rotation timestamp")
+        return timestamp
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        raise RuntimeError("Tor rotation state is unreadable; refusing to reset cooldown") from exc
 
 
 def save_last_rotation(timestamp):
@@ -45,20 +50,28 @@ LAST_ROTATION = load_last_rotation()
 
 
 def fetch_exit_ip():
-    response = requests.get(
-        "https://checkip.amazonaws.com",
-        proxies={
-            "http": "socks5h://127.0.0.1:9050",
-            "https": "socks5h://127.0.0.1:9050",
-        },
-        timeout=25,
-    )
+    with requests.Session() as session:
+        session.trust_env = False
+        response = session.get(
+            "https://checkip.amazonaws.com",
+            proxies={
+                "http": "socks5h://127.0.0.1:9050",
+                "https": "socks5h://127.0.0.1:9050",
+            },
+            timeout=25,
+        )
     response.raise_for_status()
     value = response.text.strip()
     try:
         return str(ipaddress.ip_address(value))
     except ValueError:
         raise HTTPException(502, "Tor IP verification endpoint returned an invalid IP")
+
+
+def tor_bootstrap_progress(controller):
+    status = controller.get_info("status/bootstrap-phase")
+    match = __import__("re").search(r"PROGRESS=(\\d+)", status)
+    return int(match.group(1)) if match else 0
 
 
 @app.on_event("startup")
@@ -82,17 +95,30 @@ def start_tor():
         stdout=subprocess.DEVNULL,
         stderr=subprocess.STDOUT,
     )
-    deadline = time.time() + 90
+    deadline = time.time() + 240
     while time.time() < deadline:
         if TOR_PROCESS.poll() is not None:
             raise RuntimeError("Tor exited during startup")
         try:
             with Controller.from_port(port=9051) as controller:
                 controller.authenticate(password=PASSWORD)
-                return
+                if tor_bootstrap_progress(controller) >= 100:
+                    return
         except Exception:
-            time.sleep(1)
-    raise RuntimeError("Tor control port did not become ready")
+            pass
+        time.sleep(2)
+    raise RuntimeError("Tor did not reach 100% bootstrap within 240 seconds")
+
+
+@app.on_event("shutdown")
+def stop_tor():
+    process = globals().get("TOR_PROCESS")
+    if process and process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
 
 
 @app.get("/health")
@@ -102,11 +128,15 @@ def health(authorization: str | None = Header(default=None)):
         with Controller.from_port(port=9051) as controller:
             controller.authenticate(password=PASSWORD)
             status = controller.get_info("status/bootstrap-phase")
+            progress = tor_bootstrap_progress(controller)
+        if progress < 100:
+            raise HTTPException(503, "Tor bootstrap is incomplete: " + status[:160])
         return {
             "ok": True,
             "service": "privacy-egress",
             "socks_proxy": "socks5h://tor-worker:9050",
             "tor_bootstrap": status,
+            "bootstrap_progress": progress,
             "rotation_cooldown_seconds": COOLDOWN,
         }
     except Exception as exc:
@@ -155,9 +185,9 @@ def rotate(data: RotateRequest, authorization: str | None = Header(default=None)
             LAST_ROTATION = time.time()
             save_last_rotation(LAST_ROTATION)
 
-            deadline = time.time() + 60
+            deadline = time.time() + 90
             while time.time() < deadline:
-                time.sleep(3)
+                time.sleep(4)
                 try:
                     current_ip = fetch_exit_ip()
                 except Exception:
@@ -176,7 +206,7 @@ def rotate(data: RotateRequest, authorization: str | None = Header(default=None)
             raise HTTPException(
                 504,
                 detail={
-                    "message": "Tor accepted NEWNYM but the public exit IP did not change within 60 seconds; rotation is not reported as successful.",
+                    "message": "Tor accepted NEWNYM but the public exit IP did not change within 90 seconds; rotation is not reported as successful.",
                     "changed": False,
                     "previous_exit_ip": previous_ip,
                     "verified": True,
