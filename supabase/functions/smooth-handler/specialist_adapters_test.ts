@@ -5,8 +5,8 @@ import { specialistSkillsForTask } from "./specialist_skills.ts";
 Deno.test("adapter registry has explicit and honest integration statuses", () => {
   const counts = specialistAdapterCounts();
   assertEquals(counts.total, 49);
-  assertEquals(counts.integrated, 34);
-  assertEquals(counts.reference_only, 15);
+  assertEquals(counts.integrated, 39);
+  assertEquals(counts.reference_only, 10);
 });
 
 Deno.test("video 3D tasks route to Blender and FFmpeg adapters", () => {
@@ -27,7 +27,7 @@ Deno.test("unknown upstream projects remain reference-only", () => {
   const match = specialistAdaptersForTask("Use Decepticon for a security review");
   assertEquals(match[0]?.repository, "BitterSecurity/Decepticon");
   assertEquals(match[0]?.status, "reference_only");
-  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 34);
+  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 39);
 });
 
 Deno.test("Next.js and Astro routes map to isolated website build workflow", () => {
@@ -84,4 +84,17 @@ Deno.test("pinned specialist skills route design, debugging, video and YouTube t
   }
   assert(specialistSkillsForTask("ordinary greeting").length === 0);
   assert(specialistSkillsForTask("Create a UI UX YouTube Shorts video and debug it").length <= 3);
+});
+
+Deno.test("coding agents and Blood Browser route to dedicated workers", () => {
+  const cases: [string, string][] = [
+    ["Use Claude Code to edit this repository", "anthropics/claude-code"],
+    ["Run OpenAI Codex CLI to implement this feature", "openai/codex"],
+    ["Use OpenHands to fix the code", "All-Hands-AI/OpenHands"],
+    ["Use Aider coding agent to refactor the project", "Aider-AI/aider"],
+    ["Use Blood Browser to inspect this public website", "context-dot-dev/blood-browser"]
+  ];
+  for (const [query, repository] of cases) {
+    assert(specialistAdaptersForTask(query).some(x => x.repository === repository && x.status === "integrated"), query);
+  }
 });
