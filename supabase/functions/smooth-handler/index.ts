@@ -1088,7 +1088,13 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    const jobPath=ownerId+"/comfyui/jobs/"+requestId+".json";
    const {data:job,error:jobError}=await db.from("company_artifacts").select("id,name,kind,storage_path").eq("owner_id",ownerId).eq("storage_path",jobPath).eq("kind","comfyui_image_job").maybeSingle();
    if(jobError)throw jobError;
-   if(!job)return json({ok:false,error:"ComfyUI image job was not found in your workspace"},404);
+   if(!job){
+    const {data:existing,error:existingError}=await db.from("company_artifacts").select("storage_path,mime_type,size_bytes").eq("owner_id",ownerId).eq("name","ComfyUI generated image "+requestId).eq("kind","comfyui_image").maybeSingle();
+    if(existingError)throw existingError;
+    if(!existing)return json({ok:false,error:"ComfyUI image job was not found in your workspace"},404);
+    const {data:existingSigned,error:existingSignedError}=await db.storage.from("company-files").createSignedUrl(existing.storage_path,3600);if(existingSignedError)throw existingSignedError;
+    return json({ok:true,status:"done",request_id:requestId,path:existing.storage_path,url:existingSigned.signedUrl,mime_type:existing.mime_type,size_bytes:existing.size_bytes,provider:"ComfyUI open-source inference"});
+   }
    const workerUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
    if(!workerUrl||!workerToken)return json({ok:false,error:"Private ComfyUI worker is not connected"},503);
    let comfyEndpoint:URL;try{comfyEndpoint=new URL(workerUrl);}catch{return json({ok:false,error:"SPECIALIST_WORKER_URL is invalid"},503);}
