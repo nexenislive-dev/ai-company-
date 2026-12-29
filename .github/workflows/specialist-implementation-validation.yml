@@ -112,7 +112,7 @@ jobs:
           assert 'current_ip != previous_ip' in tor_worker
           assert 'rotation-state.json' in compose
           assert 'tor-data:/var/lib/tor' in compose
-          assert 'PROGRESS=(\\\\d+)' in tor_worker
+          assert 'PROGRESS=(\\d+)' in tor_worker
           assert 'progress >= 100' in tor_worker
           assert 'session.trust_env = False' in tor_worker
           assert 'time.time() + 240' in tor_worker
