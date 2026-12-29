@@ -1,4 +1,4 @@
-import os, re, ipaddress, socket, json, base64, threading
+import os, re, ipaddress, socket, json, base64, threading, uuid
 from pathlib import Path
 from typing import Any
 from fastapi import FastAPI, Header, HTTPException
@@ -104,6 +104,46 @@ def youtube_metadata(data: VideoInfoRequest, authorization: str | None = Header(
         with yt_dlp.YoutubeDL({"quiet": True, "skip_download": True, "noplaylist": True}) as ydl: info = ydl.extract_info(data.url, download=False)
         return {"ok": True, "id": info.get("id"), "title": info.get("title"), "description": (info.get("description") or "")[:12000], "duration": info.get("duration"), "channel": info.get("channel"), "channel_url": info.get("channel_url"), "webpage_url": info.get("webpage_url"), "thumbnail": info.get("thumbnail")}
     except Exception as exc: raise HTTPException(502, "YouTube metadata lookup failed: " + str(exc)[:300])
+
+
+class ComfyUploadRequest(OwnerRequest):
+    image_base64: str = Field(min_length=32, max_length=20000000)
+    mime_type: str = Field(pattern="^(image/png|image/jpeg|image/webp)$")
+
+
+@app.post("/comfyui/upload")
+def comfy_upload(data: ComfyUploadRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not COMFY_URL:
+        raise HTTPException(503, "COMFYUI_URL is not configured")
+    try:
+        raw = base64.b64decode(data.image_base64, validate=True)
+    except Exception:
+        raise HTTPException(400, "Invalid base64 image")
+    if not raw or len(raw) > 15_000_000:
+        raise HTTPException(413, "Control image must be 1–15MB")
+    extension = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}[data.mime_type]
+    filename = data.owner_id + "_" + uuid.uuid4().hex + extension
+    try:
+        response = requests.post(
+            COMFY_URL + "/upload/image",
+            data={"type": "input", "overwrite": "false"},
+            files={"image": (filename, raw, data.mime_type)},
+            timeout=60,
+        )
+        response.raise_for_status()
+        result = response.json()
+        stored_name = str(result.get("name") or "")
+        subfolder = str(result.get("subfolder") or "")
+        if not stored_name or "/" in stored_name or "\\" in stored_name or ".." in stored_name:
+            raise HTTPException(502, "ComfyUI returned an invalid input image name")
+        if subfolder.startswith("/") or ".." in subfolder.replace("\\\\", "/").split("/"):
+            raise HTTPException(502, "ComfyUI returned an invalid input subfolder")
+        return {"ok": True, "name": stored_name, "subfolder": subfolder, "type": str(result.get("type") or "input")}
+    except HTTPException:
+        raise
+    except requests.RequestException as exc:
+        raise HTTPException(502, "ComfyUI image upload failed: " + str(exc)[:300])
 
 class ComfyStatusRequest(OwnerRequest):
     prompt_id: str = Field(min_length=8, max_length=128)
