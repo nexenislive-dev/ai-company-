@@ -1,6 +1,6 @@
 # Pipecat realtime voice session worker
 
-This is a real Pipecat SmallWebRTC session service. It uses local Whisper STT and Kokoro ONNX TTS with the OpenRouter-compatible LLM endpoint selected by the Supabase Edge Function. The OpenRouter key is passed only when a session is created, held in worker memory, and never returned to the client.
+This is a real Pipecat SmallWebRTC session service. It uses local Whisper STT and Kokoro ONNX TTS (use `hf_alpha` for Hindi; `af_heart` is US English) with the OpenRouter-compatible LLM endpoint selected by the Supabase Edge Function. The OpenRouter key is passed only when a session is created, held in worker memory, and never returned to the client.
 
 ## API
 
