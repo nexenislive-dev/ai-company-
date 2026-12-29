@@ -11,7 +11,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3.10 python3.10-venv python3-pip git ffmpeg libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 \
     && rm -rf /var/lib/apt/lists/*
 
-RUN git clone --depth 1 https://github.com/Lightricks/LTX-Video.git /opt/LTX-Video \
+ARG LTX_REPO_REF=4b2d053057623ddd4d0a1d3e9cd28890e9ef487f
+RUN git init /opt/LTX-Video \
+    && git -C /opt/LTX-Video remote add origin https://github.com/Lightricks/LTX-Video.git \
+    && git -C /opt/LTX-Video fetch --depth 1 origin "$LTX_REPO_REF" \
+    && git -C /opt/LTX-Video checkout --detach FETCH_HEAD \
     && python3.10 -m pip install --upgrade pip \
     && python3.10 -m pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu124 \
     && python3.10 -m pip install -e "/opt/LTX-Video[inference]"
