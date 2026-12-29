@@ -45,7 +45,7 @@ Deno.test("Blackbird and Tor privacy egress expose owner-authorized execution pa
   assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "reference_only").length, 1);
 });
 
-Deno.test("PentAGI has a standalone installer while IP rotation stays restricted", () => {
+Deno.test("PentAGI remains an isolated standalone deployment and Decepticon is not exposed", () => {
   const pentagi = specialistAdaptersForTask("Deploy PentAGI standalone security platform");
   assert(pentagi.some(x => x.repository === "vxcontrol/pentagi" && x.status === "integrated" && x.invocation.includes("deploy/pentagi/install.sh")));
   assertEquals(specialistAdaptersForTask("Use Decepticon autonomous red team agent")[0]?.status, "reference_only");
