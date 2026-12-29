@@ -9,10 +9,12 @@ The registry currently contains 51 repository references/contracts/policies, not
 | Measure | Count |
 |---|---:|
 | Repository references | 51 |
-| Entries with a concrete app/worker/build execution path | 39 |
+| Concrete app/worker/build execution paths | 39 |
 | Guidance-only skill repositories | 8 |
-| Guarded policy/catalog-only repositories | 3 |
-| Separate installer-only repository | 1 (PentAGI) |
+| Guarded policy/catalog-only repositories | 2 |
+| Isolated installer-only repository | 1 (PentAGI) |
+| Reference-only restricted repository | 1 (Decepticon) |
+| Adapter registry status | 50 integrated, 1 reference-only |
 | TTS engines with inference containers in this repository | 5 (Kokoro-82M, F5-TTS, Coqui XTTS, OpenVoice V2, Chatterbox) |
 | TTS engines still requiring separate inference containers | 0 |
 | Entries requiring separately deployed services or credentials | Multiple; see limitations below |
@@ -29,7 +31,7 @@ The registry currently contains 51 repository references/contracts/policies, not
 ## Repository coverage
 
 - Static source comparison confirms 51 unique upstream repositories in the repository index, adapter registry, runtime registry and import script, with no missing or extra entries between those lists. This confirms routing/reference parity only; it does not mean all upstream projects have been imported, deployed or executed.
-- The import script, routing registry, adapter registry and runtime registry each contain the same 51 unique upstream repositories. This is source-list parity only. GitHub Actions import run `52497756497` is queued after the importer was adjusted to avoid recursively fetching nested upstream submodules and given a longer execution window. No successful `third_party/` submodule-import commit is confirmed yet.
+- The import script, routing registry, adapter registry and runtime registry each contain the same 51 unique upstream repositories. This is source-list parity only. GitHub Actions import run `52583130838` completed successfully; the imported submodule set was committed in `f2c134571e2f7f40d50da7dc5693311554bc5e14`. This confirms the import workflow completed, not that every upstream project is built or deployed as a service.
 
 ## Shared five-provider chat
 
@@ -68,4 +70,12 @@ The registry currently contains 51 repository references/contracts/policies, not
 
 ## Verification status
 
-No test suite was manually run during the implementation phase. The five-agent chat and automatic TTS routing code are source-committed, and `smooth-handler` v82 is deployed to the linked Supabase project. The live chat/provider replies and TTS worker path have not been exercised. A focused `.github/workflows/specialist-implementation-validation.yml` workflow now validates the 51-entry registry parity, Edge Function routing/tests, Python worker syntax, GPU-worker wiring and deployment YAML without building the APK or running Blender. A GitHub commit proves that source files were changed, not that external workers are live or that every integration works end to end. The 51-repository import workflow is queued; no completed submodule-import commit is confirmed yet. The focused specialist validation workflow has been queued; no pass/fail result is available yet. The Expo app has not been built after adding the WebRTC native module.
+- GitHub Actions run `52594872628` on commit `5040a1193e80d20207b54e60c76929c10a7202ff`: `registry-and-edge` and `worker-source` jobs both completed successfully.
+- Edge Function verification: Deno type-check passed; specialist adapter tests passed (12); specialist runtime tests passed (2); security catalog tests passed (3). Total: 17 Deno tests, 0 failures.
+- Worker verification: Python source compilation and shell syntax checks passed; 8 CPU-safe HPC worker contract tests passed; Compose/workflow YAML validation and GPU-plane isolation assertions passed.
+- Registry parity verification: 51 unique repository entries match across importer, routing, adapter and runtime registries; adapter status is 50 integrated and 1 reference-only.
+- Worker image publishing in run `52594872628` is not complete: at the last inspected status, 5 of 15 image jobs had passed, 1 was running and 9 were queued. No image-job failure was reported at that snapshot. Do not describe the image matrix as fully passed until all 15 jobs complete successfully.
+- The CPU-safe HPC tests use mocked CUDA availability and deliberately do not prove NVIDIA driver compatibility, real model loading, VRAM fit or generated media. Actual GPU inference remains unverified.
+- The Expo app has not been built after adding the WebRTC native module in this validation run. APK/EAS build and emulator verification are separate outstanding checks.
+- Live five-provider chat replies, Pipecat public WebRTC reachability, neural TTS end-to-end synthesis, specialist service deployment and external API integrations have not been proven by these source/contract tests. Each still requires its service credentials and deployment/runtime checks.
+- A successful source commit or CI contract test proves only the checked code paths; it does not prove every external service is deployed or operational.
