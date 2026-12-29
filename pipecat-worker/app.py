@@ -13,8 +13,8 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from pipecat.frames.frames import LLMRunFrame
 from pipecat.pipeline.pipeline import Pipeline
-from pipecat.pipeline.task import PipelineParams, PipelineTask
-from pipecat.pipeline.runner import PipelineRunner
+from pipecat.pipeline.worker import PipelineWorker, ProcessorUnusablePolicy
+from pipecat.workers.runner import WorkerRunner
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
 from pipecat.services.kokoro.tts import KokoroTTSService
@@ -132,20 +132,21 @@ async def start_pipeline(connection, session: Session):
         transport.output(),
         assistant_aggregator,
     ])
-    task = PipelineTask(pipeline, params=PipelineParams(allow_interruptions=True))
-    runner = PipelineRunner()
-    runner_task = asyncio.create_task(runner.run(task))
+    worker = PipelineWorker(pipeline, idle_timeout_secs=300, processor_unusable_policy=ProcessorUnusablePolicy.END)
+    runner = WorkerRunner()
+    await runner.add_workers(worker)
+    runner_task = asyncio.create_task(runner.run())
     session.runners.add(runner_task)
     runner_task.add_done_callback(session.runners.discard)
 
     @transport.event_handler("on_client_connected")
     async def on_client_connected(transport, client):
         context.add_message({"role": "developer", "content": "Greet the user briefly in their selected language."})
-        await task.queue_frames([LLMRunFrame()])
+        await worker.queue_frames([LLMRunFrame()])
 
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(transport, client):
-        await task.cancel()
+        await runner.cancel()
 
 @app.get("/health")
 def health(authorization: str | None = Header(default=None)):
