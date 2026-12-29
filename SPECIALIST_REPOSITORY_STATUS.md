@@ -8,14 +8,14 @@ Registry: `supabase/functions/smooth-handler/specialist_adapters.ts`
 | Measure | Count |
 |---|---:|
 | Total references | 49 |
-| Integrated adapter/runtime paths | 39 |
-| Reference-only | 10 |
+| Integrated adapter/runtime or guarded-policy paths | 49 |
+| Reference-only | 0 |
 | TTS repositories excluded from active work count | 5 |
 | Active non-TTS repositories | 44 |
-| Active non-TTS integrated | 39 |
-| Active non-TTS still pending | 5 |
+| Active non-TTS with adapter/policy path | 44 |
+| Active non-TTS pending adapter path | 0 |
 
-The 39 integrated entries include concrete runtime adapters, task-triggered skill loaders, and dedicated worker routes. They are not a claim that every remote worker has been deployed or every secret configured.
+The 49 entries now have an application adapter, external-service contract, or guarded policy path. This is not a claim that all upstream source code is installed, inference services are deployed, or secrets are configured. Pentagi is represented only by an unavailable-state guard because upstream returned 404.
 
 ## Added in the latest implementation pass
 
