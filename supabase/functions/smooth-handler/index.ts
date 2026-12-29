@@ -891,6 +891,20 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
     if(!response.ok||result.ok!==true)return json({ok:false,error:String(result.detail??result.error??("Semgrep worker HTTP "+response.status)).slice(0,1200),operation},response.status>=400&&response.status<500?response.status:502);
     return json({ok:true,operation,result});
    }
+   if(operation==="comfyui.result"){
+    const response=await fetch(workerUrl+"/comfyui/result",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({...payload,owner_id:ownerId}),signal:AbortSignal.timeout(90000)});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||result.ok!==true||typeof result.image_base64!=="string")return json({ok:false,error:String(result.detail??result.error??("ComfyUI result HTTP "+response.status)).slice(0,500)},502);
+    const mimeType=String(result.mime_type??"");
+    const extension=mimeType==="image/png"?"png":mimeType==="image/jpeg"?"jpg":mimeType==="image/webp"?"webp":"";
+    if(!extension)return json({ok:false,error:"ComfyUI returned an unsupported image type"},502);
+    const bytes=Uint8Array.from(atob(result.image_base64),(ch)=>ch.charCodeAt(0));
+    if(!bytes.length||bytes.length>15000000)return json({ok:false,error:"ComfyUI image output exceeds storage limit"},502);
+    const path=ownerId+"/comfyui/"+crypto.randomUUID()+"."+extension;
+    const {error:uploadError}=await db.storage.from("company-files").upload(path,bytes,{contentType:mimeType,upsert:false});if(uploadError)throw uploadError;
+    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(path,3600);if(signedError)throw signedError;
+    return json({ok:true,path,url:signed.signedUrl,mime_type:mimeType,size_bytes:bytes.length,filename:result.filename});
+   }
    const routes:Record<string,string>={"youtube.transcript":"/youtube/transcript","youtube.metadata":"/youtube/metadata","youtube.upload":"/youtube/upload","comfyui.queue":"/comfyui/queue","comfyui.status":"/comfyui/status","memory.add":"/memory/add","memory.search":"/memory/search","reddit.search":"/reddit/search","maps.geocode":"/maps/geocode","telegram.send":"/telegram/send","blood-browser.html":"/blood-browser/html","security.catalog":"/security/catalog"};
    const route=routes[operation];if(!route)return json({ok:false,error:"Unsupported specialist operation"},400);
    const response=await fetch(workerUrl+route,{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({...payload,owner_id:ownerId}),signal:AbortSignal.timeout(180000)});
