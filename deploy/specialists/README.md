@@ -1,6 +1,6 @@
 # AI Company specialist workers
 
-This Compose stack builds and runs the three HTTP workers that have concrete application runtimes in this repository:
+This Compose stack builds and runs the private specialist, voice, realtime, browser and coding-agent services implemented in this repository:
 
 - `specialist-worker`: YouTube transcript/metadata/upload, ComfyUI queue bridge, Mem0, Reddit, Maps, Telegram, Blood Browser bridge and guarded security catalog.
 - `blood-browser`: private upstream Blood Browser HTTP service; reachable only on the internal Compose network.
@@ -18,7 +18,7 @@ This Compose stack builds and runs the three HTTP workers that have concrete app
 1. Copy `.env.example` to `.env` and fill the required tokens.
 2. Set `GITHUB_TOKEN` to a fine-grained token with access only to the repositories the coding agents may edit. Do not use a broad personal token.
 3. Set `AI_AGENT_ALLOWED_REPOS` to exact `owner/repo` values.
-4. Start the CPU-capable stack with `docker compose up -d --build`. To also start F5-TTS on an NVIDIA host, use `docker compose --profile gpu up -d --build`.
+4. Start the CPU-capable stack with `docker compose up -d --build`. To start the optional F5-TTS, Coqui XTTS, Chatterbox and OpenVoice GPU services on an NVIDIA host, use `docker compose --profile gpu up -d --build`.
 5. Put the private worker URLs and matching bearer tokens into Supabase Edge Function secrets:
    - `SPECIALIST_WORKER_URL`, `SPECIALIST_WORKER_TOKEN`
    - `VOICE_WORKER_URL`, `VOICE_WORKER_TOKEN`
@@ -33,6 +33,6 @@ Optional integrations fail closed until their credentials are set. Configure the
 
 ## Important boundaries
 
-- This stack includes a CPU-capable Kokoro-82M inference container and optional F5-TTS and Coqui XTTS GPU profiles. It does not deploy GPU services such as ComfyUI; or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
+- This stack includes a CPU-capable Kokoro-82M inference container and optional F5-TTS and Coqui XTTS GPU profiles. It does not deploy ComfyUI or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
 - PentAGI remains a separate, owner-controlled deployment; see `deploy/pentagi/README.md`.
 - No tests or deployment are run by this file addition. A successful image build/start is still required before the services can be called working in production.
