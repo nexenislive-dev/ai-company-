@@ -3,9 +3,9 @@ import { SPECIALIST_ADAPTERS, specialistAdaptersForTask, specialistAdapterCounts
 
 Deno.test("adapter registry has explicit and honest integration statuses", () => {
   const counts = specialistAdapterCounts();
-  assertEquals(counts.total, 43);
-  assertEquals(counts.integrated, 5);
-  assertEquals(counts.reference_only, 38);
+  assertEquals(counts.total, 49);
+  assertEquals(counts.integrated, 7);
+  assertEquals(counts.reference_only, 42);
 });
 
 Deno.test("video 3D tasks route to Blender and FFmpeg adapters", () => {
@@ -26,5 +26,5 @@ Deno.test("unknown upstream projects remain reference-only", () => {
   const match = specialistAdaptersForTask("Use Remotion for React video");
   assertEquals(match[0]?.repository, "remotion-dev/remotion");
   assertEquals(match[0]?.status, "reference_only");
-  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 5);
+  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 7);
 });
