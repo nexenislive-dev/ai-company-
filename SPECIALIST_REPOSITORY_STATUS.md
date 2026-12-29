@@ -41,6 +41,17 @@ The `task.run` path invokes the selected agent when the user explicitly names Cl
 
 Blood Browser is pre-alpha and its TLS implementation is unaudited. Keep it private, use a bearer token, and do not send sensitive authenticated sessions.
 
+## Remaining repository adapters added (guarded / secret-gated)
+
+- Kokoro, F5-TTS, Coqui TTS, OpenVoice and Chatterbox now have an engine selector contract in `voice-worker/engine_router.py`. The model engines are **not bundled**: each requires its own private HTTPS inference endpoint and token. `voice-worker/app.py` routes `engine` requests to those endpoints; Edge TTS remains the default.
+- Pipecat has an explicit realtime session deployment contract in `voice-worker/PIPECAT_INTEGRATION.md`; it still requires a separately deployed Pipecat/WebRTC service and TURN/audio transport.
+- Decepticon, Pentagi, IP Changer and Blackbird have a fail-closed security catalog at `specialist-worker/guarded_security.py` and `/security/catalog`. Offensive execution, IP evasion and bulk username enumeration remain disabled. Blackbird catalog access requires owner authorization.
+- Pentagi remains unavailable upstream (previous GitHub lookup returned 404); only its unavailable-state guard is integrated, not Pentagi itself.
+
+## Still not integrated: none of the above upstream model/runtime services are bundled or deployed. The guarded adapters are code paths, not proof of live service availability.
+
+## Historical pending list (now represented by guarded adapters)
+
 ## Still not integrated: 5 active non-TTS references
 
 | Repository | Reason |
@@ -50,30 +61,3 @@ Blood Browser is pre-alpha and its TLS implementation is unaudited. Keep it priv
 | `gr33n37/gr33n37-ip-changer` | Network identity switching/evasion capability is not enabled. |
 | `antoniaci/blackbird` | Broad username OSINT is privacy-sensitive; no target-authorization model exists in this app. |
 | `pipecat-ai/pipecat` | Deferred voice-session orchestration. The owner previously asked to stop voice-specific expansion; current one-shot voice worker remains separate. |
-
-## Five TTS repositories excluded from active work count
-
-- `hexgrad/Kokoro-82M`
-- `SWivid/F5-TTS`
-- `coqui-ai/TTS`
-- `myshell-ai/OpenVoice`
-- `resemble-ai/chatterbox`
-
-## Deployment configuration still required
-
-Coding-agent worker:
-- `CODING_AGENT_WORKER_URL`
-- `CODING_AGENT_WORKER_TOKEN`
-- `CODING_AGENT_TOKEN`
-- `GITHUB_TOKEN` (fine-grained, repository-scoped)
-- `AI_AGENT_ALLOWED_REPOS` (exact repository names)
-
-Specialist worker:
-- `SPECIALIST_WORKER_URL`
-- `SPECIALIST_WORKER_TOKEN`
-- `BLOOD_BROWSER_URL`
-- `BLOOD_BROWSER_TOKEN`
-
-AI provider keys are forwarded from Supabase for one request and are not persisted by the coding-agent worker. The coding-agent worker must be deployed as a dedicated non-root container with CPU, memory, PID and outbound-network limits. Its GitHub token must have access only to the allowlisted repository. `.github/workflows/publish-specialist-worker-images.yml` publishes the coding-agent, specialist and Blood Browser images to GHCR on relevant source changes. Image names are `ghcr.io/nexenislive-dev/ai-company-coding-agent-worker:latest`, `ghcr.io/nexenislive-dev/ai-company-specialist-worker:latest`, and `ghcr.io/nexenislive-dev/ai-company-blood-browser-worker:latest`.
-
-No test or APK build was intentionally started as part of this implementation pass. GitHub Actions may still run automatically on pushes according to repository workflow triggers.
