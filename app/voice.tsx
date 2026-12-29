@@ -153,9 +153,9 @@ export default function Voice({inline=false,onClose}:{inline?:boolean;onClose?:(
    const permission=await AudioManager.requestRecordingPermissions();if(permission!=='Granted')throw new Error('Microphone permission is required for Pipecat voice.');
    AudioManager.setSystemOptions({ios:{category:'playAndRecord',mode:'voiceChat',options:['defaultToSpeaker']},android:{mode:'inCommunication',communicationDevice:'speaker'}});
    await AudioManager.setAudioSessionActivity(true);
-   const created:any=await runCompanyAction('specialist.call',{operation:'voice.session',payload:{language:'hi',voice:'af_heart'}});
+   const created:any=await runCompanyAction('specialist.call',{operation:'voice.session',payload:{language:'hi',voice:'hf_alpha'}});
    const session=created?.session;if(!created?.ok||!session?.session_id||!session?.session_token||!session?.signaling_url||!session?.ice_url)throw new Error(created?.error??'Pipecat session service is not configured or returned an incomplete session.');
-   const closeUrl=String(session.signaling_url).replace(/\\/offer\\/?$/,'');
+   const closeUrl=String(session.signaling_url).replace(/\/offer\/?$/,'');
    pipecatSession.current={...session,close_url:closeUrl};
    const stream=await mediaDevices.getUserMedia({audio:true,video:false});localStream.current=stream;
    const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});peer.current=pc;
