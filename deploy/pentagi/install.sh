@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PENTAGI_DIR="${PENTAGI_DIR:-$HOME/pentagi}"
-PENTAGI_REPO="${PENTAGI_REPO:-https://github.com/vxcontrol/pentagi.git}"
+PENTAGI_REPO="${PENTAGI_REPO:-https://github.com/vxcontrol/pentagi.git}"\nPENTAGI_REPO_REF="${PENTAGI_REPO_REF:-bfe9bf15a5748c71d265cad6c1ef8eab293ce98b}"
 PENTAGI_LLM_PROVIDER="${PENTAGI_LLM_PROVIDER:-anthropic}"
 PENTAGI_LLM_API_KEY="${PENTAGI_LLM_API_KEY:-}"
 
@@ -25,9 +25,9 @@ if [ -e "$PENTAGI_DIR" ] && [ ! -d "$PENTAGI_DIR/.git" ]; then
   exit 1
 fi
 if [ ! -d "$PENTAGI_DIR/.git" ]; then
-  git clone --depth 1 "$PENTAGI_REPO" "$PENTAGI_DIR"
+  git init "$PENTAGI_DIR"\n  git -C "$PENTAGI_DIR" remote add origin "$PENTAGI_REPO"\n  git -C "$PENTAGI_DIR" fetch --depth 1 origin "$PENTAGI_REPO_REF"\n  git -C "$PENTAGI_DIR" checkout --detach FETCH_HEAD
 else
-  git -C "$PENTAGI_DIR" pull --ff-only
+  git -C "$PENTAGI_DIR" fetch --depth 1 origin "$PENTAGI_REPO_REF"\n  git -C "$PENTAGI_DIR" checkout --detach FETCH_HEAD
 fi
 cd "$PENTAGI_DIR"
 [ -f .env ] || cp .env.example .env
