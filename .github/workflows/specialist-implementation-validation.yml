@@ -94,7 +94,10 @@ jobs:
           assert 'media.framepack.generate' in edge and 'media.framepack.status' in edge
           assert 'media.controlnet.generate' in edge and '/comfyui/upload' in specialist
           assert 'security.decepticon.assess' in edge and '/security/decepticon/assess' in specialist
-          assert 'security.blackbird.self_audit' in edge and '/security/blackbird/self-audit' in specialist
+          assert 'blackbird.self_audit' in edge and '/blackbird/self-audit' in specialist
+          assert 'ip.rotation.rotate' in edge and '/ip-rotation/rotate' in specialist
+          assert 'Signal.NEWNYM' in Path('ip-rotation-worker/app.py').read_text()
+          assert '471ef970b4cd45378de1270c1b2b06687aa158b7' in Path('blackbird-worker/Dockerfile').read_text()
           assert 'LTX_WORKER_TOKEN' in ltx
           print('FramePack, ControlNet and LTX worker wiring validated.')
           PY
