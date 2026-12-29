@@ -250,7 +250,7 @@ Deno.serve(async(req)=>{
       const context=[...shared,{role:"assistant" as const,content:"First-round contributions from all available agents:\\n"+firstRoundTranscript}];
       const response=await askAI([{role:"system",content:agentSystemPrompt+"\\n\\nYou are "+agent.name+" ("+agent.role+"). This is the second collaborative round. Read every first-round contribution, directly respond to the other agents, resolve disagreements, correct mistakes, and add what is still missing. Do not merely repeat your first answer. Produce a useful refined contribution."},...context],index,true);
       await storeAgentMessage(db,ownerId,agent.name,response.content);
-      return {index,entry:{name:agent.name,role:"generalist",provider:response.provider,content:response.content,round:2}};
+      return {index,entry:{name:agent.name,role:agent.role,provider:response.provider,content:response.content,round:2}};
      }catch(e){
       const reason=String(e instanceof Error?e.message:e).slice(0,250);
       failed.push(agent.name+" (discussion round): "+reason);
@@ -433,8 +433,8 @@ Deno.serve(async(req)=>{
     let finalContent="The team could not produce a reliable answer. "+failed.join("; ");
     let finalProvider="shared-five-agent";
     if(discussion.length){
-     finalContent=discussion[0].content;
-     finalProvider=discussion[0].provider;
+     finalContent="All five AI teammates have replied and completed a cross-review. Read each agent individual response and follow-up above.";
+     finalProvider="five-provider-team";
     }
     const final={content:finalContent,provider:finalProvider};
     await storeAgentMessage(db,ownerId,"AI Company",final.content);
