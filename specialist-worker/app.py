@@ -1,4 +1,5 @@
-import os, re, ipaddress, socket, json, base64
+import os, re, ipaddress, socket, json, base64, threading
+from pathlib import Path
 from typing import Any
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -20,6 +21,31 @@ YOUTUBE_REFRESH_TOKEN = os.getenv("YOUTUBE_REFRESH_TOKEN", "")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 BLOOD_BROWSER_URL = os.getenv("BLOOD_BROWSER_URL", "").rstrip("/")
 BLOOD_BROWSER_TOKEN = os.getenv("BLOOD_BROWSER_TOKEN", "")
+COMFY_JOB_STORE = Path(os.getenv("COMFY_JOB_STORE_PATH", "/data/comfy-jobs.json"))
+COMFY_JOB_LOCK = threading.Lock()
+
+def load_comfy_jobs():
+    try:
+        value = json.loads(COMFY_JOB_STORE.read_text())
+        return value if isinstance(value, dict) else {}
+    except Exception:
+        return {}
+
+COMFY_JOBS = load_comfy_jobs()
+
+def remember_comfy_job(prompt_id: str, owner_id: str):
+    with COMFY_JOB_LOCK:
+        COMFY_JOBS[prompt_id] = owner_id
+        COMFY_JOB_STORE.parent.mkdir(parents=True, exist_ok=True)
+        temp = COMFY_JOB_STORE.with_suffix(".tmp")
+        temp.write_text(json.dumps(COMFY_JOBS))
+        temp.replace(COMFY_JOB_STORE)
+
+def authorize_comfy_job(prompt_id: str, owner_id: str):
+    with COMFY_JOB_LOCK:
+        if COMFY_JOBS.get(prompt_id) != owner_id:
+            raise HTTPException(404, "ComfyUI job was not found in this owner's workspace")
+
 
 def auth(authorization: str | None):
     if not TOKEN or authorization != "Bearer " + TOKEN:
@@ -85,6 +111,7 @@ def comfy_status(data: ComfyStatusRequest, authorization: str | None = Header(de
     auth(authorization)
     if not COMFY_URL: raise HTTPException(503, "COMFYUI_URL is not configured")
     if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", data.prompt_id): raise HTTPException(400, "Invalid ComfyUI prompt id")
+    authorize_comfy_job(data.prompt_id, data.owner_id)
     try:
         response = requests.get(COMFY_URL + "/history/" + data.prompt_id, timeout=30)
         response.raise_for_status()
@@ -98,6 +125,7 @@ def comfy_status(data: ComfyStatusRequest, authorization: str | None = Header(de
         raise HTTPException(502, "ComfyUI status request failed: " + str(exc)[:300])
 
 class ComfyResultRequest(OwnerRequest):
+    prompt_id: str = Field(min_length=8, max_length=128)
     filename: str = Field(min_length=1, max_length=255)
     subfolder: str = Field(default="", max_length=255)
     file_type: str = Field(default="output", pattern="^(output|input|temp)$")
@@ -106,6 +134,7 @@ class ComfyResultRequest(OwnerRequest):
 def comfy_result(data: ComfyResultRequest, authorization: str | None = Header(default=None)):
     auth(authorization)
     if not COMFY_URL: raise HTTPException(503, "COMFYUI_URL is not configured")
+    authorize_comfy_job(data.prompt_id, data.owner_id)
     if "/" in data.filename or "\\" in data.filename or data.filename in {".", ".."}: raise HTTPException(400, "Invalid ComfyUI output filename")
     normalized_subfolder = data.subfolder.replace("\\", "/")
     if normalized_subfolder.startswith("/") or ":" in normalized_subfolder or any(part in {".", ".."} for part in normalized_subfolder.split("/")): raise HTTPException(400, "Invalid ComfyUI output subfolder")
@@ -137,7 +166,10 @@ def comfy_queue(data: ComfyRequest, authorization: str | None = Header(default=N
     if len(json.dumps(data.workflow, separators=(",", ":"))) > 2_000_000: raise HTTPException(413, "ComfyUI workflow exceeds 2MB")
     try:
         r = requests.post(COMFY_URL + "/prompt", json={"prompt": data.workflow, "client_id": data.prompt_id or data.owner_id}, timeout=30); r.raise_for_status()
-        return {"ok": True, "result": r.json()}
+        result = r.json()
+        prompt_id = str(result.get("prompt_id", ""))
+        if prompt_id: remember_comfy_job(prompt_id, data.owner_id)
+        return {"ok": True, "result": result}
     except Exception as exc: raise HTTPException(502, "ComfyUI request failed: " + str(exc)[:300])
 
 @app.post("/memory/add")
