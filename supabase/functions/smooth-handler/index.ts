@@ -802,7 +802,7 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"SPECIALIST_WORKER_URL is invalid"},503);}
    if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"Specialist worker URL must use HTTPS"},503);
    const operation=String(body.operation??"");
-   const routes:Record<string,string>={"youtube.transcript":"/youtube/transcript","youtube.metadata":"/youtube/metadata","comfyui.queue":"/comfyui/queue","memory.add":"/memory/add","memory.search":"/memory/search","reddit.search":"/reddit/search","maps.geocode":"/maps/geocode","telegram.send":"/telegram/send"};
+   const routes:Record<string,string>={"youtube.transcript":"/youtube/transcript","youtube.metadata":"/youtube/metadata","youtube.upload":"/youtube/upload","comfyui.queue":"/comfyui/queue","memory.add":"/memory/add","memory.search":"/memory/search","reddit.search":"/reddit/search","maps.geocode":"/maps/geocode","telegram.send":"/telegram/send"};
    const route=routes[operation];if(!route)return json({ok:false,error:"Unsupported specialist operation"},400);
    const payload=body.payload&&typeof body.payload==="object"&&!Array.isArray(body.payload)?body.payload:{};
    const response=await fetch(workerUrl+route,{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({...payload,owner_id:ownerId}),signal:AbortSignal.timeout(180000)});
