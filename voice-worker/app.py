@@ -17,8 +17,8 @@ whisper_model = None
 class SynthesisRequest(BaseModel):
     text: str = Field(min_length=1, max_length=5000)
     voice: str = Field(default="en-US-AriaNeural", max_length=100)
-    rate: str = Field(default="+0%", pattern=r"^[+-]\\d{1,3}%$")
-    volume: str = Field(default="+0%", pattern=r"^[+-]\\d{1,3}%$")
+    rate: str = Field(default="+0%", pattern=r"^[+-]\d{1,3}%$")
+    volume: str = Field(default="+0%", pattern=r"^[+-]\d{1,3}%$")
 
 class TranscriptionRequest(BaseModel):
     audio_base64: str = Field(min_length=16, max_length=25_000_000)
