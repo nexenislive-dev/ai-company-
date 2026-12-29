@@ -7,6 +7,7 @@ This Compose stack builds and runs the three HTTP workers that have concrete app
 - `kokoro-engine`: real Kokoro-82M inference service on the private Compose network; first use downloads the Apache-licensed weights.
 - `f5-tts-engine` (optional `gpu` profile): isolated CUDA inference with user-authorized reference audio. Common pretrained weights are non-commercial licensed.
 - `coqui-engine` (optional `gpu` profile): Coqui XTTS multilingual synthesis with user-authorized reference audio.
+- `pipecat-worker`: authenticated realtime WebRTC voice sessions using local Whisper STT, Kokoro ONNX TTS and the existing OpenRouter key.
 - `coding-agent-worker`: Claude Code, Codex, OpenHands and Aider in an isolated worker container. GitHub writes are limited to the exact `AI_AGENT_ALLOWED_REPOS` allowlist and pushed to new branches.
 
 ## Start
@@ -19,8 +20,9 @@ This Compose stack builds and runs the three HTTP workers that have concrete app
    - `SPECIALIST_WORKER_URL`, `SPECIALIST_WORKER_TOKEN`
    - `VOICE_WORKER_URL`, `VOICE_WORKER_TOKEN`
    - `CODING_AGENT_WORKER_URL`, `CODING_AGENT_WORKER_TOKEN`
+   - `PIPECAT_SESSION_URL`, `PIPECAT_SESSION_TOKEN`
 
-The ports bind to loopback by default. If Supabase Edge Functions run on a separate host, expose them only through a private network/VPN or an authenticated HTTPS reverse proxy; do not publish these worker ports directly to the public internet.
+The ports bind to loopback by default. For Pipecat, set `PIPECAT_PUBLIC_URL` to the HTTPS reverse-proxy URL and configure `PIPECAT_ICE_SERVERS_JSON` with TURN credentials for restrictive NATs. If Supabase Edge Functions run on a separate host, expose them only through a private network/VPN or an authenticated HTTPS reverse proxy; do not publish these worker ports directly to the public internet.
 
 ## Capability-specific credentials
 
@@ -28,6 +30,6 @@ Optional integrations fail closed until their credentials are set. Configure the
 
 ## Important boundaries
 
-- This stack includes a CPU-capable Kokoro-82M inference container and optional F5-TTS and Coqui XTTS GPU profiles. It does not deploy GPU services such as ComfyUI, OpenVoice, or Chatterbox; Pipecat/WebRTC/TURN; Blood Browser itself; or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
+- This stack includes a CPU-capable Kokoro-82M inference container and optional F5-TTS and Coqui XTTS GPU profiles. It does not deploy GPU services such as ComfyUI, OpenVoice, or Chatterbox; Blood Browser itself; or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
 - PentAGI remains a separate, owner-controlled deployment; see `deploy/pentagi/README.md`.
 - No tests or deployment are run by this file addition. A successful image build/start is still required before the services can be called working in production.
