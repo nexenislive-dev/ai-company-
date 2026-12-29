@@ -1,11 +1,12 @@
 import { assertEquals, assert } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { SPECIALIST_ADAPTERS, specialistAdaptersForTask, specialistAdapterCounts } from "./specialist_adapters.ts";
+import { specialistSkillsForTask } from "./specialist_skills.ts";
 
 Deno.test("adapter registry has explicit and honest integration statuses", () => {
   const counts = specialistAdapterCounts();
   assertEquals(counts.total, 49);
-  assertEquals(counts.integrated, 26);
-  assertEquals(counts.reference_only, 23);
+  assertEquals(counts.integrated, 34);
+  assertEquals(counts.reference_only, 15);
 });
 
 Deno.test("video 3D tasks route to Blender and FFmpeg adapters", () => {
@@ -26,7 +27,7 @@ Deno.test("unknown upstream projects remain reference-only", () => {
   const match = specialistAdaptersForTask("Use Hyperframes for HTML video");
   assertEquals(match[0]?.repository, "heygen-com/hyperframes");
   assertEquals(match[0]?.status, "reference_only");
-  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 26);
+  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 34);
 });
 
 Deno.test("Next.js and Astro routes map to isolated website build workflow", () => {
@@ -65,4 +66,22 @@ Deno.test("specialist worker adapters expose concrete YouTube, ComfyUI, Mem0, Re
   for (const [query, repository] of cases) {
     assert(specialistAdaptersForTask(query).some(x => x.repository === repository && x.status === "integrated"), query);
   }
+});
+
+Deno.test("pinned specialist skills route design, debugging, video and YouTube tasks", () => {
+  const cases: [string, string][] = [
+    ["Design a UI UX system for an Android app", "nextlevelbuilder/ui-ux-pro-max-skill"],
+    ["Debug this TypeScript build failure", "obra/superpowers"],
+    ["Create YouTube Shorts scripts", "Anil-matcha/AI-Youtube-Shorts-Generator"],
+    ["Create animated text video with Hyperframes", "heygen-com/hyperframes"],
+    ["Build a responsive frontend", "anthropics/skills"],
+    ["Review coding standards and refactor", "affaan-m/ECC"],
+    ["Research the web with Agent Reach", "Panniantong/Agent-Reach"],
+    ["Automate YouTube channel research", "AgriciDaniel/claude-youtube"]
+  ];
+  for (const [query, repository] of cases) {
+    assert(specialistSkillsForTask(query).some(skill => skill.repository === repository), query);
+  }
+  assert(specialistSkillsForTask("ordinary greeting").length === 0);
+  assert(specialistSkillsForTask("Create a UI UX YouTube Shorts video and debug it").length <= 3);
 });
