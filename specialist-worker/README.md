@@ -5,7 +5,7 @@ Private, token-authenticated worker for deterministic specialist APIs.
 ## Capabilities
 - YouTube public transcript retrieval and metadata lookup (metadata only).
 - YouTube Data API MP4 publishing from signed Supabase Storage URLs.
-- ComfyUI workflow queueing through a separately deployed ComfyUI GPU server.
+- ComfyUI workflow queueing and prompt-status polling through a separately deployed ComfyUI GPU server.
 - Mem0 Cloud memory add/search.
 - Reddit public search via PRAW OAuth.
 - Google Maps geocoding via the official Python client.
