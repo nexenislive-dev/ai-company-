@@ -2,7 +2,8 @@
 
 This Compose stack builds and runs the private specialist, voice, realtime, browser and coding-agent services implemented in this repository:
 
-- `specialist-worker`: YouTube transcript/metadata/upload, ComfyUI queue bridge, Mem0, Reddit, Maps, Telegram, Blood Browser bridge and guarded security catalog.
+- `specialist-worker`: YouTube transcript/metadata/upload, ComfyUI queue/status bridge, Mem0, Reddit, Maps, Telegram, Blood Browser bridge and guarded security catalog.
+- `comfyui` (optional `gpu` profile): pinned upstream ComfyUI backend on the private Docker network with persistent model and output volumes.
 - `blood-browser`: private upstream Blood Browser HTTP service; reachable only on the internal Compose network.
 - `voice-worker`: Edge TTS and faster-whisper transcription.
 - `kokoro-engine`: real Kokoro-82M inference service on the private Compose network; first use downloads the Apache-licensed weights.
@@ -18,7 +19,7 @@ This Compose stack builds and runs the private specialist, voice, realtime, brow
 1. Copy `.env.example` to `.env` and fill the required tokens.
 2. Set `GITHUB_TOKEN` to a fine-grained token with access only to the repositories the coding agents may edit. Do not use a broad personal token.
 3. Set `AI_AGENT_ALLOWED_REPOS` to exact `owner/repo` values.
-4. Start the CPU-capable stack with `docker compose up -d --build`. To start the optional F5-TTS, Coqui XTTS, Chatterbox and OpenVoice GPU services on an NVIDIA host, use `docker compose --profile gpu up -d --build`.
+4. Start the CPU-capable stack with `docker compose up -d --build`. To start the optional ComfyUI, F5-TTS, Coqui XTTS, Chatterbox and OpenVoice GPU services on an NVIDIA host, use `docker compose --profile gpu up -d --build`.
 5. Put the private worker URLs and matching bearer tokens into Supabase Edge Function secrets:
    - `SPECIALIST_WORKER_URL`, `SPECIALIST_WORKER_TOKEN`
    - `VOICE_WORKER_URL`, `VOICE_WORKER_TOKEN`
@@ -29,10 +30,10 @@ The ports bind to loopback by default. For Pipecat, set `PIPECAT_PUBLIC_URL` to 
 
 ## Capability-specific credentials
 
-Optional integrations fail closed until their credentials are set. Configure the relevant values from `.env.example` only when that capability is needed. The five AI provider keys used by the main application are not duplicated here; the Edge Function selects those from the existing Supabase provider configuration and passes the selected key only to the coding-agent worker or an authenticated Pipecat session for the duration of that operation. Kokoro uses `KOKORO_ENGINE_TOKEN` only for worker-to-worker authentication.
+Optional integrations fail closed until their credentials are set. Configure the relevant values from `.env.example` only when that capability is needed. The five AI provider keys used by the main application are not duplicated here; the Edge Function selects those from the existing Supabase provider configuration and passes the selected key only to the coding-agent worker or an authenticated Pipecat session for the duration of that operation. Kokoro uses `KOKORO_ENGINE_TOKEN` only for worker-to-worker authentication. ComfyUI is private-only and starts with an empty model volume; install model files and custom nodes before submitting workflows.
 
 ## Important boundaries
 
-- This stack includes a CPU-capable Kokoro-82M inference container and optional F5-TTS and Coqui XTTS GPU profiles. It does not deploy ComfyUI or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
+- This stack includes a CPU-capable Kokoro-82M inference container and optional F5-TTS and Coqui XTTS GPU profiles. It does not deploy PentAGI. Those are separate runtimes with distinct hardware/security requirements.
 - PentAGI remains a separate, owner-controlled deployment; see `deploy/pentagi/README.md`.
 - No tests or deployment are run by this file addition. A successful image build/start is still required before the services can be called working in production.
