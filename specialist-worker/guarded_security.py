@@ -20,17 +20,10 @@ SAFE_CATALOG = {
         "allowed": ["document current network configuration"],
         "denied": ["IP rotation", "identity evasion", "ban bypass"],
     },
-    "blackbird": {
-        "status": "consent_required",
-        "allowed": ["review identifiers supplied by the account owner"],
-        "denied": ["bulk username enumeration", "third-party profiling"],
-    },
 }
 
 def get_security_catalog(repository: str, owner_authorized: bool = False):
     item = SAFE_CATALOG.get(repository)
     if item is None:
         raise HTTPException(404, "Unknown guarded repository")
-    if repository == "blackbird" and not owner_authorized:
-        raise HTTPException(403, "Explicit owner authorization is required")
     return {"ok": True, "repository": repository, **item}
