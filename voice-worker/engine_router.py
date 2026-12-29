@@ -12,9 +12,6 @@ ENGINE_ENV = {
     "coqui": "COQUI_TTS_ENGINE_URL",
     "openvoice": "OPENVOICE_ENGINE_URL",
     "chatterbox": "CHATTERBOX_ENGINE_URL",
-    "coqui": "COQUI_TTS_ENGINE_URL",
-    "openvoice": "OPENVOICE_ENGINE_URL",
-    "chatterbox": "CHATTERBOX_ENGINE_URL",
 }
 
 def synthesize_remote(engine: str, payload: dict):
