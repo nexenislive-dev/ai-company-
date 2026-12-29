@@ -143,8 +143,11 @@ def youtube_upload(data: YouTubeUploadRequest, authorization: str | None = Heade
     auth(authorization)
     if not all([YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN]):
         raise HTTPException(503, "YouTube OAuth client and refresh token are not configured")
-    if not SUPABASE_URL or not data.storage_url.startswith(SUPABASE_URL + "/storage/v1/object/sign/"):
-        raise HTTPException(400, "Only signed files from this project's Supabase Storage are accepted")
+    from urllib.parse import urlparse
+    storage_url = urlparse(data.storage_url)
+    supabase_host = urlparse(SUPABASE_URL).hostname if SUPABASE_URL else None
+    if (not supabase_host or storage_url.scheme != "https" or storage_url.hostname != supabase_host or storage_url.port not in (None, 443) or storage_url.username or storage_url.password or not storage_url.path.startswith("/storage/v1/object/sign/")):
+        raise HTTPException(400, "Only HTTPS signed files from the configured Supabase Storage host are accepted")
     try:
         from google.oauth2.credentials import Credentials
         from googleapiclient.discovery import build
@@ -152,7 +155,7 @@ def youtube_upload(data: YouTubeUploadRequest, authorization: str | None = Heade
         import tempfile
         creds = Credentials(None, refresh_token=YOUTUBE_REFRESH_TOKEN, token_uri="https://oauth2.googleapis.com/token", client_id=YOUTUBE_CLIENT_ID, client_secret=YOUTUBE_CLIENT_SECRET, scopes=["https://www.googleapis.com/auth/youtube.upload"])
         with tempfile.NamedTemporaryFile(suffix=".mp4") as tmp:
-            response = requests.get(data.storage_url, stream=True, timeout=(15, 180))
+            response = requests.get(data.storage_url, stream=True, timeout=(15, 180), allow_redirects=False)
             response.raise_for_status()
             total = 0
             for chunk in response.iter_content(1024 * 1024):
