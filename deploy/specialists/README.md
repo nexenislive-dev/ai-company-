@@ -3,7 +3,8 @@
 This Compose stack builds and runs the three HTTP workers that have concrete application runtimes in this repository:
 
 - `specialist-worker`: YouTube transcript/metadata/upload, ComfyUI queue bridge, Mem0, Reddit, Maps, Telegram, Blood Browser bridge and guarded security catalog.
-- `voice-worker`: Edge TTS and faster-whisper transcription. The five optional neural TTS engines are **not included** in these images; each needs its own compatible model-serving deployment and private HTTPS endpoint.
+- `voice-worker`: Edge TTS and faster-whisper transcription.
+- `kokoro-engine`: real Kokoro-82M inference service on the private Compose network; first use downloads the Apache-licensed weights.
 - `coding-agent-worker`: Claude Code, Codex, OpenHands and Aider in an isolated worker container. GitHub writes are limited to the exact `AI_AGENT_ALLOWED_REPOS` allowlist and pushed to new branches.
 
 ## Start
@@ -21,10 +22,10 @@ The ports bind to loopback by default. If Supabase Edge Functions run on a separ
 
 ## Capability-specific credentials
 
-Optional integrations fail closed until their credentials are set. Configure the relevant values from `.env.example` only when that capability is needed. The five AI provider keys used by the main application are not duplicated here; the Edge Function selects those from the existing Supabase provider configuration and passes the selected key only to the coding-agent worker for the duration of a request.
+Optional integrations fail closed until their credentials are set. Configure the relevant values from `.env.example` only when that capability is needed. The five AI provider keys used by the main application are not duplicated here; the Edge Function selects those from the existing Supabase provider configuration and passes the selected key only to the coding-agent worker for the duration of a request. Kokoro uses `KOKORO_ENGINE_TOKEN` only for worker-to-worker authentication.
 
 ## Important boundaries
 
-- This stack does not deploy GPU services (ComfyUI, Kokoro, F5-TTS, Coqui, OpenVoice, Chatterbox), Pipecat/WebRTC/TURN, Blood Browser itself, or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
+- This stack includes a CPU-capable Kokoro-82M inference container. It does not deploy GPU services such as ComfyUI, F5-TTS, Coqui, OpenVoice, or Chatterbox; Pipecat/WebRTC/TURN; Blood Browser itself; or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
 - PentAGI remains a separate, owner-controlled deployment; see `deploy/pentagi/README.md`.
 - No tests or deployment are run by this file addition. A successful image build/start is still required before the services can be called working in production.
