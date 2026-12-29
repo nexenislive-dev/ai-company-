@@ -3,7 +3,7 @@
 This Compose stack builds and runs the private specialist, voice, realtime, browser and coding-agent services implemented in this repository:
 
 - `specialist-worker`: YouTube transcript/metadata/upload, ComfyUI queue/status bridge, Mem0, Reddit, Maps, Telegram, Blood Browser bridge and guarded security catalog.
-- `comfyui` (optional `gpu` profile): pinned upstream ComfyUI backend on the private Docker network with persistent model and output volumes.
+- `comfyui` (optional `gpu` profile): pinned upstream ComfyUI backend on the private Docker network with persistent model, custom-node and output volumes.
 - `blood-browser`: private upstream Blood Browser HTTP service; reachable only on the internal Compose network.
 - `voice-worker`: Edge TTS and faster-whisper transcription.
 - `kokoro-engine`: real Kokoro-82M inference service on the private Compose network; first use downloads the Apache-licensed weights.
@@ -12,7 +12,7 @@ This Compose stack builds and runs the private specialist, voice, realtime, brow
 - `chatterbox-engine` (optional `gpu` profile): Chatterbox multilingual synthesis with optional authorized reference audio.
 - `openvoice-engine` (optional `gpu` profile): OpenVoice V2 tone-colour conversion with a persistent model volume and authorized reference audio.
 - `pipecat-worker`: authenticated realtime WebRTC voice sessions using local Whisper STT, Kokoro ONNX TTS and the existing OpenRouter key.
-- `coding-agent-worker`: Claude Code, Codex, OpenHands and Aider in an isolated worker container. GitHub writes are limited to the exact `AI_AGENT_ALLOWED_REPOS` allowlist and pushed to new branches.
+- `coding-agent-worker`: Claude Code, Codex, OpenHands and Aider in an isolated worker container, plus read-only Semgrep repository scans. GitHub writes are limited to the exact `AI_AGENT_ALLOWED_REPOS` allowlist and pushed to new branches.
 
 ## Start
 
