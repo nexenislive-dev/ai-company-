@@ -4,13 +4,13 @@ Last implementation update: 2026-12-29
 
 ## What the counts mean
 
-The registry currently contains 49 repository references. These are **49 code paths/contracts/policies**, not 49 deployed upstream services. The table below separates code present in this repository from external services that still need infrastructure or credentials.
+The registry currently contains 49 repository references. These are **51 repository references/contracts/policies**, not 49 deployed upstream services. The table below separates code present in this repository from external services that still need infrastructure or credentials.
 
 | Measure | Count |
 |---|---:|
 | Repository references | 49 |
 | Entries with an adapter, workflow, skill loader, or guarded policy | 49 |
-| Entries with no application path | 0 |
+| Entries with no executable application path | 1 (FramePack reference-only) |
 | TTS engines with inference containers in this repository | 5 (Kokoro-82M, F5-TTS, Coqui XTTS, OpenVoice V2, Chatterbox) |
 | TTS engines still requiring separate inference containers | 0 |
 | Entries requiring separately deployed services or credentials | Multiple; see limitations below |
