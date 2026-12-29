@@ -5,11 +5,12 @@ This Compose stack builds and runs the three HTTP workers that have concrete app
 - `specialist-worker`: YouTube transcript/metadata/upload, ComfyUI queue bridge, Mem0, Reddit, Maps, Telegram, Blood Browser bridge and guarded security catalog.
 - `voice-worker`: Edge TTS and faster-whisper transcription.
 - `kokoro-engine`: real Kokoro-82M inference service on the private Compose network; first use downloads the Apache-licensed weights.
+- `f5-tts-engine` (optional `gpu` profile): isolated CUDA inference with user-authorized reference audio. Common pretrained weights are non-commercial licensed.
 - `coding-agent-worker`: Claude Code, Codex, OpenHands and Aider in an isolated worker container. GitHub writes are limited to the exact `AI_AGENT_ALLOWED_REPOS` allowlist and pushed to new branches.
 
 ## Start
 
-1. Copy `.env.example` to `.env` and fill the required tokens.
+1. Copy `.env.example` to `.env` and fill the required tokens. For the CPU-capable base stack, run `docker compose up -d --build`. To also start the F5-TTS GPU worker on an NVIDIA host, run `docker compose --profile gpu up -d --build`.
 2. Set `GITHUB_TOKEN` to a fine-grained token with access only to the repositories the coding agents may edit. Do not use a broad personal token.
 3. Set `AI_AGENT_ALLOWED_REPOS` to exact `owner/repo` values.
 4. Run `docker compose up -d --build`.
@@ -26,6 +27,6 @@ Optional integrations fail closed until their credentials are set. Configure the
 
 ## Important boundaries
 
-- This stack includes a CPU-capable Kokoro-82M inference container. It does not deploy GPU services such as ComfyUI, F5-TTS, Coqui, OpenVoice, or Chatterbox; Pipecat/WebRTC/TURN; Blood Browser itself; or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
+- This stack includes a CPU-capable Kokoro-82M inference container. It does not deploy GPU services such as ComfyUI, Coqui, OpenVoice, or Chatterbox; Pipecat/WebRTC/TURN; Blood Browser itself; or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
 - PentAGI remains a separate, owner-controlled deployment; see `deploy/pentagi/README.md`.
 - No tests or deployment are run by this file addition. A successful image build/start is still required before the services can be called working in production.
