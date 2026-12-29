@@ -116,6 +116,8 @@ def comfy_upload(data: ComfyUploadRequest, authorization: str | None = Header(de
     auth(authorization)
     if not COMFY_URL:
         raise HTTPException(503, "COMFYUI_URL is not configured")
+    if not re.fullmatch(r"[0-9a-f-]{36}", data.owner_id):
+        raise HTTPException(400, "Invalid owner ID")
     try:
         raw = base64.b64decode(data.image_base64, validate=True)
     except Exception:
