@@ -4,8 +4,8 @@ import { SPECIALIST_ADAPTERS, specialistAdaptersForTask, specialistAdapterCounts
 Deno.test("adapter registry has explicit and honest integration statuses", () => {
   const counts = specialistAdapterCounts();
   assertEquals(counts.total, 49);
-  assertEquals(counts.integrated, 7);
-  assertEquals(counts.reference_only, 42);
+  assertEquals(counts.integrated, 9);
+  assertEquals(counts.reference_only, 40);
 });
 
 Deno.test("video 3D tasks route to Blender and FFmpeg adapters", () => {
@@ -26,5 +26,12 @@ Deno.test("unknown upstream projects remain reference-only", () => {
   const match = specialistAdaptersForTask("Use Remotion for React video");
   assertEquals(match[0]?.repository, "remotion-dev/remotion");
   assertEquals(match[0]?.status, "reference_only");
-  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 7);
+  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 9);
+});
+
+Deno.test("Next.js and Astro routes map to isolated website build workflow", () => {
+  const next = specialistAdaptersForTask("Build a Next.js website");
+  const astro = specialistAdaptersForTask("Create an Astro website");
+  assert(next.some(x => x.repository === "vercel/next.js" && x.status === "integrated"));
+  assert(astro.some(x => x.repository === "withastro/astro" && x.status === "integrated"));
 });
