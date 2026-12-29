@@ -10,6 +10,12 @@
     "plugins": [
       "expo-router",
       "expo-document-picker",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "microphonePermission": "AI Company uses your microphone for private realtime voice conversations."
+        }
+      ],
       "./plugins/withTermuxLoopback.js",
       "./plugins/withJarvisWakeService.js",
       [
