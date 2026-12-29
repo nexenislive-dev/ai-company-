@@ -1096,6 +1096,7 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    const statusResponse=await fetch(workerUrl+"/comfyui/status",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,prompt_id:requestId}),signal:AbortSignal.timeout(45000)});
    const statusResult=await statusResponse.json().catch(()=>({}));
    if(!statusResponse.ok||statusResult.ok!==true)return json({ok:false,error:String(statusResult.detail??statusResult.error??"ComfyUI status check failed").slice(0,500)},502);
+   if(String(statusResult.status??"").toLowerCase()==="error")return json({ok:false,status:"failed",error:"ComfyUI image workflow failed",details:JSON.stringify(statusResult.messages??[]).slice(0,1500)},502);
    if(statusResult.completed!==true)return json({ok:true,status:statusResult.status??"running",request_id:requestId});
    const outputs=statusResult.outputs??{};
    const image=Object.values(outputs).flatMap((value:any)=>Array.isArray(value?.images)?value.images:[])[0] as any;
