@@ -75,6 +75,27 @@ services:
       retries: 4
       start_period: 10m
 
+  chatterbox-engine:
+    profiles: ["gpu"]
+    build:
+      context: ../../voice-engines/chatterbox
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      CHATTERBOX_WORKER_TOKEN: ${CHATTERBOX_ENGINE_TOKEN:-}
+      CHATTERBOX_DEVICE: ${CHATTERBOX_DEVICE:-cuda}
+      CHATTERBOX_MODEL_VERSION: ${CHATTERBOX_MODEL_VERSION:-v3}
+    expose:
+      - "8096"
+    gpus: all
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8096/health',headers={'Authorization':'Bearer '+os.environ['CHATTERBOX_WORKER_TOKEN']}); urllib.request.urlopen(q,timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 4
+      start_period: 10m
+
   voice-worker:
     build:
       context: ../..
@@ -92,6 +113,8 @@ services:
       F5_TTS_ENGINE_TOKEN: ${F5_TTS_ENGINE_TOKEN:-}
       COQUI_TTS_ENGINE_URL: http://coqui-engine:8094
       COQUI_TTS_ENGINE_TOKEN: ${COQUI_TTS_ENGINE_TOKEN:-}
+      CHATTERBOX_ENGINE_URL: http://chatterbox-engine:8096
+      CHATTERBOX_ENGINE_TOKEN: ${CHATTERBOX_ENGINE_TOKEN:-}
     ports:
       - "127.0.0.1:8090:8090"
     restart: unless-stopped
