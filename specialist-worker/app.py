@@ -77,6 +77,25 @@ def youtube_metadata(data: VideoInfoRequest, authorization: str | None = Header(
         return {"ok": True, "id": info.get("id"), "title": info.get("title"), "description": (info.get("description") or "")[:12000], "duration": info.get("duration"), "channel": info.get("channel"), "channel_url": info.get("channel_url"), "webpage_url": info.get("webpage_url"), "thumbnail": info.get("thumbnail")}
     except Exception as exc: raise HTTPException(502, "YouTube metadata lookup failed: " + str(exc)[:300])
 
+class ComfyStatusRequest(OwnerRequest):
+    prompt_id: str = Field(min_length=8, max_length=128)
+
+@app.post("/comfyui/status")
+def comfy_status(data: ComfyStatusRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not COMFY_URL: raise HTTPException(503, "COMFYUI_URL is not configured")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", data.prompt_id): raise HTTPException(400, "Invalid ComfyUI prompt id")
+    try:
+        response = requests.get(COMFY_URL + "/history/" + data.prompt_id, timeout=30)
+        response.raise_for_status()
+        history = response.json()
+        item = history.get(data.prompt_id) if isinstance(history, dict) else None
+        if item is None: return {"ok": True, "prompt_id": data.prompt_id, "status": "pending"}
+        status = item.get("status", {}) if isinstance(item, dict) else {}
+        return {"ok": True, "prompt_id": data.prompt_id, "status": status.get("status_str", "completed"), "completed": bool(status.get("completed", False)), "outputs": item.get("outputs", {})}
+    except requests.RequestException as exc:
+        raise HTTPException(502, "ComfyUI status request failed: " + str(exc)[:300])
+
 @app.post("/comfyui/queue")
 def comfy_queue(data: ComfyRequest, authorization: str | None = Header(default=None)):
     auth(authorization)
