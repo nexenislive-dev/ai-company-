@@ -1078,6 +1078,37 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    await storeAgentMessage(db,ownerId,"ComfyUI Image Worker","Image generation queued on the private ComfyUI GPU worker. Job ID: "+promptId+". Check the image status to retrieve the finished image into private storage.");
    return json({ok:true,status:"queued",request_id:promptId,provider:"ComfyUI open-source inference",checkpoint,storage:"private Supabase Storage"});
   }
+  if(action==="media.image.status"){
+   const requestId=String(body.request_id??"").trim();
+   if(!/^[A-Za-z0-9_-]{8,128}$/.test(requestId))return json({ok:false,error:"Invalid ComfyUI image request ID"},400);
+   const jobPath=ownerId+"/comfyui/jobs/"+requestId+".json";
+   const {data:job,error:jobError}=await db.from("company_artifacts").select("id,name,kind,storage_path").eq("owner_id",ownerId).eq("storage_path",jobPath).eq("kind","comfyui_image_job").maybeSingle();
+   if(jobError)throw jobError;
+   if(!job)return json({ok:false,error:"ComfyUI image job was not found in your workspace"},404);
+   const workerUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
+   if(!workerUrl||!workerToken)return json({ok:false,error:"Private ComfyUI worker is not connected"},503);
+   const statusResponse=await fetch(workerUrl+"/comfyui/status",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,prompt_id:requestId}),signal:AbortSignal.timeout(45000)});
+   const statusResult=await statusResponse.json().catch(()=>({}));
+   if(!statusResponse.ok||statusResult.ok!==true)return json({ok:false,error:String(statusResult.detail??statusResult.error??"ComfyUI status check failed").slice(0,500)},502);
+   if(statusResult.completed!==true)return json({ok:true,status:statusResult.status??"running",request_id:requestId});
+   const outputs=statusResult.outputs??{};
+   const image=Object.values(outputs).flatMap((value:any)=>Array.isArray(value?.images)?value.images:[])[0] as any;
+   if(!image?.filename)return json({ok:false,error:"ComfyUI completed without returning an image output"},502);
+   const imageResponse=await fetch(workerUrl+"/comfyui/result",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,prompt_id:requestId,filename:String(image.filename),subfolder:String(image.subfolder??""),file_type:String(image.type??"output")}),signal:AbortSignal.timeout(90000)});
+   const imageResult=await imageResponse.json().catch(()=>({}));
+   if(!imageResponse.ok||imageResult.ok!==true||typeof imageResult.image_base64!=="string")return json({ok:false,error:String(imageResult.detail??imageResult.error??"ComfyUI image retrieval failed").slice(0,500)},502);
+   const mimeType=String(imageResult.mime_type??"");
+   const extension=mimeType==="image/png"?"png":mimeType==="image/jpeg"?"jpg":mimeType==="image/webp"?"webp":"";
+   if(!extension)return json({ok:false,error:"ComfyUI returned an unsupported image type"},502);
+   const bytes=Uint8Array.from(atob(imageResult.image_base64),(ch)=>ch.charCodeAt(0));
+   if(!bytes.length||bytes.length>15000000)return json({ok:false,error:"ComfyUI image output exceeds storage limit"},502);
+   const path=ownerId+"/generated/"+crypto.randomUUID()+"."+extension;
+   const {error:uploadError}=await db.storage.from("company-files").upload(path,bytes,{contentType:mimeType,upsert:false});if(uploadError)throw uploadError;
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(path,3600);if(signedError)throw signedError;
+   const {error:updateError}=await db.from("company_artifacts").update({name:"ComfyUI generated image "+requestId,kind:"comfyui_image",storage_path:path,mime_type:mimeType,size_bytes:bytes.length}).eq("owner_id",ownerId).eq("storage_path",jobPath).eq("kind","comfyui_image_job");
+   if(updateError)throw updateError;
+   return json({ok:true,status:"done",request_id:requestId,path,url:signed.signedUrl,mime_type:mimeType,size_bytes:bytes.length,provider:"ComfyUI open-source inference"});
+  }
   if(action==="media.video.generate"){
    const workerUrl=(Deno.env.get("LTX_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("LTX_WORKER_TOKEN")??"";
    if(!workerUrl||!workerToken)return json({ok:false,error:"The open-weight LTX GPU worker is not connected yet. Configure LTX_WORKER_URL and LTX_WORKER_TOKEN after deploying the GPU worker. No paid Grok fallback will be used."},503);
