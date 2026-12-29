@@ -23,4 +23,6 @@ COPY ltx-worker/app.py /app/app.py
 RUN mkdir -p /data/jobs /data/outputs
 
 EXPOSE 8080
+RUN useradd --create-home --uid 10001 worker
+USER worker
 CMD ["python3.10", "-m", "uvicorn", "app:APP", "--app-dir", "/app", "--host", "0.0.0.0", "--port", "8080"]
