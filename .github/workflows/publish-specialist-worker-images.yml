@@ -21,7 +21,6 @@ on:
       - 'ltx-worker/**'
       - 'deploy/ltx/**'
       - 'deploy/hpc/**'
-      - '.github/workflows/publish-specialist-worker-images.yml'
 permissions:
   contents: read
   packages: write
@@ -30,6 +29,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   publish:
+    if: false # Temporary build gate: enable only after full validation passes.
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
