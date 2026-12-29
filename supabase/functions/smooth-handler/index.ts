@@ -850,7 +850,7 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    if(operation!=="agent.run"&&operation!=="voice.session"){let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"SPECIALIST_WORKER_URL is invalid"},503);}
    if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"SPECIALIST_WORKER_URL must use HTTPS"},503);}
    if(operation==="voice.session"){
-    const sessionUrl=(Deno.env.get("PIPECAT_SESSION_URL")??"").replace(/\\/+$/,"");
+    const sessionUrl=(Deno.env.get("PIPECAT_SESSION_URL")??"").replace(/\/+$/,"");
     const sessionToken=Deno.env.get("PIPECAT_SESSION_TOKEN")??"";
     if(!sessionUrl||!sessionToken)return json({ok:false,error:"Pipecat session service is not deployed/configured. Set PIPECAT_SESSION_URL and PIPECAT_SESSION_TOKEN."},503);
     let target:URL;try{target=new URL(sessionUrl);}catch{return json({ok:false,error:"PIPECAT_SESSION_URL is invalid"},503);}
