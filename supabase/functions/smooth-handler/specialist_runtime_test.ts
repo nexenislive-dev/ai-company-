@@ -14,9 +14,15 @@ Deno.test("Blackbird resolves to the real upstream self-audit worker, never the 
 
 Deno.test("Tor IP rotation task resolves to the live rotation and public-IP verification worker", () => {
   const bindings = runtimeBindingsForTask("Rotate my Tor privacy circuit and verify public IP");
-  const tor = bindings.filter((item) => item.repository === "gr33n37/gr33n37-ip-changer");
-  if (tor.length !== 1) throw new Error("Expected exactly one Tor IP rotation binding");
-  if (!tor[0].action.includes("ip.rotation.public_ip") || !tor[0].action.includes("ip.rotation.rotate")) {
-    throw new Error("Tor binding must expose rotation and public-IP verification");
+  for (const request of [
+    "Rotate my Tor privacy circuit and verify public IP",
+    "Change my IP",
+    "Check my public IP",
+  ]) {
+    const tor = runtimeBindingsForTask(request).filter((item) => item.repository === "gr33n37/gr33n37-ip-changer");
+    if (tor.length !== 1) throw new Error("Expected exactly one Tor binding for: " + request);
+    if (!tor[0].action.includes("ip.rotation.public_ip") || !tor[0].action.includes("ip.rotation.rotate")) {
+      throw new Error("Tor binding must expose rotation and public-IP verification");
+    }
   }
 });
