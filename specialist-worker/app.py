@@ -155,6 +155,7 @@ def youtube_upload(data: YouTubeUploadRequest, authorization: str | None = Heade
         import tempfile
         creds = Credentials(None, refresh_token=YOUTUBE_REFRESH_TOKEN, token_uri="https://oauth2.googleapis.com/token", client_id=YOUTUBE_CLIENT_ID, client_secret=YOUTUBE_CLIENT_SECRET, scopes=["https://www.googleapis.com/auth/youtube.upload"])
         with tempfile.NamedTemporaryFile(suffix=".mp4") as tmp:
+            # nosemgrep: python.flask.security.injection.ssrf-requests.ssrf-requests -- URL is restricted above to the exact HTTPS Supabase host, signed-object path, standard port, no userinfo; redirects are disabled.
             response = requests.get(data.storage_url, stream=True, timeout=(15, 180), allow_redirects=False)
             response.raise_for_status()
             total = 0
