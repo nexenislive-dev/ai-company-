@@ -28,7 +28,7 @@ The registry currently contains 49 repository references. These are **49 code pa
 
 - specialist-worker/Dockerfile copies guarded_security.py. The worker health endpoint is bearer-authenticated, and Mem0 add/search rejects cross-owner user_id overrides.
 - The specialist Compose health check now supplies the worker bearer token.
-- ComfyUI has a pinned upstream GPU container, private-only Compose networking and persistent model/output volumes; the specialist worker now has queue and status routes.
+- ComfyUI has a pinned upstream GPU container, private-only Compose networking and persistent model/custom-node/output volumes; the specialist worker has queue/status/result routes, and the Edge Function copies bounded generated images into owner-private Supabase Storage.
 - The specialist Compose stack includes the Kokoro inference service and routes voice synthesis to it over the private Docker network.
 - The specialist Compose stack includes F5-TTS, Coqui XTTS, OpenVoice V2 and Chatterbox as optional GPU profiles; the main voice worker forwards explicit reference audio (and transcript for F5-TTS) and language settings to the matching inference service.
 - Pipecat has a dedicated worker image, authenticated session creation, expiring client tokens, WebRTC SDP negotiation and ICE candidate endpoints. The Edge Function passes the configured OpenRouter key only to session creation.
