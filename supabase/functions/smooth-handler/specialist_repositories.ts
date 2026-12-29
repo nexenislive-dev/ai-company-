@@ -1,12 +1,13 @@
 /**
  * Curated specialist repository routing for AI Company Ultimate.
- * 44 valid, unique upstream references. These are routed and inspected on demand;
+ * 50 valid, unique upstream references. These are routed and inspected on demand;
  * they are NOT represented as vendored or fully integrated source code.
  */
 export const SPECIALIST_REPOSITORIES = [
   { area:"video", keywords:["video","shorts","reel","clip","timeline","motion","render","ffmpeg","remotion"], task:"React-driven video, social clips, motion graphics and timelines", repos:["remotion-dev/remotion","heygen-com/hyperframes","greensock/GSAP","FFmpeg/FFmpeg"] },
   { area:"video-3d", keywords:["3d","blender","scene","geometry","animation","comfyui","render"], task:"3D scenes, animation, geometry, rendering and compositing", repos:["mrdoob/three.js","blender/blender","comfyanonymous/ComfyUI"] },
   { area:"voice-subtitles", keywords:["voice","speech","tts","transcribe","transcription","subtitle","caption","audio","whisper"], task:"Text-to-speech, transcription, subtitles and audio processing", repos:["rany2/edge-tts","openai/whisper","FFmpeg/FFmpeg"] },
+  { area:"voice-tts", keywords:["kokoro","f5-tts","f5 tts","coqui","xtts","openvoice","chatterbox","voice cloning","natural voice"], task:"Selectable open-source TTS engines and voice-agent orchestration candidates", repos:["hexgrad/kokoro","SWivid/F5-TTS","coqui-ai/TTS","myshell-ai/OpenVoice","resemble-ai/chatterbox","pipecat-ai/pipecat"] },
   { area:"youtube", keywords:["youtube","channel","shorts","transcript","yt-dlp","publish","seo"], task:"YouTube channel research, scripts, SEO, transcripts, Shorts and publishing APIs", repos:["AgriciDaniel/claude-youtube","Anil-matcha/AI-Youtube-Shorts-Generator","jdepoix/youtube-transcript-api","yt-dlp/yt-dlp","googleapis/google-api-python-client"] },
   { area:"website", keywords:["website","web app","landing page","frontend","nextjs","astro","tailwind","component","customer site"], task:"Customer websites, landing pages, web apps and component systems", repos:["vercel/next.js","withastro/astro","tailwindlabs/tailwindcss","shadcn-ui/ui","magicuidesign/magicui"] },
   { area:"mobile-app", keywords:["android","apk","mobile","expo","react native","application"], task:"Android and cross-platform mobile application development", repos:["expo/expo","nativewind/nativewind","callstack/react-native-paper"] },
