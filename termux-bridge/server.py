@@ -97,7 +97,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not within(cwd, [WORKSPACE]) or not cwd.is_dir():
                     return self.send_json(403, {"ok": False, "error": "Commands can only run inside AI Company workspace"})
                 timeout = max(1, min(120, int(data.get("timeout_seconds", 30))))
-                result = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=timeout, env={**os.environ, "HOME": str(HOME)})
+                # nosemgrep: python.lang.security.dangerous-subprocess-use.dangerous-subprocess-use -- argv list, shell=False, strict executable allowlist, destructive subcommands denied, workspace-confined cwd.
+                result = subprocess.run(argv, cwd=cwd, shell=False, capture_output=True, text=True, timeout=timeout, env={**os.environ, "HOME": str(HOME)})
                 return self.send_json(200, {"ok": result.returncode == 0, "exit_code": result.returncode, "stdout": result.stdout[-8000:], "stderr": result.stderr[-8000:], "duration_seconds": timeout})
             return self.send_json(404, {"ok": False, "error": "Not found"})
         except subprocess.TimeoutExpired:
