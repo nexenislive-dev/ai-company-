@@ -770,7 +770,7 @@ Deno.serve(async(req)=>{
    const textValue=String(body.text??"").trim(),voice=String(body.voice??"en-US-AriaNeural"),rate=String(body.rate??"+0%"),volume=String(body.volume??"+0%");
    if(!textValue||textValue.length>5000)return json({ok:false,error:"Text must contain 1-5000 characters"},400);
    if(!/^[+-]\d{1,3}%$/.test(rate)||!/^[+-]\d{1,3}%$/.test(volume))return json({ok:false,error:"Invalid speech rate or volume"},400);
-   const response=await fetch(endpoint.toString().replace(/\\/+$/,"")+"/synthesize",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({text:textValue,voice,rate,volume}),signal:AbortSignal.timeout(120000)});
+   const response=await fetch(endpoint.toString().replace(/\/+$/,"")+"/synthesize",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({text:textValue,voice,rate,volume}),signal:AbortSignal.timeout(120000)});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.ok!==true||typeof result.audio_base64!=="string")return json({ok:false,error:"Voice worker synthesis failed",details:String(result.detail??result.error??("HTTP "+response.status)).slice(0,400)},502);
    const bytes=Uint8Array.from(atob(result.audio_base64),(c)=>c.charCodeAt(0));
@@ -787,7 +787,7 @@ Deno.serve(async(req)=>{
    if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"Voice worker URL must use HTTPS"},503);
    const audio=String(body.audio_base64??"").trim(),language=body.language?String(body.language).slice(0,12):undefined;
    if(audio.length<16||audio.length>25000000)return json({ok:false,error:"audio_base64 must contain a valid audio payload under 18MB"},400);
-   const response=await fetch(endpoint.toString().replace(/\\/+$/,"")+"/transcribe",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({audio_base64:audio,language}),signal:AbortSignal.timeout(180000)});
+   const response=await fetch(endpoint.toString().replace(/\/+$/,"")+"/transcribe",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({audio_base64:audio,language}),signal:AbortSignal.timeout(180000)});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.ok!==true||typeof result.text!=="string")return json({ok:false,error:"Whisper transcription failed",details:String(result.detail??result.error??("HTTP "+response.status)).slice(0,400)},502);
    return json({ok:true,text:result.text,language:result.language,language_probability:result.language_probability,model:result.model,engine:"faster-whisper"});
