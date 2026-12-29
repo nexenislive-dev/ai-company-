@@ -1,0 +1,28 @@
+name: ai-company-ltx
+services:
+  ltx-worker:
+    build:
+      context: ../..
+      dockerfile: ltx-worker/Dockerfile
+    image: ai-company-ltx-worker:local
+    restart: unless-stopped
+    environment:
+      LTX_WORKER_TOKEN: ${LTX_WORKER_TOKEN:?set LTX_WORKER_TOKEN}
+      SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?set SUPABASE_PUBLISHABLE_KEY}
+      LTX_MAX_SECONDS: ${LTX_MAX_SECONDS:-10}
+      LTX_DATA_DIR: /data
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ltx-data:/data
+    gpus: all
+    shm_size: "8gb"
+    healthcheck:
+      test: ["CMD", "python3.10", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=8)"]
+      interval: 60s
+      timeout: 15s
+      retries: 5
+      start_period: 15m
+volumes:
+  ltx-data:
