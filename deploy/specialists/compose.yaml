@@ -26,7 +26,7 @@ services:
       KOKORO_WORKER_TOKEN: ${KOKORO_ENGINE_TOKEN:?set KOKORO_ENGINE_TOKEN}
       KOKORO_DEFAULT_VOICE: ${KOKORO_DEFAULT_VOICE:-af_heart}
       F5_TTS_ENGINE_URL: http://f5-tts-engine:8093
-      F5_TTS_ENGINE_TOKEN: ${F5_TTS_ENGINE_TOKEN:?set F5_TTS_ENGINE_TOKEN}
+      F5_TTS_ENGINE_TOKEN: ${F5_TTS_ENGINE_TOKEN:-}
     expose:
       - "8092"
     restart: unless-stopped
@@ -38,12 +38,13 @@ services:
       start_period: 180s
 
   f5-tts-engine:
+    profiles: ["gpu"]
     build:
       context: ../../voice-engines/f5-tts
       dockerfile: Dockerfile
     env_file: .env
     environment:
-      F5_TTS_WORKER_TOKEN: ${F5_TTS_ENGINE_TOKEN:?set F5_TTS_ENGINE_TOKEN}
+      F5_TTS_WORKER_TOKEN: ${F5_TTS_ENGINE_TOKEN:-}
       F5_TTS_DEVICE: ${F5_TTS_DEVICE:-cuda}
     expose:
       - "8093"
