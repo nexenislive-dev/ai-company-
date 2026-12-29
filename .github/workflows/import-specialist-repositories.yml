@@ -6,10 +6,7 @@ on:
       - "scripts/import_specialist_repositories.sh"
       - ".github/workflows/import-specialist-repositories.yml"
       - "supabase/functions/smooth-handler/specialist_repositories.ts"
-      - "supabase/functions/smooth-handler/specialist_adapters.ts"
-      - "supabase/functions/smooth-handler/specialist_runtime.ts"
       - "framepack-worker/**"
-      - "deploy/specialists/compose.yaml"
   workflow_dispatch:
 permissions:
   contents: write
@@ -40,4 +37,6 @@ jobs:
             exit 0
           fi
           git commit -m "Import curated specialist upstream repositories"
-          git push
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
