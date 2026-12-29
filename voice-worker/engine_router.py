@@ -20,12 +20,16 @@ def synthesize_remote(engine: str, payload: dict):
         raise ValueError("Unsupported TTS engine")
     endpoint = os.getenv(env, "").rstrip("/")
     parsed = urlparse(endpoint)
-    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-        raise RuntimeError(env + " must be a private HTTPS endpoint")
+    internal_kokoro = engine == "kokoro" and parsed.scheme == "http" and parsed.hostname == "kokoro-engine" and parsed.port == 8092
+    if (parsed.scheme != "https" and not internal_kokoro) or not parsed.hostname or parsed.username or parsed.password:
+        raise RuntimeError(env + " must be HTTPS (only the private Compose kokoro-engine service may use internal HTTP)")
     token = os.getenv(env.replace("_URL", "_TOKEN"), "")
     if not token:
         raise RuntimeError(env.replace("_URL", "_TOKEN") + " is not configured")
-    response = requests.post(endpoint + "/synthesize", json=payload,
+    request_payload = dict(payload)
+    if engine == "kokoro" and request_payload.get("voice", "").startswith("en-US-"):
+        request_payload["voice"] = os.getenv("KOKORO_DEFAULT_VOICE", "af_heart")
+    response = requests.post(endpoint + "/synthesize", json=request_payload,
         headers={"Authorization": "Bearer " + token}, timeout=(10, 240),
         allow_redirects=False)
     response.raise_for_status()
