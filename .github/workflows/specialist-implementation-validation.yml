@@ -57,7 +57,7 @@ jobs:
           for block in re.findall(r'repos:\[([^]]+)\]', index):
               index_repos.extend(re.findall(r'"([^"]+)"', block))
           sets = [set(x) for x in (imported, adapter_repos, runtime_repos, index_repos)]
-          if any(len(x) != 51 for x in (imported, adapter_repos, runtime_repos, index_repos)):
+          if any(len(set(x)) != 51 for x in (imported, adapter_repos, runtime_repos, index_repos)):
               raise SystemExit('Expected 51 unique upstream repositories in all four registries')
           if any(x != sets[0] for x in sets[1:]):
               raise SystemExit('Importer, adapter, runtime and routing registry do not match')
