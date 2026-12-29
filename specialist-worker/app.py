@@ -237,7 +237,7 @@ class SecurityCatalogRequest(OwnerRequest):
     repository: str = Field(min_length=2, max_length=32)
     owner_authorized: bool = False
 
-@app.get("/security/catalog")
-def security_catalog(repository: str, owner_authorized: bool = False, authorization: str | None = Header(default=None)):
+@app.post("/security/catalog")
+def security_catalog(data: SecurityCatalogRequest, authorization: str | None = Header(default=None)):
     auth(authorization)
-    return get_security_catalog(repository, owner_authorized)
+    return get_security_catalog(data.repository, data.owner_authorized)
