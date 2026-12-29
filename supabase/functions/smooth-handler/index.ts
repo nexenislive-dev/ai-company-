@@ -849,6 +849,17 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    if(operation!=="agent.run"&&(!workerUrl||!workerToken))return json({ok:false,error:"Specialist worker is not deployed/configured. Set SPECIALIST_WORKER_URL and SPECIALIST_WORKER_TOKEN."},503);
    if(operation!=="agent.run"){let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"SPECIALIST_WORKER_URL is invalid"},503);}
    if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"SPECIALIST_WORKER_URL must use HTTPS"},503);}
+   if(operation==="voice.session"){
+    const sessionUrl=(Deno.env.get("PIPECAT_SESSION_URL")??"").replace(/\\/+$/,"");
+    const sessionToken=Deno.env.get("PIPECAT_SESSION_TOKEN")??"";
+    if(!sessionUrl||!sessionToken)return json({ok:false,error:"Pipecat session service is not deployed/configured. Set PIPECAT_SESSION_URL and PIPECAT_SESSION_TOKEN."},503);
+    let target:URL;try{target=new URL(sessionUrl);}catch{return json({ok:false,error:"PIPECAT_SESSION_URL is invalid"},503);}
+    if(target.protocol!=="https:"&&target.hostname!=="localhost"&&target.hostname!=="127.0.0.1")return json({ok:false,error:"Pipecat session URL must use HTTPS"},503);
+    const response=await fetch(target.toString()+"/sessions",{method:"POST",headers:{"Authorization":"Bearer "+sessionToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,metadata:payload}),signal:AbortSignal.timeout(20000)});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)return json({ok:false,error:"Pipecat session creation failed",details:String(result.detail??result.error??("HTTP "+response.status)).slice(0,400)},502);
+    return json({ok:true,operation,session:result});
+   }
    if(operation==="agent.run"){
     const agentWorkerUrl=(Deno.env.get("CODING_AGENT_WORKER_URL")??"").replace(/\\/+$/,"");
     const agentWorkerToken=Deno.env.get("CODING_AGENT_WORKER_TOKEN")??"";
@@ -866,7 +877,7 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
     if(!response.ok||result.ok!==true)return json({ok:false,error:String(result.detail??result.error??("Coding agent worker HTTP "+response.status)).slice(0,1200),operation,result},response.status>=400&&response.status<500?response.status:502);
     return json({ok:true,operation,result});
    }
-   const routes:Record<string,string>={"youtube.transcript":"/youtube/transcript","youtube.metadata":"/youtube/metadata","youtube.upload":"/youtube/upload","comfyui.queue":"/comfyui/queue","memory.add":"/memory/add","memory.search":"/memory/search","reddit.search":"/reddit/search","maps.geocode":"/maps/geocode","telegram.send":"/telegram/send","blood-browser.html":"/blood-browser/html"};
+   const routes:Record<string,string>={"youtube.transcript":"/youtube/transcript","youtube.metadata":"/youtube/metadata","youtube.upload":"/youtube/upload","comfyui.queue":"/comfyui/queue","memory.add":"/memory/add","memory.search":"/memory/search","reddit.search":"/reddit/search","maps.geocode":"/maps/geocode","telegram.send":"/telegram/send","blood-browser.html":"/blood-browser/html","security.catalog":"/security/catalog"};
    const route=routes[operation];if(!route)return json({ok:false,error:"Unsupported specialist operation"},400);
    const response=await fetch(workerUrl+route,{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({...payload,owner_id:ownerId}),signal:AbortSignal.timeout(180000)});
    const result=await response.json().catch(()=>({}));
@@ -878,10 +889,11 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    if(!workerUrl||!workerToken)return json({ok:false,error:"Voice worker is not deployed/configured; set VOICE_WORKER_URL and VOICE_WORKER_TOKEN."},503);
    let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"VOICE_WORKER_URL is invalid"},503);}
    if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"Voice worker URL must use HTTPS"},503);
-   const textValue=String(body.text??"").trim(),voice=String(body.voice??"en-US-AriaNeural"),rate=String(body.rate??"+0%"),volume=String(body.volume??"+0%");
+   const textValue=String(body.text??"").trim(),voice=String(body.voice??"en-US-AriaNeural"),rate=String(body.rate??"+0%"),volume=String(body.volume??"+0%"),engine=String(body.engine??"edge");
+   if(!["edge","kokoro","f5-tts","coqui","openvoice","chatterbox"].includes(engine))return json({ok:false,error:"Unsupported TTS engine"},400);
    if(!textValue||textValue.length>5000)return json({ok:false,error:"Text must contain 1-5000 characters"},400);
    if(!/^[+-]\d{1,3}%$/.test(rate)||!/^[+-]\d{1,3}%$/.test(volume))return json({ok:false,error:"Invalid speech rate or volume"},400);
-   const response=await fetch(endpoint.toString().replace(/\/+$/,"")+"/synthesize",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({text:textValue,voice,rate,volume}),signal:AbortSignal.timeout(120000)});
+   const response=await fetch(endpoint.toString().replace(/\/+$/,"")+"/synthesize",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({engine,text:textValue,voice,rate,volume}),signal:AbortSignal.timeout(120000)});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.ok!==true||typeof result.audio_base64!=="string")return json({ok:false,error:"Voice worker synthesis failed",details:String(result.detail??result.error??("HTTP "+response.status)).slice(0,400)},502);
    const bytes=Uint8Array.from(atob(result.audio_base64),(c)=>c.charCodeAt(0));
