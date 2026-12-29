@@ -8,6 +8,7 @@ on:
       - 'voice-engines/kokoro/**'
       - 'voice-engines/f5-tts/**'
       - 'voice-engines/coqui/**'
+      - 'pipecat-worker/**'
       - 'coding-agent-worker/**'
       - 'specialist-worker/**'
       - 'blood-browser-worker/**'
@@ -33,6 +34,9 @@ jobs:
             dockerfile: Dockerfile
           - image: coqui-engine
             context: ./voice-engines/coqui
+            dockerfile: Dockerfile
+          - image: pipecat-worker
+            context: ./pipecat-worker
             dockerfile: Dockerfile
           - image: coding-agent-worker
             context: ./coding-agent-worker
