@@ -265,6 +265,7 @@ services:
 
 volumes:
   framepack-data:
+  framepack-model-cache:
   specialist-data:
   comfyui-models:
   comfyui-custom-nodes:
