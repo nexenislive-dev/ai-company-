@@ -9,8 +9,10 @@ The registry currently contains 51 repository references/contracts/policies, not
 | Measure | Count |
 |---|---:|
 | Repository references | 51 |
-| Entries with an adapter, workflow, skill loader, or guarded policy | 51 |
-| Entries with no executable application path | 0 (FramePack worker API implemented; deployment pending) |
+| Entries with a concrete app/worker/build execution path | 39 |
+| Guidance-only skill repositories | 8 |
+| Guarded policy/catalog-only repositories | 3 |
+| Separate installer-only repository | 1 (PentAGI) |
 | TTS engines with inference containers in this repository | 5 (Kokoro-82M, F5-TTS, Coqui XTTS, OpenVoice V2, Chatterbox) |
 | TTS engines still requiring separate inference containers | 0 |
 | Entries requiring separately deployed services or credentials | Multiple; see limitations below |
@@ -27,7 +29,7 @@ The registry currently contains 51 repository references/contracts/policies, not
 ## Repository coverage
 
 - Static source comparison confirms 51 unique upstream repositories in the repository index, adapter registry, runtime registry and import script, with no missing or extra entries between those lists. This confirms routing/reference parity only; it does not mean all upstream projects have been imported, deployed or executed.
-- The import script, routing registry, adapter registry and runtime registry each contain the same 51 unique upstream repositories. This is source-list parity only. GitHub Actions import run `52493277321` is still pending; the preceding run `52493269907` was cancelled. No successful `third_party/` submodule-import commit is confirmed.
+- The import script, routing registry, adapter registry and runtime registry each contain the same 51 unique upstream repositories. This is source-list parity only. GitHub Actions import run `52497756497` is queued after the importer was adjusted to avoid recursively fetching nested upstream submodules and given a longer execution window. No successful `third_party/` submodule-import commit is confirmed yet.
 
 ## Shared five-provider chat
 
@@ -46,7 +48,7 @@ The registry currently contains 51 repository references/contracts/policies, not
 - Pipecat has a dedicated worker image, authenticated session creation, expiring client tokens, WebRTC SDP negotiation and ICE candidate endpoints. The Edge Function passes the configured OpenRouter key only to session creation.
 - LTX worker runtime fixes: the inference runner now lives in the writable per-job data directory (not the read-only upstream checkout), subprocesses use the active Python interpreter, the frame count rounds up to the model's `8n+1` requirement, configured `LTX_MAX_SECONDS` is enforced, and interrupted in-process jobs are marked failed after worker restart. The persistent model cache and job/output directories are owned by the non-root worker. `/health` now requires the worker bearer token and the Compose health check supplies it.
 - LTX source is pinned to upstream commit `4b2d053057623ddd4d0a1d3e9cd28890e9ef487f`, preserving the compatible 2B distilled pipeline instead of cloning a moving default branch. The upstream LTX-Video default branch has since been marked legacy; this worker is explicitly the legacy 2B path, not the newer LTX-2.5 model.
-- GitHub Actions is configured to publish the specialist, coding-agent, Blood Browser, Pipecat, ComfyUI and all five neural TTS inference images; the latest image-publish run is pending, so successful publication has not yet been verified.
+- GitHub Actions is configured to publish the specialist, coding-agent, Blood Browser, Pipecat, ComfyUI, FramePack, LTX and all five neural TTS inference images; the latest image-publish run is pending, so successful publication has not yet been verified.
 - The specialist registry and runtime resolver now use the actual upstream `hexgrad/kokoro` repository name.
 - smooth-handler no longer requires SPECIALIST_WORKER_URL/TOKEN for voice.session, because Pipecat uses its own PIPECAT_SESSION_URL/TOKEN endpoint.
 - voice.session endpoint URL trimming uses a slash-safe expression.
@@ -65,4 +67,4 @@ The registry currently contains 51 repository references/contracts/policies, not
 
 ## Verification status
 
-No test suite was manually run during the implementation phase. The five-agent chat and automatic TTS routing code are source-committed, and `smooth-handler` v82 is deployed to the linked Supabase project. The live chat/provider replies and TTS worker path have not been exercised. Automatic GitHub validation triggers have been paused until the implementation phase is complete. A GitHub commit proves that source files were changed, not that external workers are live or that every integration works end to end. The 51-repository import workflow is pending; no completed submodule-import commit is confirmed yet. The requested combined verification remains deferred until implementation is complete. The Expo app has not been built after adding the WebRTC native module.
+No test suite was manually run during the implementation phase. The five-agent chat and automatic TTS routing code are source-committed, and `smooth-handler` v82 is deployed to the linked Supabase project. The live chat/provider replies and TTS worker path have not been exercised. Automatic GitHub validation triggers have been paused until the implementation phase is complete. A GitHub commit proves that source files were changed, not that external workers are live or that every integration works end to end. The 51-repository import workflow is queued; no completed submodule-import commit is confirmed yet. The requested combined verification remains deferred until implementation is complete. The Expo app has not been built after adding the WebRTC native module.
