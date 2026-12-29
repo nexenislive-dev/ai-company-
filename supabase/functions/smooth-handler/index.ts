@@ -898,10 +898,11 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    if(!response.ok||result.ok!==true||typeof result.audio_base64!=="string")return json({ok:false,error:"Voice worker synthesis failed",details:String(result.detail??result.error??("HTTP "+response.status)).slice(0,400)},502);
    const bytes=Uint8Array.from(atob(result.audio_base64),(c)=>c.charCodeAt(0));
    if(!bytes.length||bytes.length>15000000)return json({ok:false,error:"Voice worker returned invalid audio size"},502);
-   const path=ownerId+"/voice/"+crypto.randomUUID()+".mp3";
-   const {error:uploadError}=await db.storage.from("company-files").upload(path,bytes,{contentType:"audio/mpeg",upsert:false});if(uploadError)throw uploadError;
+   const mimeType=String(result.mime_type??"audio/mpeg");if(!["audio/mpeg","audio/wav"].includes(mimeType))return json({ok:false,error:"Voice worker returned an unsupported audio format"},502);
+   const path=ownerId+"/voice/"+crypto.randomUUID()+(mimeType==="audio/wav"?".wav":".mp3");
+   const {error:uploadError}=await db.storage.from("company-files").upload(path,bytes,{contentType:mimeType,upsert:false});if(uploadError)throw uploadError;
    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(path,3600);if(signedError)throw signedError;
-   return json({ok:true,path,url:signed.signedUrl,mime_type:result.mime_type??"audio/mpeg",size_bytes:bytes.length,voice:result.voice??voice,engine});
+   return json({ok:true,path,url:signed.signedUrl,mime_type:mimeType,size_bytes:bytes.length,voice:result.voice??voice,engine});
   }
   if(action==="voice.transcribe"){
    const workerUrl=Deno.env.get("VOICE_WORKER_URL"),workerToken=Deno.env.get("VOICE_WORKER_TOKEN");
