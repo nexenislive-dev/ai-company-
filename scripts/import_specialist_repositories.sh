@@ -19,87 +19,48 @@ trap 'rm -f "$tmp_manifest"' EXIT
 printf 'STATUS\tREPOSITORY\tCOMMIT\tPATH\n' > "$tmp_manifest"
 
 repos=(
-  "remotion-dev/remotion"
-  "heygen-com/hyperframes"
-  "greensock/GSAP"
-  "FFmpeg/FFmpeg"
-  "mrdoob/three.js"
-  "blender/blender"
   "comfyanonymous/ComfyUI"
-  "rany2/edge-tts"
-  "openai/whisper"
-  "hexgrad/kokoro"
-  "SWivid/F5-TTS"
+  "lllyasviel/ControlNet"
+  "Tencent/HunyuanVideo"
+  "Lightricks/LTX-Video"
+  "Wan-Video/Wan2.1"
+  "lllyasviel/FramePack"
+  "OpenTalker/SadTalker"
+  "Rudrabha/Wav2Lip"
   "coqui-ai/TTS"
   "myshell-ai/OpenVoice"
-  "resemble-ai/chatterbox"
-  "pipecat-ai/pipecat"
-  "AgriciDaniel/claude-youtube"
-  "Anil-matcha/AI-Youtube-Shorts-Generator"
-  "jdepoix/youtube-transcript-api"
-  "yt-dlp/yt-dlp"
-  "googleapis/google-api-python-client"
-  "vercel/next.js"
-  "withastro/astro"
-  "tailwindlabs/tailwindcss"
-  "shadcn-ui/ui"
-  "magicuidesign/magicui"
-  "expo/expo"
-  "nativewind/nativewind"
-  "callstack/react-native-paper"
-  "nextlevelbuilder/ui-ux-pro-max-skill"
-  "anthropics/skills"
-  "anthropics/claude-code"
-  "openai/codex"
-  "All-Hands-AI/OpenHands"
-  "Aider-AI/aider"
-  "obra/superpowers"
-  "Panniantong/Agent-Reach"
-  "googlemaps/google-maps-services-python"
-  "praw-dev/praw"
-  "python-telegram-bot/python-telegram-bot"
+  "RVC-Project/Retrieval-based-Voice-Conversion-WebUI"
+  "ggerganov/llama.cpp"
+  "ollama/ollama"
+  "vllm-project/vllm"
+  "huggingface/transformers"
+  "huggingface/diffusers"
+  "langchain-ai/langchain"
+  "crewAIInc/crewAI"
+  "microsoft/autogen"
+  "browser-use/browser-use"
   "microsoft/playwright"
-  "context-dot-dev/blood-browser"
-  "mem0ai/mem0"
-  "supabase/supabase"
+  "firecrawl/firecrawl"
+  "scrapy/scrapy"
+  "projectdiscovery/nuclei"
+  "OWASP/OWASP-ZAP"
   "semgrep/semgrep"
-  "BitterSecurity/Decepticon"
-  "vxcontrol/pentagi"
-  "gr33n37/gr33n37-ip-changer"
-  "antoniaci/blackbird"
-  "affaan-m/ECC",
-  "Tencent-Hunyuan/HunyuanVideo",
-  "Lightricks/LTX-Video",
-  "Wan-Video/Wan2.1",
-  "OpenTalker/SadTalker",
-  "Rudrabha/Wav2Lip",
-  "RVC-Project/Retrieval-based-Voice-Conversion-WebUI",
-  "ggml-org/llama.cpp",
-  "ollama/ollama",
-  "vllm-project/vllm",
-  "huggingface/transformers",
-  "huggingface/diffusers",
-  "langchain-ai/langchain",
-  "crewAIInc/crewAI",
-  "microsoft/autogen",
-  "browser-use/browser-use",
-  "firecrawl/firecrawl",
-  "scrapy/scrapy",
-  "projectdiscovery/nuclei",
-  "zaproxy/zaproxy",
-  "continuedev/continue",
-  "SWE-agent/SWE-agent",
-  "getumbrel/llama-gpt",
-  "BerriAI/litellm",
-  "FlowiseAI/Flowise",
-  "n8n-io/n8n",
-  "modelcontextprotocol/servers",
-  "anthropics/anthropic-cookbook",
-  "googleapis/python-genai",
-  "NVIDIA/TensorRT-LLM",
-  "NVIDIA/NeMo",
-  "KhronosGroup/glTF",
-  "godotengine/godot",
+  "Aider-AI/aider"
+  "continuedev/continue"
+  "OpenHands/OpenHands"
+  "princeton-nlp/SWE-agent"
+  "getumbrel/llama-gpt"
+  "BerriAI/litellm"
+  "FlowiseAI/Flowise"
+  "n8n-io/n8n"
+  "modelcontextprotocol/servers"
+  "anthropics/anthropic-cookbook"
+  "google-gemini/generative-ai-python"
+  "NVIDIA/TensorRT-LLM"
+  "NVIDIA/NeMo"
+  "blender/blender"
+  "KhronosGroup/glTF"
+  "godotengine/godot"
   "opencv/opencv"
 )
 
