@@ -75,7 +75,7 @@ jobs:
           python-version: '3.12'
       - name: Compile worker Python sources
         run: |
-          python -m compileall -q specialist-worker framepack-worker ltx-worker voice-worker pipecat-worker coding-agent-worker voice-engines
+          python -m compileall -q specialist-worker blackbird-worker ip-rotation-worker framepack-worker ltx-worker voice-worker pipecat-worker coding-agent-worker voice-engines
           bash -n scripts/import_specialist_repositories.sh
       - name: Validate FramePack, ControlNet and LTX wiring
         run: |
@@ -95,6 +95,16 @@ jobs:
           assert 'media.controlnet.generate' in edge and '/comfyui/upload' in specialist
           assert 'security.decepticon.assess' in edge and '/security/decepticon/assess' in specialist
           assert 'blackbird.self_audit' in edge and '/blackbird/self-audit' in specialist
+          assert '@app.post(\"/blackbird/self-audit\")' in specialist
+          assert '@app.post(\"/ip-rotation/rotate\")' in specialist
+          assert '@app.get(\"/ip-rotation/public-ip\")' in specialist
+          assert 'Signal.NEWNYM' in Path('ip-rotation-worker/app.py').read_text()
+          assert '471ef970b4cd45378de1270c1b2b06687aa158b7' in Path('blackbird-worker/Dockerfile').read_text()
+          assert '@app.post(\"/blackbird/self-audit\")' in specialist
+          assert '@app.post(\"/ip-rotation/rotate\")' in specialist
+          assert '@app.get(\"/ip-rotation/public-ip\")' in specialist
+          assert 'Signal.NEWNYM' in Path('ip-rotation-worker/app.py').read_text()
+          assert '471ef970b4cd45378de1270c1b2b06687aa158b7' in Path('blackbird-worker/Dockerfile').read_text()
           assert 'ip.rotation.rotate' in edge and '/ip-rotation/rotate' in specialist
           assert 'Signal.NEWNYM' in Path('ip-rotation-worker/app.py').read_text()
           assert '471ef970b4cd45378de1270c1b2b06687aa158b7' in Path('blackbird-worker/Dockerfile').read_text()
