@@ -50,6 +50,12 @@ const BINDINGS: RuntimeBinding[] = [
   { repository: "obra/superpowers", capability: "Systematic debugging skill guidance", action: "task.run / specialist_skills.ts", worker: "Pinned upstream SKILL.md loader", requiredSecrets: [], readiness: "app_local", limitation: "Loads debugging guidance only; tests and patches still require separate execution." },
   { repository: "Panniantong/Agent-Reach", capability: "Agent research workflow guidance", action: "task.run / specialist_skills.ts", worker: "Pinned upstream SKILL.md loader", requiredSecrets: [], readiness: "app_local", limitation: "Loads skill instructions only; does not install its CLI or third-party account connectors." },
   { repository: "affaan-m/ECC", capability: "Engineering coding standards guidance", action: "task.run / specialist_skills.ts", worker: "Pinned upstream SKILL.md loader", requiredSecrets: [], readiness: "app_local", limitation: "Loads one pinned coding-standards skill; the complete ECC plugin suite is not installed." },
+
+  { repository: "anthropics/claude-code", capability: "Autonomous repository coding via Claude Code CLI", action: "specialist.call / agent.run", worker: "coding-agent-worker", requiredSecrets: ["CODING_AGENT_WORKER_URL", "CODING_AGENT_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Requires Anthropic key, fine-grained GITHUB_TOKEN, and exact AI_AGENT_ALLOWED_REPOS allowlist." },
+  { repository: "openai/codex", capability: "Autonomous repository coding via Codex CLI", action: "specialist.call / agent.run", worker: "coding-agent-worker", requiredSecrets: ["CODING_AGENT_WORKER_URL", "CODING_AGENT_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Uses OpenRouter custom provider because no OpenAI key is configured; worker pushes only an isolated branch." },
+  { repository: "All-Hands-AI/OpenHands", capability: "Headless coding agent via OpenHands CLI", action: "specialist.call / agent.run", worker: "coding-agent-worker", requiredSecrets: ["CODING_AGENT_WORKER_URL", "CODING_AGENT_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Uses the OpenHands headless CLI inside the worker container, not the full OpenHands Docker runtime." },
+  { repository: "Aider-AI/aider", capability: "Repository-aware AI code editing via Aider CLI", action: "specialist.call / agent.run", worker: "coding-agent-worker", requiredSecrets: ["CODING_AGENT_WORKER_URL", "CODING_AGENT_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Requires OpenRouter model, fine-grained GitHub token, and repository allowlist." },
+  { repository: "context-dot-dev/blood-browser", capability: "Lightweight rendered-page browser and HTML extraction", action: "specialist.call / blood-browser.html", worker: "specialist-worker + Blood Browser service", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Requires BLOOD_BROWSER_URL/TOKEN and a separately deployed Blood Browser service; public HTTPS URLs only." },
 ];
 
 export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
@@ -57,6 +63,11 @@ export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
   const terms: Record<string, string[]> = {
     "blender/blender": ["blender", "3d scene", "3d render"],
     "remotion-dev/remotion": ["remotion", "react video", "video render project", "render mp4", "motion graphics video"],
+    "anthropics/claude-code": ["claude code", "claude-code"],
+    "openai/codex": ["codex cli", "openai codex"],
+    "All-Hands-AI/OpenHands": ["openhands"],
+    "Aider-AI/aider": ["aider", "aider coding agent"],
+    "context-dot-dev/blood-browser": ["blood browser", "blood-browser"],
     "FFmpeg/FFmpeg": ["ffmpeg", "encode", "convert video", "mp4"],
     "microsoft/playwright": ["browser", "playwright", "scrape", "website research"],
     "expo/expo": ["apk", "android app", "expo", "react native"],
