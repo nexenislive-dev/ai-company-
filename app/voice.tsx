@@ -96,8 +96,8 @@ async function executeVoiceTool(name:string,args:any){
   case 'termux_run': result=await termuxRun(Array.isArray(args.argv)?args.argv.map(String):[],args.cwd?String(args.cwd):undefined,Number(args.timeout_seconds??30));break;
   case 'speak_text': {
    const text=String(args.text??'').trim();if(!text||text.length>5000)throw new Error('Speech text must contain 1-5000 characters.');
-   const engine=String(args.engine??'kokoro');
-   if(!['kokoro','f5-tts','coqui','openvoice','chatterbox'].includes(engine))throw new Error('Unsupported neural TTS engine.');
+   const engine=String(args.engine??'auto');
+   if(!['auto','kokoro','f5-tts','coqui','openvoice','chatterbox'].includes(engine))throw new Error('Unsupported neural TTS engine.');
    const speech:any=await runCompanyAction('voice.synthesize',{text,engine,language:String(args.language??'en'),voice:String(args.voice??'af_heart'),reference_audio_base64:args.reference_audio_base64?String(args.reference_audio_base64):undefined,reference_text:args.reference_text?String(args.reference_text):undefined});
    if(!speech?.ok||!speech.url)throw new Error(speech?.error??'Speech synthesis failed.');
    await Linking.openURL(speech.url);
@@ -173,7 +173,7 @@ export default function Voice({inline=false,onClose}:{inline?:boolean;onClose?:(
     {name:'termux_read_file',description:'Read a text file from the paired local Termux workspace or shared storage.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'}},required:['path']}},
     {name:'termux_write_file',description:'Write or update a text file only inside the paired Termux AI Company workspace.',parameters:{type:'OBJECT',properties:{path:{type:'STRING'},content:{type:'STRING'}},required:['path','content']}},
     {name:'termux_run',description:'Run an allowlisted build or Git command inside the paired Termux AI Company workspace. Never use destructive commands, shell interpreters, or run commands outside the workspace.',parameters:{type:'OBJECT',properties:{argv:{type:'ARRAY',items:{type:'STRING'}},cwd:{type:'STRING'},timeout_seconds:{type:'INTEGER'}},required:['argv']}},
-    {name:'speak_text',description:'Generate spoken audio using a selected private neural TTS engine. Use Kokoro by default; F5-TTS, Coqui and OpenVoice require user-authorized reference audio and F5-TTS also requires its transcript.',parameters:{type:'OBJECT',properties:{text:{type:'STRING'},engine:{type:'STRING'},language:{type:'STRING'},voice:{type:'STRING'},reference_audio_base64:{type:'STRING'},reference_text:{type:'STRING'}},required:['text']}},
+    {name:'speak_text',description:'Generate spoken audio using the best available private neural TTS engine. Auto tries Kokoro first, then other configured engines, and finally Edge TTS; voice-cloning engines require user-authorized reference audio.',parameters:{type:'OBJECT',properties:{text:{type:'STRING'},engine:{type:'STRING'},language:{type:'STRING'},voice:{type:'STRING'},reference_audio_base64:{type:'STRING'},reference_text:{type:'STRING'}},required:['text']}},
     {name:'generate_image',description:'Generate an image and save it to the owner private cloud storage.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING',description:'Detailed image prompt'}},required:['prompt']}},
     {name:'check_image_status',description:'Check a previously queued ComfyUI image generation job and save the completed image.',parameters:{type:'OBJECT',properties:{request_id:{type:'STRING'}},required:['request_id']}},
     {name:'check_blender_status',description:'Check the status of a previously generated Blender render and return its private video URL when complete.',parameters:{type:'OBJECT',properties:{render_id:{type:'STRING'}},required:['render_id']}},
