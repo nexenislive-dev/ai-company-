@@ -1,6 +1,6 @@
 /**
  * Curated specialist repository routing for AI Company Ultimate.
- * 50 valid, unique upstream references. These are routed and inspected on demand;
+ * 49 valid, unique upstream references. These are routed and inspected on demand;
  * they are NOT represented as vendored or fully integrated source code.
  */
 export const SPECIALIST_REPOSITORIES = [
