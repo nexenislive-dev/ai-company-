@@ -87,6 +87,7 @@ jobs:
       - name: Validate FramePack, ControlNet and LTX wiring
         run: |
           python - <<'PY'
+          import re
           from pathlib import Path
           framepack = Path('framepack-worker/app.py').read_text()
           framepack_docker = Path('framepack-worker/Dockerfile').read_text()
