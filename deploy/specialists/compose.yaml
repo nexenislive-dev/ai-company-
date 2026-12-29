@@ -7,7 +7,6 @@ services:
     env_file: .env
     environment:
       BLOOD_BROWSER_TOKEN: ${BLOOD_BROWSER_TOKEN:?set BLOOD_BROWSER_TOKEN}
-      COMFYUI_URL: http://comfyui:8188
       BB_PORT: "9222"
     expose:
       - "9222"
@@ -41,6 +40,10 @@ services:
       SPECIALIST_WORKER_TOKEN: ${SPECIALIST_WORKER_TOKEN:?set SPECIALIST_WORKER_TOKEN}
       BLOOD_BROWSER_URL: http://blood-browser:9222
       BLOOD_BROWSER_TOKEN: ${BLOOD_BROWSER_TOKEN:?set BLOOD_BROWSER_TOKEN}
+      COMFYUI_URL: http://comfyui:8188
+      COMFY_JOB_STORE_PATH: /data/comfy-jobs.json
+    volumes:
+      - specialist-data:/data
     ports:
       - "127.0.0.1:8790:8790"
     restart: unless-stopped
