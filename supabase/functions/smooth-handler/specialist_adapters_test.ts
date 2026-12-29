@@ -4,9 +4,20 @@ import { specialistSkillsForTask } from "./specialist_skills.ts";
 
 Deno.test("adapter registry has explicit and honest integration statuses", () => {
   const counts = specialistAdapterCounts();
-  assertEquals(counts.total, 49);
+  assertEquals(counts.total, 51);
   assertEquals(counts.integrated, 39);
-  assertEquals(counts.reference_only, 10);
+  assertEquals(counts.reference_only, 12);
+});
+
+
+Deno.test("ControlNet and FramePack have concrete worker execution paths", () => {
+  const control = SPECIALIST_ADAPTERS.find(x => x.repository === "lllyasviel/ControlNet");
+  const framepack = SPECIALIST_ADAPTERS.find(x => x.repository === "lllyasviel/FramePack");
+  assert(control && control.status === "integrated");
+  assert(control.invocation.includes("media.controlnet.generate"));
+  assert(framepack && framepack.status === "integrated");
+  assert(framepack.invocation.includes("media.framepack.generate"));
+  assertEquals(SPECIALIST_ADAPTERS.length, 51);
 });
 
 Deno.test("video 3D tasks route to Blender and FFmpeg adapters", () => {
