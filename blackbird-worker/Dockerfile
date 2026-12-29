@@ -6,7 +6,7 @@ WORKDIR /opt/blackbird
 RUN git init . && git remote add origin https://github.com/antoniaci/blackbird.git && git fetch --depth 1 origin ${BLACKBIRD_REF} && git checkout --detach FETCH_HEAD
 RUN pip install --no-cache-dir -r requirements.txt fastapi uvicorn
 COPY app.py /app.py
-RUN useradd --create-home --uid 10001 blackbird && mkdir -p /opt/blackbird/results /data && chown -R blackbird:blackbird /opt/blackbird /data
+RUN useradd --create-home --uid 10001 blackbird && mkdir -p /data/results && ln -s /data/results /opt/blackbird/results && chown -R blackbird:blackbird /opt/blackbird /data
 USER blackbird
 ENV BLACKBIRD_RESULTS=/data/results
 EXPOSE 8087
