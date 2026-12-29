@@ -1,0 +1,58 @@
+name: ai-company-specialists
+services:
+  specialist-worker:
+    build:
+      context: ../..
+      dockerfile: specialist-worker/Dockerfile
+    env_file: .env
+    environment:
+      SPECIALIST_WORKER_TOKEN: ${SPECIALIST_WORKER_TOKEN:?set SPECIALIST_WORKER_TOKEN}
+    ports:
+      - "127.0.0.1:8790:8790"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8790/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 20s
+
+  voice-worker:
+    build:
+      context: ../..
+      dockerfile: voice-worker/Dockerfile
+    env_file: .env
+    environment:
+      VOICE_WORKER_TOKEN: ${VOICE_WORKER_TOKEN:?set VOICE_WORKER_TOKEN}
+      WHISPER_MODEL: ${WHISPER_MODEL:-base}
+      WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
+      WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
+    ports:
+      - "127.0.0.1:8090:8090"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', headers={'Authorization':'Bearer '+__import__('os').environ['VOICE_WORKER_TOKEN']}, timeout=5)"]
+      interval: 45s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+  coding-agent-worker:
+    build:
+      context: ../..
+      dockerfile: coding-agent-worker/Dockerfile
+    env_file: .env
+    environment:
+      CODING_AGENT_TOKEN: ${CODING_AGENT_TOKEN:?set CODING_AGENT_TOKEN}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:?set fine-grained GITHUB_TOKEN}
+      AI_AGENT_ALLOWED_REPOS: ${AI_AGENT_ALLOWED_REPOS:?set exact owner/repo allowlist}
+      AGENT_TIMEOUT_SECONDS: ${AGENT_TIMEOUT_SECONDS:-1200}
+    ports:
+      - "127.0.0.1:8791:8791"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; r=urllib.request.Request('http://127.0.0.1:8791/health',headers={'Authorization':'Bearer '+os.environ['CODING_AGENT_TOKEN']}); urllib.request.urlopen(r,timeout=5)"]
+      interval: 45s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
