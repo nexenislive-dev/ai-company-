@@ -55,6 +55,26 @@ services:
       retries: 4
       start_period: 10m
 
+  coqui-engine:
+    profiles: ["gpu"]
+    build:
+      context: ../../voice-engines/coqui
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      COQUI_WORKER_TOKEN: ${COQUI_TTS_ENGINE_TOKEN:?set COQUI_TTS_ENGINE_TOKEN}
+      COQUI_DEVICE: ${COQUI_DEVICE:-cuda}
+    expose:
+      - "8094"
+    gpus: all
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8094/health',headers={'Authorization':'Bearer '+os.environ['COQUI_WORKER_TOKEN']}); urllib.request.urlopen(q,timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 4
+      start_period: 10m
+
   voice-worker:
     build:
       context: ../..
@@ -70,6 +90,8 @@ services:
       KOKORO_DEFAULT_VOICE: ${KOKORO_DEFAULT_VOICE:-af_heart}
       F5_TTS_ENGINE_URL: http://f5-tts-engine:8093
       F5_TTS_ENGINE_TOKEN: ${F5_TTS_ENGINE_TOKEN:-}
+      COQUI_TTS_ENGINE_URL: http://coqui-engine:8094
+      COQUI_TTS_ENGINE_TOKEN: ${COQUI_TTS_ENGINE_TOKEN:-}
     ports:
       - "127.0.0.1:8090:8090"
     restart: unless-stopped
