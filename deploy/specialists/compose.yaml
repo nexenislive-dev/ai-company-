@@ -62,7 +62,7 @@ services:
       dockerfile: Dockerfile
     env_file: .env
     environment:
-      COQUI_WORKER_TOKEN: ${COQUI_TTS_ENGINE_TOKEN:?set COQUI_TTS_ENGINE_TOKEN}
+      COQUI_WORKER_TOKEN: ${COQUI_TTS_ENGINE_TOKEN:-}
       COQUI_DEVICE: ${COQUI_DEVICE:-cuda}
     expose:
       - "8094"
