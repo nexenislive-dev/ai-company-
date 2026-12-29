@@ -11,15 +11,15 @@ The registry currently contains 49 repository references. These are **49 code pa
 | Repository references | 49 |
 | Entries with an adapter, workflow, skill loader, or guarded policy | 49 |
 | Entries with no application path | 0 |
-| TTS engines with inference containers in this repository | 4 (Kokoro-82M, F5-TTS, Coqui XTTS, Chatterbox) |
-| TTS engines still requiring separate inference containers | 1 |
+| TTS engines with inference containers in this repository | 5 (Kokoro-82M, F5-TTS, Coqui XTTS, OpenVoice V2, Chatterbox) |
+| TTS engines still requiring separate inference containers | 0 |
 | Entries requiring separately deployed services or credentials | Multiple; see limitations below |
 
 ## Actual implementations in this repository
 
 - Coding agents: Claude Code, Codex, OpenHands and Aider have a worker invocation path. The worker must be deployed and configured with provider credentials, a fine-grained GitHub token and repository allowlist.
 - Browser: Blood Browser has a worker adapter and deployment files. The separate upstream browser service must be deployed; it is pre-alpha and should remain private.
-- Voice: Edge TTS and faster-whisper have local worker implementations. Kokoro-82M, F5-TTS, Coqui XTTS and Chatterbox now have dedicated inference containers wired into `deploy/specialists/compose.yaml`; Kokoro downloads Apache-licensed weights on first use, while F5-TTS, Coqui and Chatterbox are optional CUDA profiles. F5-TTS and Coqui require owner-authorized reference audio; Chatterbox supports it optionally. Common F5-TTS pretrained weights are CC-BY-NC; XTTS has separate Coqui Public Model License terms. OpenVoice still has an engine-router contract only.
+- Voice: Edge TTS and faster-whisper have local worker implementations. Kokoro-82M, F5-TTS, Coqui XTTS, OpenVoice V2 and Chatterbox now have dedicated inference containers wired into `deploy/specialists/compose.yaml`; Kokoro runs in the default CPU-capable stack, while the other four are optional CUDA profiles. F5-TTS, Coqui and OpenVoice require owner-authorized reference audio; Chatterbox supports it optionally. Common F5-TTS pretrained weights are CC-BY-NC; XTTS has separate Coqui Public Model License terms; OpenVoice V2 source is MIT but MeloTTS/checkpoint terms must also be reviewed.
 - Realtime voice: Pipecat now has a dedicated FastAPI SmallWebRTC session worker using local Whisper STT, Kokoro ONNX TTS and the existing OpenRouter key. It returns short-lived session tokens and accepts SDP/ICE signaling. Public HTTPS reverse proxy and TURN configuration are still required for production reachability.
 - Security: Decepticon, IP Changer and Blackbird have fail-closed policy/catalog paths only. Offensive execution, IP evasion and bulk third-party enumeration are not exposed.
 - PentAGI: the upstream repository is available at https://github.com/vxcontrol/pentagi. A standalone deployment installer is provided at deploy/pentagi/install.sh. PentAGI is not embedded into the main worker or exposed as an autonomous target-execution API; deploy it separately, keep it private, and use it only for owner-controlled or explicitly authorized security assessments. It requires Docker Compose, at least 2 vCPU, 4 GB RAM and 20 GB disk. The install script has not been executed against a cloud host from this repository-editing session.
@@ -29,7 +29,7 @@ The registry currently contains 49 repository references. These are **49 code pa
 - specialist-worker/Dockerfile copies guarded_security.py. The worker health endpoint is bearer-authenticated, and Mem0 add/search rejects cross-owner user_id overrides.
 - The specialist Compose health check now supplies the worker bearer token.
 - The specialist Compose stack includes the Kokoro inference service and routes voice synthesis to it over the private Docker network.
-- The specialist Compose stack includes F5-TTS, Coqui XTTS and Chatterbox as optional GPU profiles; the main voice worker forwards explicit reference audio (and transcript for F5-TTS) and language settings to the matching inference service.
+- The specialist Compose stack includes F5-TTS, Coqui XTTS, OpenVoice V2 and Chatterbox as optional GPU profiles; the main voice worker forwards explicit reference audio (and transcript for F5-TTS) and language settings to the matching inference service.
 - Pipecat has a dedicated worker image, authenticated session creation, expiring client tokens, WebRTC SDP negotiation and ICE candidate endpoints. The Edge Function passes the configured OpenRouter key only to session creation.
 - GitHub Actions now publishes the Kokoro inference image alongside the voice, coding-agent, specialist and Blood Browser images.
 - The specialist registry and runtime resolver now use the actual upstream `hexgrad/kokoro` repository name.
@@ -40,7 +40,7 @@ The registry currently contains 49 repository references. These are **49 code pa
 ## External deployment/configuration still required
 
 - Deploy specialist-worker, voice-worker, coding-agent-worker and Pipecat worker, then configure their URLs and tokens in Supabase Edge Function secrets. Blood Browser remains a separate upstream service.
-- Kokoro is included in the default specialist Compose stack; its token is worker-internal and its model weights download on first use. F5-TTS, Coqui XTTS and Chatterbox are included behind the optional `gpu` Compose profile and require an NVIDIA GPU plus their engine tokens. OpenVoice still needs a separate inference implementation.
+- Kokoro is included in the default specialist Compose stack; its token is worker-internal and its model weights download on first use. F5-TTS, Coqui XTTS, OpenVoice V2 and Chatterbox are included behind the optional `gpu` Compose profile and require an NVIDIA GPU plus their engine tokens.
 - Configure Pipecat's public HTTPS reverse proxy and TURN ICE servers for restrictive NATs.
 - Deploy ComfyUI on suitable GPU infrastructure if image generation through that adapter is required.
 - Deploy PentAGI separately using deploy/pentagi/install.sh. The installer needs a supported provider key supplied by the operator at deployment time; it does not extract secrets from Supabase.
