@@ -8,6 +8,7 @@ on:
       - 'voice-engines/kokoro/**'
       - 'voice-engines/f5-tts/**'
       - 'voice-engines/coqui/**'
+      - 'voice-engines/chatterbox/**'
       - 'pipecat-worker/**'
       - 'coding-agent-worker/**'
       - 'specialist-worker/**'
@@ -34,6 +35,9 @@ jobs:
             dockerfile: Dockerfile
           - image: coqui-engine
             context: ./voice-engines/coqui
+            dockerfile: Dockerfile
+          - image: chatterbox-engine
+            context: ./voice-engines/chatterbox
             dockerfile: Dockerfile
           - image: pipecat-worker
             context: ./pipecat-worker
