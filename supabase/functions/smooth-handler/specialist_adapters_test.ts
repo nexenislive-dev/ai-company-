@@ -23,9 +23,9 @@ Deno.test("browser, Expo and Supabase routes map to implemented runtime paths", 
 });
 
 Deno.test("unknown upstream projects remain reference-only", () => {
-  const match = specialistAdaptersForTask("Use Remotion for React video");
-  assertEquals(match[0]?.repository, "remotion-dev/remotion");
-  assertEquals(match[0]?.status, "integrated");
+  const match = specialistAdaptersForTask("Use Hyperframes for HTML video");
+  assertEquals(match[0]?.repository, "heygen-com/hyperframes");
+  assertEquals(match[0]?.status, "reference_only");
   assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 26);
 });
 
