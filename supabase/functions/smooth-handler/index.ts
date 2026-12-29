@@ -567,6 +567,48 @@ Deno.serve(async(req)=>{
       }catch(e){githubCommitError=String(e instanceof Error?e.message:e).slice(0,500);}
      }else githubCommitError="GITHUB_TOKEN missing; source ZIP was saved but no GitHub branch/PR was created.";
     }
+    let codingAgentRun:any=null;
+    const requestedAgentText=String(task.title)+" "+String(task.description);
+    const agentMatch=requestedAgentText.match(/\\b(claude[ -]code|codex(?: cli)?|openhands|aider)\\b/i);
+    if(agentMatch){
+     const requestedName=agentMatch[1].toLowerCase().replace(/\\s+/g,"-");
+     const agent=requestedName.startsWith("claude")?"claude-code":requestedName.startsWith("codex")?"codex":requestedName;
+     const agentUrl=(Deno.env.get("CODING_AGENT_WORKER_URL")??"").replace(/\\/+$/,"");
+     const agentToken=Deno.env.get("CODING_AGENT_WORKER_TOKEN")??"";
+     const provider=agent==="claude-code"?providers.find(p=>p.name==="claude"):providers.find(p=>p.name==="openrouter");
+     const providerApiKey=provider?providerKey(provider):"";
+     if(!agentUrl||!agentToken||!providerApiKey){
+      codingAgentRun={status:"not_configured",agent,error:"Coding agent worker URL/token or required provider key is missing."};
+     }else{
+      try{
+       const agentEndpoint=new URL(agentUrl);
+       if(agentEndpoint.protocol!=="https:"&&agentEndpoint.hostname!=="localhost"&&agentEndpoint.hostname!=="127.0.0.1")throw new Error("Coding agent worker URL must use HTTPS");
+       const model=agent==="claude-code"?(Deno.env.get("CLAUDE_MODEL")??provider?.model??"claude-sonnet-4-5"):(Deno.env.get("OPENROUTER_MODEL")??provider?.model??"openai/gpt-4o-mini");
+       const agentResponse=await fetch(agentEndpoint.toString()+"/agent/run",{method:"POST",headers:{"Authorization":"Bearer "+agentToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,agent,repository:"nexenislive-dev/ai-company-",base_branch:"main",task:requestedAgentText,model,provider:agent==="claude-code"?"anthropic":"openrouter",provider_api_key:providerApiKey}),signal:AbortSignal.timeout(170000)});
+       const agentResult=await agentResponse.json().catch(()=>({}));
+       if(!agentResponse.ok||agentResult.ok!==true)throw new Error(String(agentResult.detail??agentResult.error??("Coding agent HTTP "+agentResponse.status)).slice(0,900));
+       codingAgentRun={status:"completed",...agentResult};
+       const gh=Deno.env.get("GITHUB_TOKEN");
+       if(gh&&agentResult.branch){
+        const pr=await githubWrite("https://api.github.com/repos/nexenislive-dev/ai-company-/pulls",gh,"POST",{title:"AI Company coding agent: "+agent,head:agentResult.branch,base:"main",body:"Automated isolated coding-agent implementation. Review the changes before merging.\n\n"+String(agentResult.summary??"")});
+        codingAgentRun.pull_request=pr.html_url;
+       }
+      }catch(e){codingAgentRun={status:"failed",agent,error:String(e instanceof Error?e.message:e).slice(0,1200)};}
+     }
+    }
+    let bloodBrowserResult:any=null;
+    if(/\\bblood[ -]browser\\b/i.test(requestedAgentText)){
+     const target=requestedAgentText.match(/https:\\/\\/[^\\s"'<>]+/i)?.[0];
+     const specialistUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\\/+$/,"");
+     const specialistToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
+     if(target&&specialistUrl&&specialistToken){
+      try{
+       const response=await fetch(specialistUrl+"/blood-browser/html",{method:"POST",headers:{"Authorization":"Bearer "+specialistToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,url:target}),signal:AbortSignal.timeout(60000)});
+       const payload=await response.json().catch(()=>({}));
+       bloodBrowserResult=response.ok?payload:{ok:false,error:String(payload.detail??"Blood Browser request failed")};
+      }catch(e){bloodBrowserResult={ok:false,error:String(e).slice(0,500)};}
+     }else bloodBrowserResult={ok:false,error:"Include a public HTTPS URL and deploy/configure the specialist and Blood Browser services."};
+    }
     let apkBuild:any=null;
     const apkRequested=/\b(?:apk|android app|android application|mobile app|expo app|react native app|build.*android)\b/i.test(String(task.title)+" "+String(task.description));
     if(apkRequested){
@@ -616,10 +658,10 @@ Deno.serve(async(req)=>{
     }
    }
 const reviewer=await askAI([{role:"system",content:"Review this task completion report for unsupported claims, missing requirements and security concerns. Return concise review. Do not claim tests ran."},{role:"user",content:JSON.stringify({summary:result.summary,steps:result.steps,deliverables:result.deliverables,files:(result.files??[]).map((x:any)=>x.path)})}]);
-    const finalResult=JSON.stringify({summary:result.summary,steps:result.steps??[],deliverables:result.deliverables??[],artifact,apk_build:apkBuild,website_build:websiteBuild,github_pull_request:githubPullRequest?{url:githubPullRequest.html_url,number:githubPullRequest.number,branch:githubPullRequest.head?.ref}:null,github_commit_error:githubCommitError,review:reviewer.content,generated_by:work.provider,reviewed_by:reviewer.provider,tests_executed:false,execution_mode:"Supabase Edge Function on-demand task execution",public_repositories_considered:result.public_repositories_considered??[],specialist_adapters:adapterRouting});
+    const finalResult=JSON.stringify({summary:result.summary,steps:result.steps??[],deliverables:result.deliverables??[],artifact,coding_agent: codingAgentRun,blood_browser:bloodBrowserResult,apk_build:apkBuild,website_build:websiteBuild,github_pull_request:githubPullRequest?{url:githubPullRequest.html_url,number:githubPullRequest.number,branch:githubPullRequest.head?.ref}:null,github_commit_error:githubCommitError,review:reviewer.content,generated_by:work.provider,reviewed_by:reviewer.provider,tests_executed:false,execution_mode:"Supabase Edge Function on-demand task execution",public_repositories_considered:result.public_repositories_considered??[],specialist_adapters:adapterRouting});
     const {error:updateError}=await db.from("tasks").update({status:(apkBuild?.status==="queued"||websiteBuild?.status==="queued")?"running":"completed",result:finalResult,updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);if(updateError)throw updateError;
     await storeAgentMessage(db,ownerId,"Task Execution Agent","Completed task: "+String(task.title)+"\n"+String(result.summary??"")+"\nDeliverables: "+(artifact?.name??"report only")+(githubPullRequest?"\nGitHub review PR: "+githubPullRequest.html_url:"")+(websiteBuild?.status==="queued"?"\nWebsite build job queued: "+websiteBuild.job_id:"")+(githubCommitError?"\nGitHub write not completed: "+githubCommitError:""));
-    return json({ok:true,task_id:taskId,status:(apkBuild?.status==="queued"||websiteBuild?.status==="queued")?"running":"completed",result:{...result,artifact,apk_build:apkBuild,website_build:websiteBuild,github_pull_request:githubPullRequest?{url:githubPullRequest.html_url,number:githubPullRequest.number,branch:githubPullRequest.head?.ref}:null,github_commit_error:githubCommitError,review:reviewer.content,tests_executed:false,execution_mode:"on-demand",specialist_adapters:adapterRouting}});
+    return json({ok:true,task_id:taskId,status:(apkBuild?.status==="queued"||websiteBuild?.status==="queued")?"running":"completed",result:{...result,artifact,coding_agent:codingAgentRun,blood_browser:bloodBrowserResult,apk_build:apkBuild,website_build:websiteBuild,github_pull_request:githubPullRequest?{url:githubPullRequest.html_url,number:githubPullRequest.number,branch:githubPullRequest.head?.ref}:null,github_commit_error:githubCommitError,review:reviewer.content,tests_executed:false,execution_mode:"on-demand",specialist_adapters:adapterRouting}});
    }catch(e){
     await db.from("tasks").update({status:"failed",result:"Task execution failed: "+(e instanceof Error?e.message:String(e)),updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);
     throw e;
