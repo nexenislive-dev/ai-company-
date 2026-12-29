@@ -1067,6 +1067,44 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(outputPath,3600);if(signedError)throw signedError;
    return json({ok:true,artifact,url:signed.signedUrl,size_bytes:imageBytes.length,blender_log:result.blender_log});
   }
+  if(action==="media.controlnet.generate"){
+   const prompt=String(body.prompt??"").trim(),sourcePath=String(body.control_image_storage_path??"");
+   const checkpoint=String(body.checkpoint??"sd_xl_base_1.0.safetensors"),controlnetModel=String(body.controlnet_model??"");
+   const width=Number(body.width??1024),height=Number(body.height??1024),strength=Number(body.strength??1);
+   if(!prompt||prompt.length>2000)return json({ok:false,error:"ControlNet prompt must contain 1-2000 characters"},400);
+   if(!sourcePath.startsWith(ownerId+"/")||sourcePath.includes(".."))return json({ok:false,error:"Control image must be stored in your private workspace"},403);
+   if(!/^[A-Za-z0-9_.-]{3,160}$/.test(checkpoint)||!/^[A-Za-z0-9_.-]{3,160}$/.test(controlnetModel))return json({ok:false,error:"Choose an installed ComfyUI checkpoint and ControlNet model filename"},400);
+   if(!Number.isInteger(width)||width<256||width>1536||!Number.isInteger(height)||height<256||height>1536||!Number.isFinite(strength)||strength<0||strength>2)return json({ok:false,error:"Invalid ControlNet dimensions or strength"},400);
+   const workerUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
+   if(!workerUrl||!workerToken)return json({ok:false,error:"ComfyUI specialist worker is not configured"},503);
+   const {data:imageFile,error:imageError}=await db.storage.from("company-files").download(sourcePath);if(imageError||!imageFile)return json({ok:false,error:"Private control image could not be read"},404);
+   if(imageFile.size>15000000)return json({ok:false,error:"Control image exceeds 15MB"},413);
+   const mimeType=imageFile.type||"image/png";if(!["image/png","image/jpeg","image/webp"].includes(mimeType))return json({ok:false,error:"ControlNet accepts PNG, JPEG or WebP control images"},415);
+   const imageBytes=new Uint8Array(await imageFile.arrayBuffer());let binary="";for(let i=0;i<imageBytes.length;i+=0x8000)binary+=String.fromCharCode(...imageBytes.subarray(i,i+0x8000));
+   const uploaded=await fetch(workerUrl+"/comfyui/upload",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,image_base64:btoa(binary),mime_type:mimeType}),signal:AbortSignal.timeout(90000)});
+   const uploadResult=await uploaded.json().catch(()=>({}));if(!uploaded.ok||uploadResult.ok!==true)return json({ok:false,error:"ComfyUI could not upload the private control image",details:String(uploadResult.detail??uploadResult.error??("HTTP "+uploaded.status)).slice(0,500)},502);
+   const imageName=String(uploadResult.subfolder??"")?String(uploadResult.subfolder)+"/"+String(uploadResult.name):String(uploadResult.name);
+   const workflow:any={
+    "4":{class_type:"CheckpointLoaderSimple",inputs:{ckpt_name:checkpoint}},
+    "5":{class_type:"EmptyLatentImage",inputs:{width,height,batch_size:1}},
+    "6":{class_type:"CLIPTextEncode",inputs:{text:prompt,clip:["4",1]}},
+    "7":{class_type:"CLIPTextEncode",inputs:{text:"low quality, blurry, distorted, watermark, text, artifacts",clip:["4",1]}},
+    "8":{class_type:"LoadImage",inputs:{image:imageName}},
+    "9":{class_type:"ControlNetLoader",inputs:{control_net_name:controlnetModel}},
+    "10":{class_type:"ControlNetApplyAdvanced",inputs:{positive:["6",0],negative:["7",0],control_net:["9",0],image:["8",0],strength,start_percent:0,end_percent:1}},
+    "3":{class_type:"KSampler",inputs:{seed:Math.floor(Math.random()*9007199254740000),steps:28,cfg:7,sampler_name:"euler",scheduler:"normal",denoise:1,model:["4",0],positive:["10",0],negative:["10",1],latent_image:["5",0]}},
+    "11":{class_type:"VAEDecode",inputs:{samples:["3",0],vae:["4",2]}},
+    "12":{class_type:"SaveImage",inputs:{filename_prefix:"AICompany_ControlNet_"+crypto.randomUUID(),images:["11",0]}}
+   };
+   const queued=await fetch(workerUrl+"/comfyui/queue",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,workflow}),signal:AbortSignal.timeout(30000)});
+   const queueResult=await queued.json().catch(()=>({})),promptId=String(queueResult.result?.prompt_id??"");
+   if(queueResult.result?.node_errors&&Object.keys(queueResult.result.node_errors).length)return json({ok:false,error:"ComfyUI rejected the ControlNet workflow",details:JSON.stringify(queueResult.result.node_errors).slice(0,1200)},422);
+   if(!queued.ok||queueResult.ok!==true||!promptId)return json({ok:false,error:"ControlNet workflow could not be queued",details:String(queueResult.detail??queueResult.error??"Check that the selected checkpoint and ControlNet model are installed.").slice(0,600)},502);
+   const jobPath=ownerId+"/comfyui/jobs/"+promptId+".json";
+   const {error:jobError}=await db.from("company_artifacts").insert({owner_id:ownerId,name:"ControlNet image job "+promptId,kind:"comfyui_image_job",storage_path:jobPath,mime_type:"application/json",size_bytes:0});if(jobError)throw jobError;
+   await storeAgentMessage(db,ownerId,"ControlNet Image Worker","ControlNet image generation queued. Job ID: "+promptId+". Poll media.image.status to retrieve the image into private storage.");
+   return json({ok:true,status:"queued",request_id:promptId,provider:"ComfyUI + ControlNet",checkpoint,controlnet_model:controlnetModel,storage:"private Supabase Storage"});
+  }
   if(action==="media.generate"){
    const prompt=String(body.prompt??"").trim();if(!prompt||prompt.length>2000)return json({ok:false,error:"Image prompt must contain 1-2000 characters"},400);
    const workerUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
