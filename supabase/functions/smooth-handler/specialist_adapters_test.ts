@@ -4,8 +4,8 @@ import { SPECIALIST_ADAPTERS, specialistAdaptersForTask, specialistAdapterCounts
 Deno.test("adapter registry has explicit and honest integration statuses", () => {
   const counts = specialistAdapterCounts();
   assertEquals(counts.total, 49);
-  assertEquals(counts.integrated, 25);
-  assertEquals(counts.reference_only, 24);
+  assertEquals(counts.integrated, 26);
+  assertEquals(counts.reference_only, 23);
 });
 
 Deno.test("video 3D tasks route to Blender and FFmpeg adapters", () => {
@@ -25,8 +25,8 @@ Deno.test("browser, Expo and Supabase routes map to implemented runtime paths", 
 Deno.test("unknown upstream projects remain reference-only", () => {
   const match = specialistAdaptersForTask("Use Remotion for React video");
   assertEquals(match[0]?.repository, "remotion-dev/remotion");
-  assertEquals(match[0]?.status, "reference_only");
-  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 25);
+  assertEquals(match[0]?.status, "integrated");
+  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 26);
 });
 
 Deno.test("Next.js and Astro routes map to isolated website build workflow", () => {
@@ -60,6 +60,7 @@ Deno.test("specialist worker adapters expose concrete YouTube, ComfyUI, Mem0, Re
     ["Upload an MP4 to YouTube Data API", "googleapis/google-api-python-client"],
     ["Send a Telegram bot message", "python-telegram-bot/python-telegram-bot"],
     ["Run Semgrep static security scan", "semgrep/semgrep"],
+    ["Render a Remotion React video to MP4", "remotion-dev/remotion"],
   ];
   for (const [query, repository] of cases) {
     assert(specialistAdaptersForTask(query).some(x => x.repository === repository && x.status === "integrated"), query);
