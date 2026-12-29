@@ -436,7 +436,7 @@ Deno.serve(async(req)=>{
      const leadReply=discussion.find((entry:any)=>entry.name==="Grok Agent"&&entry.round===2)??discussion.find((entry:any)=>entry.name==="Grok Agent")??discussion.find((entry:any)=>entry.round===2)??discussion[0];
      const firstResponses=discussion.filter((entry:any)=>!entry.round).length;
      const crossReviews=discussion.filter((entry:any)=>entry.round===2).length;
-     finalContent=String(leadReply?.content??"The team produced individual responses above.")+"\\n\\nTeam review: "+firstResponses+"/5 independent responses; "+crossReviews+"/5 cross-reviews."+(failed.length?" Provider failures: "+failed.join("; "):"");
+     finalContent=String(leadReply?.content??"The team produced individual responses above.")+"\n\nTeam review: "+firstResponses+"/5 independent responses; "+crossReviews+"/5 cross-reviews."+(failed.length?" Provider failures: "+failed.join("; "):"");
      finalProvider="shared-five-agent";
     }
     const final={content:finalContent,provider:finalProvider};
