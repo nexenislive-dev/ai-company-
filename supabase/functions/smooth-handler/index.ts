@@ -163,7 +163,7 @@ async function ensureAgents(db:any,ownerId:string){
  }
  const members=current.filter((x:any)=>x.is_owner!==true);
  const seeds=defaults.slice(1);
- const currentLeader=members.find((x:any)=>x.is_leader===true&&x.status!=="fired"&&(seeds.some((seed:any)=>seed.name===x.name)||x.name==="Main AI"));
+ const currentLeader=members.find((x:any)=>x.is_leader===true&&x.status!=="fired");
  const mappedLeader=currentLeader?.name==="Main AI"?"Grok Agent":currentLeader?.name;
  const leaderName=mappedLeader??seeds.find((seed:any)=>{
   const row=members.find((x:any)=>x.name===seed.name)||(seed.name==="Grok Agent"?members.find((x:any)=>x.name==="Main AI"):undefined);
