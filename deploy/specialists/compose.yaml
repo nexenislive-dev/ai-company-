@@ -7,10 +7,30 @@ services:
     env_file: .env
     environment:
       BLOOD_BROWSER_TOKEN: ${BLOOD_BROWSER_TOKEN:?set BLOOD_BROWSER_TOKEN}
+      COMFYUI_URL: http://comfyui:8188
       BB_PORT: "9222"
     expose:
       - "9222"
     restart: unless-stopped
+  comfyui:
+    profiles: ["gpu"]
+    build:
+      context: ../../comfyui-worker
+      dockerfile: Dockerfile
+    expose:
+      - "8188"
+    gpus: all
+    volumes:
+      - comfyui-models:/app/models
+      - comfyui-output:/app/output
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8188/system_stats',timeout=8)"]
+      interval: 60s
+      timeout: 15s
+      retries: 4
+      start_period: 10m
+
   specialist-worker:
     build:
       context: ../../specialist-worker
@@ -210,4 +230,6 @@ services:
       start_period: 180s
 
 volumes:
+  comfyui-models:
+  comfyui-output:
   openvoice-models:
