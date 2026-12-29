@@ -231,6 +231,7 @@ services:
       start_period: 180s
 
 volumes:
+  specialist-data:
   comfyui-models:
   comfyui-custom-nodes:
   comfyui-output:
