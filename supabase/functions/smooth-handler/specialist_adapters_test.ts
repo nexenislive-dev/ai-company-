@@ -5,8 +5,8 @@ import { specialistSkillsForTask } from "./specialist_skills.ts";
 Deno.test("adapter registry has explicit and honest integration statuses", () => {
   const counts = specialistAdapterCounts();
   assertEquals(counts.total, 51);
-  assertEquals(counts.integrated, 49);
-  assertEquals(counts.reference_only, 2);
+  assertEquals(counts.integrated, 50);
+  assertEquals(counts.reference_only, 1);
 });
 
 
