@@ -40,6 +40,7 @@ Deno.test("Blackbird and Tor privacy egress expose owner-authorized execution pa
   const decepticon = specialistAdaptersForTask("Use Decepticon autonomous red team agent");
   assert(blackbird.some(x => x.repository === "antoniaci/blackbird" && x.status === "integrated" && x.invocation.includes("blackbird.self_audit")));
   assert(ip.some(x => x.repository === "gr33n37/gr33n37-ip-changer" && x.status === "integrated" && x.invocation.includes("ip.rotation.rotate")));
+  assertEquals(specialistAdaptersForTask("Rotate my Tor privacy circuit")[0]?.repository, "gr33n37/gr33n37-ip-changer");
   assertEquals(decepticon[0]?.status, "reference_only");
   assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 50);
   assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "reference_only").length, 1);
