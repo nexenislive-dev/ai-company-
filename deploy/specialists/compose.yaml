@@ -102,6 +102,31 @@ services:
       retries: 3
       start_period: 120s
 
+  pipecat-worker:
+    build:
+      context: ../../pipecat-worker
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      PIPECAT_SESSION_TOKEN: ${PIPECAT_SESSION_TOKEN:?set PIPECAT_SESSION_TOKEN}
+      PIPECAT_PUBLIC_URL: ${PIPECAT_PUBLIC_URL:?set PIPECAT_PUBLIC_URL to public HTTPS URL}
+      PIPECAT_MODEL: ${PIPECAT_MODEL:-openai/gpt-4o-mini}
+      PIPECAT_VOICE: ${PIPECAT_VOICE:-af_heart}
+      PIPECAT_WHISPER_MODEL: ${PIPECAT_WHISPER_MODEL:-base}
+      PIPECAT_WHISPER_DEVICE: ${PIPECAT_WHISPER_DEVICE:-cpu}
+      PIPECAT_WHISPER_COMPUTE_TYPE: ${PIPECAT_WHISPER_COMPUTE_TYPE:-int8}
+      PIPECAT_MAX_SESSIONS: ${PIPECAT_MAX_SESSIONS:-50}
+      PIPECAT_SESSION_TTL_SECONDS: ${PIPECAT_SESSION_TTL_SECONDS:-1200}
+    ports:
+      - "127.0.0.1:8095:8095"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8095/health',headers={'Authorization':'Bearer '+os.environ['PIPECAT_SESSION_TOKEN']}); urllib.request.urlopen(q,timeout=5)"]
+      interval: 45s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+
   coding-agent-worker:
     build:
       context: ../../coding-agent-worker
