@@ -32,6 +32,7 @@ services:
       start_period: 10m
 
   framepack-worker:
+    profiles: ["gpu"]
     build:
       context: ../..
       dockerfile: framepack-worker/Dockerfile
