@@ -52,7 +52,10 @@ async def synthesize(body: SynthesisRequest, authorization: str | None = Header(
             candidates.append("f5-tts")
         if body.reference_audio_base64:
             candidates.extend(["openvoice", "coqui"])
-        candidates.extend(["kokoro", "chatterbox"])
+        if body.language.lower().startswith(("hi", "bn", "ta", "te", "mr")):
+            candidates.extend(["chatterbox", "kokoro"])
+        else:
+            candidates.extend(["kokoro", "chatterbox"])
         failures = []
         for candidate in candidates:
             try:
