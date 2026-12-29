@@ -20,7 +20,7 @@ Build and run:
 ```bash
 docker build -f ltx-worker/Dockerfile -t ai-company-ltx-worker .
 docker run -d --name ai-company-ltx-worker --restart unless-stopped --gpus all \
-  -p 8080:8080 -v ltx-jobs:/data \
+  -p 127.0.0.1:8080:8080 -v ltx-jobs:/data \
   -e LTX_WORKER_TOKEN='REPLACE_WITH_RANDOM_SECRET' \
   -e SUPABASE_URL='https://YOUR_PROJECT.supabase.co' \
   -e SUPABASE_PUBLISHABLE_KEY='YOUR_PUBLISHABLE_KEY' \
