@@ -800,13 +800,13 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    return json({ok:true,checked_at:new Date().toISOString(),checks});
   }
   if(action==="specialist.call"){
-   const workerUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\/+$/,"");
-   const workerToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
-   if(!workerUrl||!workerToken)return json({ok:false,error:"Specialist worker is not deployed/configured. Set SPECIALIST_WORKER_URL and SPECIALIST_WORKER_TOKEN."},503);
-   let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"SPECIALIST_WORKER_URL is invalid"},503);}
-   if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"Specialist worker URL must use HTTPS"},503);
    const operation=String(body.operation??"");
    const payload=body.payload&&typeof body.payload==="object"&&!Array.isArray(body.payload)?body.payload:{};
+   const workerUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\/+$/,"");
+   const workerToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
+   if(operation!=="agent.run"&&(!workerUrl||!workerToken))return json({ok:false,error:"Specialist worker is not deployed/configured. Set SPECIALIST_WORKER_URL and SPECIALIST_WORKER_TOKEN."},503);
+   if(operation!=="agent.run"){let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"SPECIALIST_WORKER_URL is invalid"},503);}
+   if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"SPECIALIST_WORKER_URL must use HTTPS"},503);}
    if(operation==="agent.run"){
     const agentWorkerUrl=(Deno.env.get("CODING_AGENT_WORKER_URL")??"").replace(/\\/+$/,"");
     const agentWorkerToken=Deno.env.get("CODING_AGENT_WORKER_TOKEN")??"";
