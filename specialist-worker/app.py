@@ -21,6 +21,10 @@ YOUTUBE_REFRESH_TOKEN = os.getenv("YOUTUBE_REFRESH_TOKEN", "")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 BLOOD_BROWSER_URL = os.getenv("BLOOD_BROWSER_URL", "").rstrip("/")
 BLOOD_BROWSER_TOKEN = os.getenv("BLOOD_BROWSER_TOKEN", "")
+BLACKBIRD_WORKER_URL = os.getenv("BLACKBIRD_WORKER_URL", "").rstrip("/")
+BLACKBIRD_WORKER_TOKEN = os.getenv("BLACKBIRD_WORKER_TOKEN", "")
+IP_ROTATION_WORKER_URL = os.getenv("IP_ROTATION_WORKER_URL", "").rstrip("/")
+IP_ROTATION_TOKEN = os.getenv("IP_ROTATION_TOKEN", "")
 COMFY_JOB_STORE = Path(os.getenv("COMFY_JOB_STORE_PATH", "/data/comfy-jobs.json"))
 COMFY_JOB_LOCK = threading.Lock()
 
@@ -80,7 +84,7 @@ class TelegramRequest(OwnerRequest):
 @app.get("/health")
 def health(authorization: str | None = Header(default=None)):
     auth(authorization)
-    return {"ok": True, "service": "specialist-worker", "capabilities": {"youtube_transcript": True, "youtube_metadata": True, "comfyui": bool(COMFY_URL), "mem0": bool(MEM0_API_KEY), "reddit": bool(REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET), "google_maps": bool(GOOGLE_MAPS_API_KEY), "telegram": bool(TELEGRAM_BOT_TOKEN), "blood_browser": bool(BLOOD_BROWSER_URL and BLOOD_BROWSER_TOKEN), "decepticon_defensive_assessment": True, "blackbird_consent_self_audit": True}}
+    return {"ok": True, "service": "specialist-worker", "capabilities": {"youtube_transcript": True, "youtube_metadata": True, "comfyui": bool(COMFY_URL), "mem0": bool(MEM0_API_KEY), "reddit": bool(REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET), "google_maps": bool(GOOGLE_MAPS_API_KEY), "telegram": bool(TELEGRAM_BOT_TOKEN), "blood_browser": bool(BLOOD_BROWSER_URL and BLOOD_BROWSER_TOKEN), "decepticon_defensive_assessment": True, "blackbird_consent_self_audit": bool(BLACKBIRD_WORKER_URL and BLACKBIRD_WORKER_TOKEN), "privacy_egress_rotation": bool(IP_ROTATION_WORKER_URL and IP_ROTATION_TOKEN)}}
 
 @app.post("/youtube/transcript")
 def youtube_transcript(data: TranscriptRequest, authorization: str | None = Header(default=None)):
@@ -445,6 +449,68 @@ def blackbird_self_audit(data: BlackbirdSelfAuditRequest, authorization: str | N
     return {"ok": True, "repository": "antoniaci/blackbird", "mode": "single-identifier consent-based public self-audit",
             "username": username, "results": results,
             "limitations": ["One identifier only; no bulk enumeration, scraping of private data or third-party profiling."]}
+
+
+class BlackbirdSelfAuditRequest(OwnerRequest):
+    username: str = Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_.-]+$")
+    owner_authorized: bool = False
+
+@app.post("/blackbird/self-audit")
+def blackbird_upstream_self_audit(data: BlackbirdSelfAuditRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not BLACKBIRD_WORKER_URL or not BLACKBIRD_WORKER_TOKEN:
+        raise HTTPException(503, "BLACKBIRD_WORKER_URL/TOKEN are not configured")
+    if not data.owner_authorized:
+        raise HTTPException(403, "Explicit owner consent is required")
+    try:
+        response = requests.post(BLACKBIRD_WORKER_URL + "/self-audit",
+            headers={"Authorization": "Bearer " + BLACKBIRD_WORKER_TOKEN},
+            json={"owner_id": data.owner_id, "username": data.username, "owner_authorized": True},
+            timeout=(10, 260))
+        result = response.json()
+        if not response.ok:
+            raise HTTPException(response.status_code, str(result.get("detail") or "Blackbird audit failed")[:400])
+        return result
+    except requests.RequestException as exc:
+        raise HTTPException(502, "Blackbird worker request failed: " + str(exc)[:240])
+
+
+class TorRotationRequest(BaseModel):
+    owner_confirmed: bool = False
+
+@app.post("/ip-rotation/rotate")
+def request_tor_rotation(data: TorRotationRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not IP_ROTATION_WORKER_URL or not IP_ROTATION_TOKEN:
+        raise HTTPException(503, "IP rotation worker is not configured")
+    if not data.owner_confirmed:
+        raise HTTPException(403, "Owner confirmation is required")
+    try:
+        response = requests.post(IP_ROTATION_WORKER_URL + "/rotate",
+            headers={"Authorization": "Bearer " + IP_ROTATION_TOKEN},
+            json={"owner_confirmed": True}, timeout=20)
+        result = response.json()
+        if not response.ok:
+            raise HTTPException(response.status_code, result.get("detail") or "Tor rotation failed")
+        return result
+    except requests.RequestException as exc:
+        raise HTTPException(502, "Tor rotation worker request failed: " + str(exc)[:240])
+
+
+@app.get("/ip-rotation/public-ip")
+def tor_public_ip(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not IP_ROTATION_WORKER_URL or not IP_ROTATION_TOKEN:
+        raise HTTPException(503, "IP rotation worker is not configured")
+    try:
+        response = requests.get(IP_ROTATION_WORKER_URL + "/public-ip",
+            headers={"Authorization": "Bearer " + IP_ROTATION_TOKEN}, timeout=30)
+        result = response.json()
+        if not response.ok:
+            raise HTTPException(response.status_code, result.get("detail") or "Tor egress check failed")
+        return result
+    except requests.RequestException as exc:
+        raise HTTPException(502, "Tor egress worker request failed: " + str(exc)[:240])
 
 @app.post("/security/catalog")
 def security_catalog(data: SecurityCatalogRequest, authorization: str | None = Header(default=None)):
