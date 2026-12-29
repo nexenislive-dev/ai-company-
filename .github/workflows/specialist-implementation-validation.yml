@@ -117,7 +117,7 @@ jobs:
           assert 'tor-data:/var/lib/tor' in compose
           assert 'ai-company-blackbird-worker' in compose
           assert 'ai-company-tor-worker' in compose
-          specialist_match = re.search(r'(?ms)^  specialist-worker:\\n(.*?)(?=^  [A-Za-z0-9_-]+:\\n|^networks:)', compose)
+          specialist_match = re.search(r'(?ms)^  specialist-worker:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|^networks:)', compose)
           assert specialist_match, 'specialist-worker service missing from Compose'
           specialist_service = specialist_match.group(1)
           assert 'blackbird-worker:' in specialist_service and 'condition: service_healthy' in specialist_service
