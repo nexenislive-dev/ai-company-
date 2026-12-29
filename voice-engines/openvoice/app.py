@@ -107,7 +107,7 @@ def synthesize(body: SynthesisRequest, authorization: str | None = Header(defaul
             output_path = Path(folder) / "speech.wav"
             ref_path.write_bytes(reference)
             tone_converter = get_converter()
-            target_se, _ = se_extractor.get_se(str(ref_path), tone_converter, vad=True)
+            target_se, _ = se_extractor.get_se(str(ref_path), tone_converter, target_dir=str(Path(folder) / "processed"), vad=True)
             base_model, speaker_id, source_se = get_base_model(language)
             base_model.tts_to_file(body.text, speaker_id, str(source_path), speed=1.0)
             tone_converter.convert(str(source_path), source_se, target_se, output_path=str(output_path), message="AI Company")
