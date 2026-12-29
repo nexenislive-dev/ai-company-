@@ -8,6 +8,7 @@ A separate, non-root container for running real coding-agent CLIs against an all
 - Anthropic Claude Code: `claude -p` with explicit allowed tools
 - OpenHands CLI: headless JSON mode
 - Aider: non-interactive message mode
+- Semgrep: read-only static analysis through `/security/scan` for exact owner-allowlisted GitHub repositories
 
 ## Required environment
 
@@ -25,6 +26,7 @@ The Edge Function sends the selected provider key for one request only. The work
 
 - `GET /health`
 - `POST /agent/run`: clones the allowlisted repository and requested base branch into a temporary workspace, runs one agent, commits changes and pushes a new isolated branch. It never pushes to the base branch.
+- `POST /security/scan`: clones an allowlisted repository and returns a bounded Semgrep JSON findings report without changing the repository.
 
 ## Isolation and limits
 
