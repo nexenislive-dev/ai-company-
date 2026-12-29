@@ -41,12 +41,14 @@ const BINDINGS: RuntimeBinding[] = [
   { repository: "googlemaps/google-maps-services-python", capability: "Google Maps geocoding", action: "specialist.call / maps.geocode", worker: "specialist-worker", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Google Maps API key required; geocoding only." },
   { repository: "googleapis/google-api-python-client", capability: "YouTube video upload through Data API", action: "specialist.call / youtube.upload", worker: "specialist-worker", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET and YOUTUBE_REFRESH_TOKEN required; uploads signed Supabase Storage MP4 files." },
   { repository: "python-telegram-bot/python-telegram-bot", capability: "Telegram bot message sending", action: "specialist.call / telegram.send", worker: "specialist-worker", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "TELEGRAM_BOT_TOKEN required; send-only endpoint." },
+  { repository: "remotion-dev/remotion", capability: "React-based MP4 video rendering", action: "task.run / project-web-build.yml", worker: "Isolated GitHub Actions project builder", requiredSecrets: ["GITHUB_TOKEN"], readiness: "secret_gated", limitation: "Generated project must include a Remotion composition and render:video script that outputs an MP4." },
 ];
 
 export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
   const value = task.toLowerCase();
   const terms: Record<string, string[]> = {
     "blender/blender": ["blender", "3d scene", "3d render"],
+    "remotion-dev/remotion": ["remotion", "react video", "video render project", "render mp4", "motion graphics video"],
     "FFmpeg/FFmpeg": ["ffmpeg", "encode", "convert video", "mp4"],
     "microsoft/playwright": ["browser", "playwright", "scrape", "website research"],
     "expo/expo": ["apk", "android app", "expo", "react native"],
