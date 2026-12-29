@@ -4,8 +4,8 @@ import { SPECIALIST_ADAPTERS, specialistAdaptersForTask, specialistAdapterCounts
 Deno.test("adapter registry has explicit and honest integration statuses", () => {
   const counts = specialistAdapterCounts();
   assertEquals(counts.total, 49);
-  assertEquals(counts.integrated, 16);
-  assertEquals(counts.reference_only, 33);
+  assertEquals(counts.integrated, 25);
+  assertEquals(counts.reference_only, 24);
 });
 
 Deno.test("video 3D tasks route to Blender and FFmpeg adapters", () => {
@@ -26,7 +26,7 @@ Deno.test("unknown upstream projects remain reference-only", () => {
   const match = specialistAdaptersForTask("Use Remotion for React video");
   assertEquals(match[0]?.repository, "remotion-dev/remotion");
   assertEquals(match[0]?.status, "reference_only");
-  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 16);
+  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 25);
 });
 
 Deno.test("Next.js and Astro routes map to isolated website build workflow", () => {
@@ -47,4 +47,21 @@ Deno.test("generated UI libraries route to the appropriate isolated build worker
 Deno.test("Three.js and GSAP route to the generated website build worker", () => {
   assert(specialistAdaptersForTask("Create a Three.js 3D web scene").some(x => x.repository === "mrdoob/three.js" && x.status === "integrated"));
   assert(specialistAdaptersForTask("Build GSAP motion graphics for a website").some(x => x.repository === "greensock/GSAP" && x.status === "integrated"));
+});
+
+Deno.test("specialist worker adapters expose concrete YouTube, ComfyUI, Mem0, Reddit, Maps and Telegram paths", () => {
+  const cases: [string, string][] = [
+    ["YouTube transcript for this video", "jdepoix/youtube-transcript-api"],
+    ["Get YouTube video metadata with yt-dlp", "yt-dlp/yt-dlp"],
+    ["Queue a ComfyUI diffusion workflow", "comfyanonymous/ComfyUI"],
+    ["Search long-term Mem0 vector memory", "mem0ai/mem0"],
+    ["Search Reddit with PRAW", "praw-dev/praw"],
+    ["Geocode an address with Google Maps", "googlemaps/google-maps-services-python"],
+    ["Upload an MP4 to YouTube Data API", "googleapis/google-api-python-client"],
+    ["Send a Telegram bot message", "python-telegram-bot/python-telegram-bot"],
+    ["Run Semgrep static security scan", "semgrep/semgrep"],
+  ];
+  for (const [query, repository] of cases) {
+    assert(specialistAdaptersForTask(query).some(x => x.repository === repository && x.status === "integrated"), query);
+  }
 });
