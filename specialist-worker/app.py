@@ -410,7 +410,7 @@ def request_tor_rotation(data: TorRotationRequest, authorization: str | None = H
     try:
         response = requests.post(IP_ROTATION_WORKER_URL + "/rotate",
             headers={"Authorization": "Bearer " + IP_ROTATION_TOKEN},
-            json={"owner_confirmed": True}, timeout=20)
+            json={"owner_confirmed": True}, timeout=75)
         result = response.json()
         if not response.ok:
             raise HTTPException(response.status_code, result.get("detail") or "Tor rotation failed")
