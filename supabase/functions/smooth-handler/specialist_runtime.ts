@@ -56,6 +56,16 @@ const BINDINGS: RuntimeBinding[] = [
   { repository: "All-Hands-AI/OpenHands", capability: "Headless coding agent via OpenHands CLI", action: "specialist.call / agent.run", worker: "coding-agent-worker", requiredSecrets: ["CODING_AGENT_WORKER_URL", "CODING_AGENT_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Uses the OpenHands headless CLI inside the worker container, not the full OpenHands Docker runtime." },
   { repository: "Aider-AI/aider", capability: "Repository-aware AI code editing via Aider CLI", action: "specialist.call / agent.run", worker: "coding-agent-worker", requiredSecrets: ["CODING_AGENT_WORKER_URL", "CODING_AGENT_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Requires OpenRouter model, fine-grained GitHub token, and repository allowlist." },
   { repository: "context-dot-dev/blood-browser", capability: "Lightweight rendered-page browser and HTML extraction", action: "specialist.call / blood-browser.html", worker: "specialist-worker + Blood Browser service", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Requires BLOOD_BROWSER_URL/TOKEN and a separately deployed Blood Browser service; public HTTPS URLs only." },
+  { repository: "hexgrad/Kokoro-82M", capability: "Kokoro speech synthesis engine routing", action: "voice.synthesize", worker: "voice-worker engine router", requiredSecrets: ["VOICE_WORKER_URL", "VOICE_WORKER_TOKEN", "KOKORO_ENGINE_URL"], readiness: "secret_gated", limitation: "Requires a separately deployed Kokoro inference endpoint and model weights; no GPU runtime is bundled." },
+  { repository: "SWivid/F5-TTS", capability: "F5-TTS reference-audio synthesis routing", action: "voice.synthesize", worker: "voice-worker engine router", requiredSecrets: ["VOICE_WORKER_URL", "VOICE_WORKER_TOKEN", "F5_TTS_ENGINE_URL"], readiness: "secret_gated", limitation: "Reference audio must be user-owned or explicitly authorized; inference service and model weights are external." },
+  { repository: "coqui-ai/TTS", capability: "Coqui multilingual TTS routing", action: "voice.synthesize", worker: "voice-worker engine router", requiredSecrets: ["VOICE_WORKER_URL", "VOICE_WORKER_TOKEN", "COQUI_TTS_ENGINE_URL"], readiness: "secret_gated", limitation: "Select a model with a compatible license; external inference endpoint required." },
+  { repository: "myshell-ai/OpenVoice", capability: "OpenVoice authorized voice-style conversion routing", action: "voice.synthesize", worker: "voice-worker engine router", requiredSecrets: ["VOICE_WORKER_URL", "VOICE_WORKER_TOKEN", "OPENVOICE_ENGINE_URL"], readiness: "secret_gated", limitation: "Only user-owned or explicitly authorized reference voices; external inference endpoint required." },
+  { repository: "resemble-ai/chatterbox", capability: "Chatterbox experimental speech synthesis routing", action: "voice.synthesize", worker: "voice-worker engine router", requiredSecrets: ["VOICE_WORKER_URL", "VOICE_WORKER_TOKEN", "CHATTERBOX_ENGINE_URL"], readiness: "secret_gated", limitation: "Experimental upstream; external inference endpoint required and not a production default." },
+  { repository: "pipecat-ai/pipecat", capability: "Realtime voice session orchestration", action: "voice.session", worker: "Pipecat session service", requiredSecrets: ["PIPECAT_SESSION_URL", "PIPECAT_SESSION_TOKEN"], readiness: "secret_gated", limitation: "Requires separately deployed Pipecat/WebRTC service and audio transport; not a one-shot HTTP TTS call." },
+  { repository: "BitterSecurity/Decepticon", capability: "Defensive Active Directory risk catalog", action: "security.catalog", worker: "specialist-worker guarded policy adapter", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Offensive execution is intentionally disabled; catalog and defensive review only." },
+  { repository: "vxc0ntrol/pentagi", capability: "Pentagi upstream availability guard", action: "security.catalog", worker: "specialist-worker guarded policy adapter", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Upstream repository previously returned 404; no source is installed and no Pentagi execution is possible until upstream access is restored." },
+  { repository: "gr33n37/gr33n37-ip-changer", capability: "Network configuration risk documentation", action: "security.catalog", worker: "specialist-worker guarded policy adapter", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "IP rotation/evasion execution is disabled; defensive configuration guidance only." },
+  { repository: "antoniaci/blackbird", capability: "Consent-scoped username exposure review", action: "security.catalog", worker: "specialist-worker guarded policy adapter", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "No bulk enumeration or third-party targeting; only user-owned identifiers with explicit consent." },
 ];
 
 export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
@@ -92,6 +102,16 @@ export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
     "googlemaps/google-maps-services-python": ["google maps", "maps api", "geocode"],
     "python-telegram-bot/python-telegram-bot": ["telegram", "telegram bot", "telegram message"],
     "semgrep/semgrep": ["semgrep", "sast", "static analysis", "security scan"],
+    "hexgrad/Kokoro-82M": ["kokoro", "kokoro tts"],
+    "SWivid/F5-TTS": ["f5-tts", "f5 tts"],
+    "coqui-ai/TTS": ["coqui tts", "xtts"],
+    "myshell-ai/OpenVoice": ["openvoice", "voice style conversion"],
+    "resemble-ai/chatterbox": ["chatterbox tts"],
+    "pipecat-ai/pipecat": ["pipecat", "realtime voice session"],
+    "BitterSecurity/Decepticon": ["decepticon", "active directory defensive review"],
+    "vxc0ntrol/pentagi": ["pentagi availability"],
+    "gr33n37/gr33n37-ip-changer": ["ip changer defensive review"],
+    "antoniaci/blackbird": ["blackbird consent scoped exposure review"],
   };
   return BINDINGS.filter((binding) =>
     (terms[binding.repository] ?? []).some((term) => value.includes(term))
