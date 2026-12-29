@@ -29,7 +29,7 @@ The ports bind to loopback by default. For Pipecat, set `PIPECAT_PUBLIC_URL` to 
 
 ## Capability-specific credentials
 
-Optional integrations fail closed until their credentials are set. Configure the relevant values from `.env.example` only when that capability is needed. The five AI provider keys used by the main application are not duplicated here; the Edge Function selects those from the existing Supabase provider configuration and passes the selected key only to the coding-agent worker for the duration of a request. Kokoro uses `KOKORO_ENGINE_TOKEN` only for worker-to-worker authentication.
+Optional integrations fail closed until their credentials are set. Configure the relevant values from `.env.example` only when that capability is needed. The five AI provider keys used by the main application are not duplicated here; the Edge Function selects those from the existing Supabase provider configuration and passes the selected key only to the coding-agent worker or an authenticated Pipecat session for the duration of that operation. Kokoro uses `KOKORO_ENGINE_TOKEN` only for worker-to-worker authentication.
 
 ## Important boundaries
 
