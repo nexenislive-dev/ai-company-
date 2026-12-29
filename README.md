@@ -4,7 +4,7 @@ Private owner-operated Expo Router Android application with Supabase Edge Functi
 
 ## Mobile features
 - Email/password sign-in and owner-scoped database/storage.
-- Client Agent chat with sequential Client, Builder, Reviewer, Security and Company Leader contributions.
+- Shared five-agent group chat: Grok, OpenRouter, Gemini, NVIDIA and Claude each send a separate provider-backed response, then read and cross-review one another in the same conversation.
 - Agent hiring, sectors, personalities, persistent owner preferences/memories, performance scores, committee voting, score-based leader selection and protected owner joke-voting.
 - Task queue with background worker. Build/create tasks can produce reviewed multi-file source ZIP artifacts.
 - Multi-file Project Builder, Bug Hunter (static checks + AI analysis, evidence-gated seven-question triage, secret/PII redaction and optional Piston test snippet), and Self Repair (independent review, isolated GitHub branch/PR, CI status surfaced in the shared chat, and a downloadable comparison ZIP; owner approval is required before merge).
@@ -20,11 +20,11 @@ Project ref: `dqilmgqhgzgxygwtpcgo`.
 1. Enable Email/Password in Supabase Auth.
 2. Apply `supabase/migrations/202612160001_ai_company.sql`.
 3. Deploy `supabase/functions/smooth-handler`.
-4. Keep provider keys only in Supabase Edge Function secrets: `AI_KEY_1` through `AI_KEY_5`. Defaults: Groq, OpenRouter, Gemini, Claude, NVIDIA. Optional provider overrides: `AI_PROVIDER_4_URL`, `AI_PROVIDER_4_MODEL`, `AI_PROVIDER_5_URL`, `AI_PROVIDER_5_MODEL`.
+4. Keep provider keys only in Supabase Edge Function secrets: `AI_KEY_1` through `AI_KEY_5`. Defaults: Grok, OpenRouter, Gemini, NVIDIA, Anthropic/Claude. Optional provider overrides: `AI_PROVIDER_4_URL`, `AI_PROVIDER_4_MODEL`, `AI_PROVIDER_5_URL`, `AI_PROVIDER_5_MODEL`.
 5. Set `GITHUB_TOKEN` as an Edge Function secret if the in-app Deploy button should dispatch the GitHub Actions EAS workflow.
 6. Set `CLOUD_RUNNER_URL` and `CLOUD_RUNNER_TOKEN` after deploying the cloud module service.
 7. Set `BLENDER_WORKER_URL` and `BLENDER_WORKER_TOKEN` after deploying the Blender worker.
-8. Image generation uses `AI_KEY_3` and `gemini-nano-banana-3` by default; override with `IMAGE_MODEL` if needed.
+8. Media Studio image generation uses the private ComfyUI/SDXL worker. It requires the optional GPU Compose profile and a compatible checkpoint in the persistent ComfyUI model volume.
 9. Optional: `GEMINI_LIVE_MODEL` selects the Gemini Live model; default is `gemini-2.5-flash-native-audio-preview-12-2025`. Live voice uses `AI_KEY_3` to mint one-use ephemeral tokens. The long-lived key is never sent to the app. Override with `GEMINI_LIVE_MODEL` when switching to a newer Live model.
 
 Supabase supplies the standard Edge Function environment values including URL, anon/publishable and service-role keys. Never place service-role keys or provider secrets in the mobile app.
@@ -77,7 +77,7 @@ Not verified as live yet until deployed and exercised against the user's service
 - Supabase migration and Edge Function deployment.
 - Blender worker hosting and a real .blend render.
 - Cloud NPM runner and background task worker hosting.
-- Gemini Live session on a physical Android device with microphone/speaker and five-agent shared-chat tool routing.
+- Five-provider group chat, provider-specific first responses and agent-to-agent cross-review against the deployed Supabase project (source wiring is committed; live provider replies are not yet verified).
 - Web scraping against real target websites; some sites block automated requests or require JavaScript rendering.
 - APK cloud build and install/on-device testing.
 - Self Repair creates an isolated GitHub PR and the PR workflow runs the repository validation suite; the app can query CI status. A green CI run is not a substitute for runtime/device testing, and merge still requires owner approval.
