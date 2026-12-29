@@ -12,7 +12,7 @@ Expose only behind HTTPS and a firewall. Set Supabase Edge Function secrets `VOI
 
 ## API
 - `GET /health`: reports worker capabilities.
-- `POST /synthesize`: accepts `engine=edge|kokoro|f5-tts|coqui|openvoice|chatterbox`; returns base64 MP3 or WAV. F5-TTS requires both `reference_audio_base64` and `reference_text`; Coqui and OpenVoice require authorized reference audio; Chatterbox accepts optional reference audio. Multilingual engines accept `language`.
+- `POST /synthesize`: accepts `engine=auto|edge|kokoro|f5-tts|coqui|openvoice|chatterbox`. Auto uses authorized reference-audio engines only when matching reference data is supplied, prefers Chatterbox for Indian languages and Kokoro for general speech, then falls back to Edge TTS if neural workers are unavailable; returns base64 MP3 or WAV. F5-TTS requires both `reference_audio_base64` and `reference_text`; Coqui and OpenVoice require authorized reference audio; Chatterbox accepts optional reference audio. Multilingual engines accept `language`.
 - `POST /transcribe`: JSON `{ "audio_base64": "...", "language": "en" }`; returns transcript and detected language.
 
 Requests and responses are size-limited. The worker does not persist user audio. Whisper model weights are cached by the runtime. Edge TTS requires network access to its upstream service; it is not an offline TTS engine. The five neural engines are deployed through `deploy/specialists/compose.yaml`; F5-TTS, Coqui, OpenVoice and Chatterbox require the optional NVIDIA GPU profile.
