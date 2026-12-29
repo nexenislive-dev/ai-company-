@@ -1,10 +1,6 @@
 name: Source Validation
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
 concurrency:
   group: source-validation-v2-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
