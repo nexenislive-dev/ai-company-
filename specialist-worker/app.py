@@ -1,4 +1,4 @@
-import os, re, ipaddress, socket
+import os, re, ipaddress, socket, json
 from typing import Any
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -89,6 +89,7 @@ def comfy_status(data: ComfyStatusRequest, authorization: str | None = Header(de
         response = requests.get(COMFY_URL + "/history/" + data.prompt_id, timeout=30)
         response.raise_for_status()
         history = response.json()
+        if len(json.dumps(history, separators=(",", ":"))) > 1_000_000: raise HTTPException(502, "ComfyUI history response exceeds 1MB")
         item = history.get(data.prompt_id) if isinstance(history, dict) else None
         if item is None: return {"ok": True, "prompt_id": data.prompt_id, "status": "pending"}
         status = item.get("status", {}) if isinstance(item, dict) else {}
@@ -101,6 +102,7 @@ def comfy_queue(data: ComfyRequest, authorization: str | None = Header(default=N
     auth(authorization)
     if not COMFY_URL: raise HTTPException(503, "COMFYUI_URL is not configured; no image worker is connected")
     if not isinstance(data.workflow, dict) or len(data.workflow) > 300: raise HTTPException(400, "Invalid ComfyUI workflow")
+    if len(json.dumps(data.workflow, separators=(",", ":"))) > 2_000_000: raise HTTPException(413, "ComfyUI workflow exceeds 2MB")
     try:
         r = requests.post(COMFY_URL + "/prompt", json={"prompt": data.workflow, "client_id": data.prompt_id or data.owner_id}, timeout=30); r.raise_for_status()
         return {"ok": True, "result": r.json()}
