@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'voice-worker/**'
       - 'coding-agent-worker/**'
       - 'specialist-worker/**'
       - 'blood-browser-worker/**'
@@ -18,12 +19,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - image: voice-worker
+            context: .
+            dockerfile: voice-worker/Dockerfile
           - image: coding-agent-worker
             context: ./coding-agent-worker
+            dockerfile: Dockerfile
           - image: specialist-worker
             context: ./specialist-worker
+            dockerfile: Dockerfile
           - image: blood-browser-worker
             context: ./blood-browser-worker
+            dockerfile: Dockerfile
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -37,6 +44,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
+          file: ${{ matrix.context == '.' && matrix.dockerfile || format('{0}/{1}', matrix.context, matrix.dockerfile) }}
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/ai-company-${{ matrix.image }}:latest
