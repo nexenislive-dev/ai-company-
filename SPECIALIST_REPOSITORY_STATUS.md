@@ -24,6 +24,11 @@ The registry currently contains 49 repository references. These are **49 code pa
 - Security: Decepticon, IP Changer and Blackbird have fail-closed policy/catalog paths only. Offensive execution, IP evasion and bulk third-party enumeration are not exposed.
 - PentAGI: the upstream repository is available at https://github.com/vxcontrol/pentagi. A standalone deployment installer is provided at deploy/pentagi/install.sh. PentAGI is not embedded into the main worker or exposed as an autonomous target-execution API; deploy it separately, keep it private, and use it only for owner-controlled or explicitly authorized security assessments. It requires Docker Compose, at least 2 vCPU, 4 GB RAM and 20 GB disk. The install script has not been executed against a cloud host from this repository-editing session.
 
+## Repository coverage
+
+- Static source comparison confirms 49 unique upstream repositories in the repository index, adapter registry, runtime registry and import script, with no missing or extra entries between those lists. This confirms routing/reference parity only; it does not mean all upstream projects have been imported, deployed or executed.
+- The GitHub submodule import run is still pending. The 49 upstream repositories are not yet confirmed as committed `third_party/` submodules.
+
 ## Shared five-provider chat
 
 - The owner chat now provisions five named provider-backed teammates (Grok, OpenRouter, Gemini, NVIDIA and Claude), each using its own configured Supabase Edge Function provider key.
