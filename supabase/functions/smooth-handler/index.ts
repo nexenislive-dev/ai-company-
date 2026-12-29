@@ -806,10 +806,25 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"SPECIALIST_WORKER_URL is invalid"},503);}
    if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"Specialist worker URL must use HTTPS"},503);
    const operation=String(body.operation??"");
-   const routes:Record<string,string>={"youtube.transcript":"/youtube/transcript","youtube.metadata":"/youtube/metadata","youtube.upload":"/youtube/upload","comfyui.queue":"/comfyui/queue","memory.add":"/memory/add","memory.search":"/memory/search","reddit.search":"/reddit/search","maps.geocode":"/maps/geocode","telegram.send":"/telegram/send"};
-   const route=routes[operation];if(!route)return json({ok:false,error:"Unsupported specialist operation"},400);
    const payload=body.payload&&typeof body.payload==="object"&&!Array.isArray(body.payload)?body.payload:{};
-   const response=await fetch(workerUrl+route,{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({...payload,owner_id:ownerId}),signal:AbortSignal.timeout(180000)});
+   if(operation==="agent.run"){
+    const agentWorkerUrl=(Deno.env.get("CODING_AGENT_WORKER_URL")??"").replace(/\\/+$/,"");
+    const agentWorkerToken=Deno.env.get("CODING_AGENT_WORKER_TOKEN")??"";
+    if(!agentWorkerUrl||!agentWorkerToken)return json({ok:false,error:"Coding agent worker is not deployed/configured. Set CODING_AGENT_WORKER_URL and CODING_AGENT_WORKER_TOKEN."},503);
+    const agent=String((payload as any).agent??"");
+    if(!["codex","claude-code","openhands","aider"].includes(agent))return json({ok:false,error:"Unsupported coding agent"},400);
+    const selectedProvider=agent==="claude-code"?providers.find(p=>p.name==="claude"):providers.find(p=>p.name==="openrouter");
+    const apiKey=selectedProvider?providerKey(selectedProvider):"";
+    if(!apiKey)return json({ok:false,error:"Required AI provider secret is not configured in Supabase"},503);
+    const endpoint=new URL(agentWorkerUrl);
+    if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"Coding agent worker URL must use HTTPS"},503);
+    const response=await fetch(endpoint.toString()+"/agent/run",{method:"POST",headers:{"Authorization":"Bearer "+agentWorkerToken,"Content-Type":"application/json"},body:JSON.stringify({...payload,owner_id:ownerId,provider:agent==="claude-code"?"anthropic":"openrouter",provider_api_key:apiKey}),signal:AbortSignal.timeout(1900000)});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||result.ok!==true)return json({ok:false,error:String(result.detail??result.error??("Coding agent worker HTTP "+response.status)).slice(0,1200),operation,result},response.status>=400&&response.status<500?response.status:502);
+    return json({ok:true,operation,result});
+   }
+   const routes:Record<string,string>={"youtube.transcript":"/youtube/transcript","youtube.metadata":"/youtube/metadata","youtube.upload":"/youtube/upload","comfyui.queue":"/comfyui/queue","memory.add":"/memory/add","memory.search":"/memory/search","reddit.search":"/reddit/search","maps.geocode":"/maps/geocode","telegram.send":"/telegram/send","blood-browser.html":"/blood-browser/html"};
+   const route=routes[operation];if(!route)return json({ok:false,error:"Unsupported specialist operation"},400);
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.ok!==true)return json({ok:false,error:String(result.detail??result.error??("Specialist worker HTTP "+response.status)).slice(0,500),operation},response.status>=400&&response.status<500?response.status:502);
    return json({ok:true,operation,result});
