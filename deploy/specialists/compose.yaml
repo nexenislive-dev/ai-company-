@@ -11,13 +11,6 @@ services:
     expose:
       - "9222"
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9222/health',timeout=5)"]
-      interval: 45s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
-
   specialist-worker:
     build:
       context: ../../specialist-worker
