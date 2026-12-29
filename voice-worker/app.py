@@ -8,6 +8,7 @@ import edge_tts
 from fastapi import FastAPI, Header, HTTPException
 from faster_whisper import WhisperModel
 from pydantic import BaseModel, Field
+from engine_router import synthesize_remote
 
 app = FastAPI(title="AI Company Voice Worker", version="1.0.0")
 TOKEN = os.environ.get("VOICE_WORKER_TOKEN", "")
@@ -15,6 +16,7 @@ MODEL_SIZE = os.environ.get("WHISPER_MODEL", "base")
 whisper_model = None
 
 class SynthesisRequest(BaseModel):
+    engine: str = Field(default="edge", pattern=r"^(edge|kokoro|f5-tts|coqui|openvoice|chatterbox)$")
     text: str = Field(min_length=1, max_length=5000)
     voice: str = Field(default="en-US-AriaNeural", max_length=100)
     rate: str = Field(default="+0%", pattern=r"^[+-]\d{1,3}%$")
@@ -38,6 +40,12 @@ def health(authorization: str | None = Header(default=None)):
 @app.post("/synthesize")
 async def synthesize(body: SynthesisRequest, authorization: str | None = Header(default=None)):
     authorize(authorization)
+    if body.engine != "edge":
+        try:
+            result = synthesize_remote(body.engine, body.model_dump(exclude={"engine"}))
+            return {"ok": True, "engine": body.engine, **result}
+        except Exception as exc:
+            raise HTTPException(502, "Configured TTS engine failed: " + str(exc)[:240])
     with tempfile.TemporaryDirectory() as folder:
         target = Path(folder) / "speech.mp3"
         communicate = edge_tts.Communicate(body.text, body.voice, rate=body.rate, volume=body.volume)
