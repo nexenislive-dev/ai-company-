@@ -112,6 +112,51 @@ def health(authorization: str | None = Header(default=None)):
             "allowed_repositories": sorted(ALLOWED_REPOS)}
 
 
+class SecurityScanRequest(BaseModel):
+    owner_id: str = Field(min_length=3, max_length=128)
+    repository: str = Field(pattern="^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
+    base_branch: str = Field(default="main", pattern="^[A-Za-z0-9._/-]{1,120}$")
+
+@app.post("/security/scan")
+def security_scan(data: SecurityScanRequest, authorization: str | None = Header(default=None)):
+    authorize(authorization)
+    repo = data.repository.lower()
+    if not GITHUB_TOKEN:
+        raise HTTPException(503, "GITHUB_TOKEN is not configured on the coding-agent worker")
+    if not ALLOWED_REPOS or repo not in ALLOWED_REPOS:
+        raise HTTPException(403, "Repository is not in AI_AGENT_ALLOWED_REPOS")
+    if data.base_branch.startswith("/") or ".." in data.base_branch.split("/"):
+        raise HTTPException(400, "Invalid base branch")
+    with tempfile.TemporaryDirectory(prefix="ai-company-semgrep-") as folder:
+        root = Path(folder)
+        work = root / "repo"
+        clone = git(root, GITHUB_TOKEN, "clone", "--depth", "1", "--branch", data.base_branch,
+                    "https://github.com/" + repo + ".git", str(work))
+        if clone.returncode:
+            raise HTTPException(502, "Repository checkout failed: " + clone.stderr[-800:])
+        home = root / "home"
+        home.mkdir()
+        env = {**os.environ, "HOME": str(home), "PATH": os.getenv("PATH", "/usr/local/bin:/usr/bin:/bin"),
+               "NO_COLOR": "1", "SEMGREP_SEND_METRICS": "off"}
+        result = run(["semgrep", "scan", "--json", "--config", "auto", "--metrics=off",
+                      "--disable-version-check", "."], work, env, min(max(60, AGENT_TIMEOUT), 1800))
+        if result.returncode not in (0, 1):
+            raise HTTPException(502, "Semgrep scan failed: " + (result.stderr or result.stdout)[-1600:])
+        try:
+            report = json.loads(result.stdout)
+        except Exception:
+            raise HTTPException(502, "Semgrep returned invalid JSON: " + result.stderr[-800:])
+        findings = report.get("results", []) if isinstance(report, dict) else []
+        errors = report.get("errors", []) if isinstance(report, dict) else []
+        counts = {}
+        for finding in findings:
+            severity = str(finding.get("extra", {}).get("severity", "UNKNOWN")).upper()
+            counts[severity] = counts.get(severity, 0) + 1
+        return {"ok": True, "repository": repo, "branch": data.base_branch,
+                "findings_count": len(findings), "severity_counts": counts,
+                "findings": findings[:150], "errors": errors[:30],
+                "engine": "semgrep", "truncated": len(findings) > 150}
+
 @app.post("/agent/run")
 def run_agent(data: AgentRequest, authorization: str | None = Header(default=None)):
     authorize(authorization)
