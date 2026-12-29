@@ -2,8 +2,8 @@ name: ai-company-specialists
 services:
   specialist-worker:
     build:
-      context: ../..
-      dockerfile: specialist-worker/Dockerfile
+      context: ../../specialist-worker
+      dockerfile: Dockerfile
     env_file: .env
     environment:
       SPECIALIST_WORKER_TOKEN: ${SPECIALIST_WORKER_TOKEN:?set SPECIALIST_WORKER_TOKEN}
@@ -39,8 +39,8 @@ services:
 
   coding-agent-worker:
     build:
-      context: ../..
-      dockerfile: coding-agent-worker/Dockerfile
+      context: ../../coding-agent-worker
+      dockerfile: Dockerfile
     env_file: .env
     environment:
       CODING_AGENT_TOKEN: ${CODING_AGENT_TOKEN:?set CODING_AGENT_TOKEN}
