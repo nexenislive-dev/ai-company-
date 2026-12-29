@@ -155,8 +155,8 @@ async function ensureAgents(db:any,ownerId:string){
  const members=(allAgents??[]).filter((a:any)=>a.is_owner!==true);
  for(let index=0;index<members.length;index++){
   const agent=members[index];
-  const normalized={name:"Main AI",role:"generalist",sector:"generalist",personality:"Equal-capability generalist AI agent. No role restrictions or hierarchy.",is_leader:false,score:70};
-  if(agent.name!==normalized.name||agent.role!==normalized.role||agent.sector!==normalized.sector||agent.personality!==normalized.personality||agent.is_leader===true||Number(agent.score)!==70){
+  const normalized={name:"Main AI",role:"generalist",sector:"generalist",personality:"Single user-facing generalist AI with provider failover.",is_leader:false,score:70,status:index===0?"active":"fired"};
+  if(agent.name!==normalized.name||agent.role!==normalized.role||agent.sector!==normalized.sector||agent.personality!==normalized.personality||agent.is_leader===true||Number(agent.score)!==70||agent.status!==normalized.status){
    const {error:updateError}=await db.from("agents").update(normalized).eq("id",agent.id).eq("owner_id",ownerId);
    if(updateError)throw updateError;
   }
