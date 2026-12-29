@@ -14,14 +14,14 @@ This installs the official upstream PentAGI repository as a separate, isolated D
 From the AI Company repository root on the target Linux server:
 
 ```bash
-export PENTAGI_LLM_PROVIDER=anthropic
+export PENTAGI_REPO_REF=bfe9bf15a5748c71d265cad6c1ef8eab293ce98b\nexport PENTAGI_LLM_PROVIDER=anthropic
 export PENTAGI_LLM_API_KEY='your-provider-key'
 bash deploy/pentagi/install.sh
 ```
 
 Supported providers: `anthropic`, `gemini`, `openai`.
 
-The installer clones/updates the official `vxcontrol/pentagi` repository into `~/pentagi`, creates a private `.env` with random database/cookie secrets, binds the web UI to localhost, and starts the upstream Compose stack. It does not retrieve provider keys from Supabase; supply the key securely in the deployment environment.
+The installer fetches the pinned upstream commit `bfe9bf15a5748c71d265cad6c1ef8eab293ce98b` from the official `vxcontrol/pentagi` repository into `~/pentagi`, creates a private `.env` with random database/cookie secrets, binds the web UI to localhost, and starts the upstream Compose stack. It does not retrieve provider keys from Supabase; supply the key securely in the deployment environment.
 
 ## Access
 
