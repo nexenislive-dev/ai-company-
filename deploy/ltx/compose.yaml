@@ -19,7 +19,7 @@ services:
     gpus: all
     shm_size: "8gb"
     healthcheck:
-      test: ["CMD", "python3.10", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=8)"]
+      test: ["CMD", "python3.10", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8080/health',headers={'Authorization':'Bearer '+os.environ['LTX_WORKER_TOKEN']}); urllib.request.urlopen(q, timeout=8)"]
       interval: 60s
       timeout: 15s
       retries: 5
