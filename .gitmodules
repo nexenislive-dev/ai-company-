@@ -1,0 +1,153 @@
+[submodule "third_party/remotion-dev/remotion"]
+	path = third_party/remotion-dev/remotion
+	url = https://github.com/remotion-dev/remotion.git
+[submodule "third_party/heygen-com/hyperframes"]
+	path = third_party/heygen-com/hyperframes
+	url = https://github.com/heygen-com/hyperframes.git
+[submodule "third_party/greensock/GSAP"]
+	path = third_party/greensock/GSAP
+	url = https://github.com/greensock/GSAP.git
+[submodule "third_party/FFmpeg/FFmpeg"]
+	path = third_party/FFmpeg/FFmpeg
+	url = https://github.com/FFmpeg/FFmpeg.git
+[submodule "third_party/mrdoob/three.js"]
+	path = third_party/mrdoob/three.js
+	url = https://github.com/mrdoob/three.js.git
+[submodule "third_party/blender/blender"]
+	path = third_party/blender/blender
+	url = https://github.com/blender/blender.git
+[submodule "third_party/comfyanonymous/ComfyUI"]
+	path = third_party/comfyanonymous/ComfyUI
+	url = https://github.com/comfyanonymous/ComfyUI.git
+[submodule "third_party/lllyasviel/ControlNet"]
+	path = third_party/lllyasviel/ControlNet
+	url = https://github.com/lllyasviel/ControlNet.git
+[submodule "third_party/lllyasviel/FramePack"]
+	path = third_party/lllyasviel/FramePack
+	url = https://github.com/lllyasviel/FramePack.git
+[submodule "third_party/rany2/edge-tts"]
+	path = third_party/rany2/edge-tts
+	url = https://github.com/rany2/edge-tts.git
+[submodule "third_party/openai/whisper"]
+	path = third_party/openai/whisper
+	url = https://github.com/openai/whisper.git
+[submodule "third_party/hexgrad/kokoro"]
+	path = third_party/hexgrad/kokoro
+	url = https://github.com/hexgrad/kokoro.git
+[submodule "third_party/SWivid/F5-TTS"]
+	path = third_party/SWivid/F5-TTS
+	url = https://github.com/SWivid/F5-TTS.git
+[submodule "third_party/coqui-ai/TTS"]
+	path = third_party/coqui-ai/TTS
+	url = https://github.com/coqui-ai/TTS.git
+[submodule "third_party/myshell-ai/OpenVoice"]
+	path = third_party/myshell-ai/OpenVoice
+	url = https://github.com/myshell-ai/OpenVoice.git
+[submodule "third_party/resemble-ai/chatterbox"]
+	path = third_party/resemble-ai/chatterbox
+	url = https://github.com/resemble-ai/chatterbox.git
+[submodule "third_party/pipecat-ai/pipecat"]
+	path = third_party/pipecat-ai/pipecat
+	url = https://github.com/pipecat-ai/pipecat.git
+[submodule "third_party/AgriciDaniel/claude-youtube"]
+	path = third_party/AgriciDaniel/claude-youtube
+	url = https://github.com/AgriciDaniel/claude-youtube.git
+[submodule "third_party/Anil-matcha/AI-Youtube-Shorts-Generator"]
+	path = third_party/Anil-matcha/AI-Youtube-Shorts-Generator
+	url = https://github.com/Anil-matcha/AI-Youtube-Shorts-Generator.git
+[submodule "third_party/jdepoix/youtube-transcript-api"]
+	path = third_party/jdepoix/youtube-transcript-api
+	url = https://github.com/jdepoix/youtube-transcript-api.git
+[submodule "third_party/yt-dlp/yt-dlp"]
+	path = third_party/yt-dlp/yt-dlp
+	url = https://github.com/yt-dlp/yt-dlp.git
+[submodule "third_party/googleapis/google-api-python-client"]
+	path = third_party/googleapis/google-api-python-client
+	url = https://github.com/googleapis/google-api-python-client.git
+[submodule "third_party/vercel/next.js"]
+	path = third_party/vercel/next.js
+	url = https://github.com/vercel/next.js.git
+[submodule "third_party/withastro/astro"]
+	path = third_party/withastro/astro
+	url = https://github.com/withastro/astro.git
+[submodule "third_party/tailwindlabs/tailwindcss"]
+	path = third_party/tailwindlabs/tailwindcss
+	url = https://github.com/tailwindlabs/tailwindcss.git
+[submodule "third_party/shadcn-ui/ui"]
+	path = third_party/shadcn-ui/ui
+	url = https://github.com/shadcn-ui/ui.git
+[submodule "third_party/magicuidesign/magicui"]
+	path = third_party/magicuidesign/magicui
+	url = https://github.com/magicuidesign/magicui.git
+[submodule "third_party/expo/expo"]
+	path = third_party/expo/expo
+	url = https://github.com/expo/expo.git
+[submodule "third_party/nativewind/nativewind"]
+	path = third_party/nativewind/nativewind
+	url = https://github.com/nativewind/nativewind.git
+[submodule "third_party/callstack/react-native-paper"]
+	path = third_party/callstack/react-native-paper
+	url = https://github.com/callstack/react-native-paper.git
+[submodule "third_party/nextlevelbuilder/ui-ux-pro-max-skill"]
+	path = third_party/nextlevelbuilder/ui-ux-pro-max-skill
+	url = https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git
+[submodule "third_party/anthropics/skills"]
+	path = third_party/anthropics/skills
+	url = https://github.com/anthropics/skills.git
+[submodule "third_party/anthropics/claude-code"]
+	path = third_party/anthropics/claude-code
+	url = https://github.com/anthropics/claude-code.git
+[submodule "third_party/openai/codex"]
+	path = third_party/openai/codex
+	url = https://github.com/openai/codex.git
+[submodule "third_party/All-Hands-AI/OpenHands"]
+	path = third_party/All-Hands-AI/OpenHands
+	url = https://github.com/All-Hands-AI/OpenHands.git
+[submodule "third_party/Aider-AI/aider"]
+	path = third_party/Aider-AI/aider
+	url = https://github.com/Aider-AI/aider.git
+[submodule "third_party/obra/superpowers"]
+	path = third_party/obra/superpowers
+	url = https://github.com/obra/superpowers.git
+[submodule "third_party/Panniantong/Agent-Reach"]
+	path = third_party/Panniantong/Agent-Reach
+	url = https://github.com/Panniantong/Agent-Reach.git
+[submodule "third_party/googlemaps/google-maps-services-python"]
+	path = third_party/googlemaps/google-maps-services-python
+	url = https://github.com/googlemaps/google-maps-services-python.git
+[submodule "third_party/praw-dev/praw"]
+	path = third_party/praw-dev/praw
+	url = https://github.com/praw-dev/praw.git
+[submodule "third_party/python-telegram-bot/python-telegram-bot"]
+	path = third_party/python-telegram-bot/python-telegram-bot
+	url = https://github.com/python-telegram-bot/python-telegram-bot.git
+[submodule "third_party/microsoft/playwright"]
+	path = third_party/microsoft/playwright
+	url = https://github.com/microsoft/playwright.git
+[submodule "third_party/context-dot-dev/blood-browser"]
+	path = third_party/context-dot-dev/blood-browser
+	url = https://github.com/context-dot-dev/blood-browser.git
+[submodule "third_party/mem0ai/mem0"]
+	path = third_party/mem0ai/mem0
+	url = https://github.com/mem0ai/mem0.git
+[submodule "third_party/supabase/supabase"]
+	path = third_party/supabase/supabase
+	url = https://github.com/supabase/supabase.git
+[submodule "third_party/semgrep/semgrep"]
+	path = third_party/semgrep/semgrep
+	url = https://github.com/semgrep/semgrep.git
+[submodule "third_party/BitterSecurity/Decepticon"]
+	path = third_party/BitterSecurity/Decepticon
+	url = https://github.com/BitterSecurity/Decepticon.git
+[submodule "third_party/vxcontrol/pentagi"]
+	path = third_party/vxcontrol/pentagi
+	url = https://github.com/vxcontrol/pentagi.git
+[submodule "third_party/gr33n37/gr33n37-ip-changer"]
+	path = third_party/gr33n37/gr33n37-ip-changer
+	url = https://github.com/gr33n37/gr33n37-ip-changer.git
+[submodule "third_party/antoniaci/blackbird"]
+	path = third_party/antoniaci/blackbird
+	url = https://github.com/antoniaci/blackbird.git
+[submodule "third_party/affaan-m/ECC"]
+	path = third_party/affaan-m/ECC
+	url = https://github.com/affaan-m/ECC.git
