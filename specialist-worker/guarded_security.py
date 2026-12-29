@@ -15,11 +15,6 @@ SAFE_CATALOG = {
         "requirements": ["Docker Engine and Compose", "2+ vCPU", "4+ GB RAM", "20+ GB free disk", "one supported LLM provider key"],
         "authorization": "Use only assets owned by the account owner or explicitly authorized for testing.",
     },
-    "ip-changer": {
-        "status": "restricted",
-        "allowed": ["document current network configuration"],
-        "denied": ["IP rotation", "identity evasion", "ban bypass"],
-    },
 }
 
 def get_security_catalog(repository: str, owner_authorized: bool = False):
