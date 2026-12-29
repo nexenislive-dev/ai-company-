@@ -433,8 +433,11 @@ Deno.serve(async(req)=>{
     let finalContent="The team could not produce a reliable answer. "+failed.join("; ");
     let finalProvider="shared-five-agent";
     if(discussion.length){
-     finalContent="All five AI teammates have replied and completed a cross-review. Read each agent individual response and follow-up above.";
-     finalProvider="five-provider-team";
+     const leadReply=discussion.find((entry:any)=>entry.name==="Grok Agent"&&entry.round===2)??discussion.find((entry:any)=>entry.name==="Grok Agent")??discussion.find((entry:any)=>entry.round===2)??discussion[0];
+     const firstResponses=discussion.filter((entry:any)=>!entry.round).length;
+     const crossReviews=discussion.filter((entry:any)=>entry.round===2).length;
+     finalContent=String(leadReply?.content??"The team produced individual responses above.")+"\\n\\nTeam review: "+firstResponses+"/5 independent responses; "+crossReviews+"/5 cross-reviews."+(failed.length?" Provider failures: "+failed.join("; "):"");
+     finalProvider="shared-five-agent";
     }
     const final={content:finalContent,provider:finalProvider};
     await storeAgentMessage(db,ownerId,"AI Company",final.content);
