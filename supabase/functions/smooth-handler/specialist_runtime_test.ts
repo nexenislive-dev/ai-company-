@@ -10,6 +10,12 @@ Deno.test("Blackbird resolves to the real upstream self-audit worker, never the 
   if (blackbird[0].worker.includes("catalog")) {
     throw new Error("Blackbird must not resolve to a fake catalog checker");
   }
+  for (const request of ["Search my username", "Check my username exposure"]) {
+    const matched = runtimeBindingsForTask(request).filter((item) => item.repository === "antoniaci/blackbird");
+    if (matched.length !== 1 || matched[0].action !== "specialist.call / blackbird.self_audit") {
+      throw new Error("Self-username requests must resolve to the real Blackbird worker: " + request);
+    }
+  }
 });
 
 Deno.test("Tor IP rotation task resolves to the live rotation and public-IP verification worker", () => {
