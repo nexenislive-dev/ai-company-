@@ -31,7 +31,7 @@ Worker implementation:
 - `coding-agent-worker/requirements.txt`
 - `coding-agent-worker/.env.example`
 
-The worker checks an exact `AI_AGENT_ALLOWED_REPOS` allowlist, clones a temporary repository checkout, runs the chosen CLI in a separate non-root container, and pushes changes only to a new `ai-company-agent/*` branch. It does not push directly to the base branch. Configure a fine-grained GitHub token with Contents read/write limited to the intended repository. No Docker socket or host filesystem should be mounted into this worker.
+The `task.run` path invokes the selected agent when the user explicitly names Claude Code, Codex, OpenHands or Aider. The worker checks an exact `AI_AGENT_ALLOWED_REPOS` allowlist, clones a temporary repository checkout, runs the chosen CLI in a separate non-root container, and pushes changes only to a new `ai-company-agent/*` branch. The Edge Function then opens a review PR; it does not push directly to the base branch. Configure a fine-grained GitHub token with Contents read/write limited to the intended repository. No Docker socket or host filesystem should be mounted into this worker.
 
 ### Browser runtime
 - `context-dot-dev/blood-browser` — separate lightweight rendered-page browser service.
@@ -74,6 +74,6 @@ Specialist worker:
 - `BLOOD_BROWSER_URL`
 - `BLOOD_BROWSER_TOKEN`
 
-AI provider keys are forwarded from Supabase for one request and are not persisted by the coding-agent worker. The coding-agent worker must be deployed as a dedicated non-root container with CPU, memory, PID and outbound-network limits. Its GitHub token must have access only to the allowlisted repository.
+AI provider keys are forwarded from Supabase for one request and are not persisted by the coding-agent worker. The coding-agent worker must be deployed as a dedicated non-root container with CPU, memory, PID and outbound-network limits. Its GitHub token must have access only to the allowlisted repository. `.github/workflows/publish-specialist-worker-images.yml` publishes the coding-agent, specialist and Blood Browser images to GHCR on relevant source changes. Image names are `ghcr.io/nexenislive-dev/ai-company-coding-agent-worker:latest`, `ghcr.io/nexenislive-dev/ai-company-specialist-worker:latest`, and `ghcr.io/nexenislive-dev/ai-company-blood-browser-worker:latest`.
 
 No test or APK build was intentionally started as part of this implementation pass. GitHub Actions may still run automatically on pushes according to repository workflow triggers.
