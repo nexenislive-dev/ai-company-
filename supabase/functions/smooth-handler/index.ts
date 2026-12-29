@@ -3,6 +3,7 @@ import JSZip from "jszip";
 import { SECURITY_TOOL_CATALOG } from "./security_tool_catalog.ts";
 import { REPOSITORY_ROUTING_POLICY, SPECIALIST_REPOSITORIES, specialistRepositoriesForTask } from "./specialist_repositories.ts";
 import { specialistAdaptersForTask } from "./specialist_adapters.ts";
+import { describeRuntimePlan } from "./specialist_runtime.ts";
 const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 const json = (body: unknown, status=200) => new Response(JSON.stringify(body), { status, headers:{...cors,"Content-Type":"application/json"} });
 const providers = [
