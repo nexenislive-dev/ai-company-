@@ -10,7 +10,7 @@ RUN git clone https://github.com/lllyasviel/FramePack.git /opt/FramePack \
     && python3.10 -m pip install -r /opt/FramePack/requirements.txt \
     && python3.10 -m pip install fastapi uvicorn gradio_client requests pydantic
 COPY framepack-worker/app.py /app/app.py
-RUN useradd --create-home --uid 10002 worker && mkdir -p /data/jobs /data/inputs /data/outputs /data/huggingface && chown -R worker:worker /data
+RUN useradd --create-home --uid 10002 worker && mkdir -p /data/jobs /data/inputs /data/outputs /data/huggingface /opt/FramePack/hf_download /opt/FramePack/outputs && chown -R worker:worker /data /opt/FramePack/hf_download /opt/FramePack/outputs
 USER worker
 EXPOSE 8080
 CMD ["python3.10", "-m", "uvicorn", "app:APP", "--app-dir", "/app", "--host", "0.0.0.0", "--port", "8080"]
