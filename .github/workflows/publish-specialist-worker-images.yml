@@ -1,26 +1,6 @@
 name: Publish Specialist Worker Images
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'voice-worker/**'
-      - 'voice-engines/kokoro/**'
-      - 'voice-engines/f5-tts/**'
-      - 'voice-engines/coqui/**'
-      - 'voice-engines/chatterbox/**'
-      - 'voice-engines/openvoice/**'
-      - 'pipecat-worker/**'
-      - 'coding-agent-worker/**'
-      - 'specialist-worker/**'
-      - 'blackbird-worker/**'
-      - 'ip-rotation-worker/**'
-      - 'blood-browser-worker/**'
-      - 'comfyui-worker/**'
-      - 'framepack-worker/**'
-      - 'ltx-worker/**'
-      - 'deploy/ltx/**'
-      - 'deploy/hpc/**'
 permissions:
   contents: read
   packages: write
