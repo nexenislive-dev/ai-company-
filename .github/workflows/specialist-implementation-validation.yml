@@ -97,7 +97,7 @@ jobs:
           for item in ('/generate', '/status/', 'torch.cuda.is_available()', 'gradio_client', 'upload_token'):
               assert item in framepack, 'FramePack worker missing ' + item
           assert '97fe5dbe06ac1f337ece08935b1076a35eefeeb9' in framepack_docker
-          assert 'framepack-worker:' in compose
+          assert 'framepack-worker:' in Path('deploy/hpc/compose.yaml').read_text()
           assert 'media.framepack.generate' in edge and 'media.framepack.status' in edge
           assert 'media.controlnet.generate' in edge and '/comfyui/upload' in specialist
           assert 'security.decepticon.assess' not in edge and '/security/decepticon/assess' not in specialist
