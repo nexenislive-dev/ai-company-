@@ -46,11 +46,11 @@ jobs:
           adapters = Path('supabase/functions/smooth-handler/specialist_adapters.ts').read_text()
           runtime = Path('supabase/functions/smooth-handler/specialist_runtime.ts').read_text()
           index = Path('supabase/functions/smooth-handler/specialist_repositories.ts').read_text()
-          imported = re.findall(r'^\\s+"([^"]+/[^"]+)"\\s*$', importer, re.M)
+          imported = re.findall(r'^\s+"([^"]+/[^"]+)"\s*$', importer, re.M)
           adapter_repos = re.findall(r'repository:"([^"]+)"', adapters)
-          runtime_repos = re.findall(r'repository:\\s*"([^"]+)"', runtime)
+          runtime_repos = re.findall(r'repository:\s*"([^"]+)"', runtime)
           index_repos = []
-          for block in re.findall(r'repos:\\[([^]]+)\\]', index):
+          for block in re.findall(r'repos:\[([^]]+)\]', index):
               index_repos.extend(re.findall(r'"([^"]+)"', block))
           sets = [set(x) for x in (imported, adapter_repos, runtime_repos, index_repos)]
           if any(len(x) != 51 for x in (imported, adapter_repos, runtime_repos, index_repos)):
