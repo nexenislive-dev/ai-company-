@@ -26,6 +26,8 @@ SUPABASE_PUBLISHABLE_KEY = os.environ["SUPABASE_PUBLISHABLE_KEY"]
 LTX_REPO = Path(os.getenv("LTX_REPO", "/opt/LTX-Video"))
 PIPELINE_CONFIG = os.getenv("LTX_PIPELINE_CONFIG", "configs/ltxv-2b-0.9.8-distilled.yaml")
 MAX_SECONDS = int(os.getenv("LTX_MAX_SECONDS", "10"))
+if not 2 <= MAX_SECONDS <= 10:
+    raise RuntimeError("LTX_MAX_SECONDS must be between 2 and 10.")
 GPU_LOCK = threading.Lock()
 
 
@@ -60,6 +62,21 @@ def read_job(job_id: str):
         return json.loads(job_path(job_id).read_text())
     except FileNotFoundError:
         return None
+
+
+@APP.on_event("startup")
+def recover_interrupted_jobs():
+    # BackgroundTasks are in-process; jobs that were active before a restart
+    # cannot resume safely and must not remain "running" forever.
+    for path in JOBS_DIR.glob("*.json"):
+        try:
+            data = json.loads(path.read_text())
+            if data.get("status") in {"queued", "running", "uploading"}:
+                job_id = str(data.get("job_id", path.stem))
+                data.update({"status": "failed", "updated_at": now(), "error": "LTX worker restarted before this job completed; submit it again."})
+                save_job(job_id, data)
+        except (OSError, ValueError, TypeError):
+            continue
 
 
 def authorize(value: str | None):
@@ -170,6 +187,8 @@ def health(authorization: str | None = Header(default=None)):
 @APP.post("/generate")
 def generate(req: GenerateRequest, background: BackgroundTasks, authorization: str | None = Header(default=None)):
     authorize(authorization)
+    if req.duration > MAX_SECONDS:
+        raise HTTPException(status_code=400, detail=f"LTX worker maximum duration is {MAX_SECONDS} seconds.")
     if req.job_id in {p.stem for p in JOBS_DIR.glob("*.json")}:
         existing = read_job(req.job_id)
         if existing and existing.get("owner_id") == req.owner_id:
