@@ -5,7 +5,6 @@ services:
     build:
       context: ../..
       dockerfile: ltx-worker/Dockerfile
-    image: ai-company-ltx-worker:local
     restart: unless-stopped
     environment:
       LTX_WORKER_TOKEN: ${LTX_WORKER_TOKEN:?set LTX_WORKER_TOKEN}
