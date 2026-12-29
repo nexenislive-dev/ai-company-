@@ -13,6 +13,11 @@ git config --global --add url."https://github.com/".insteadOf ssh://git@github.c
 # Some upstreams store large Git LFS assets; keep source checkouts deterministic.
 export GIT_LFS_SKIP_SMUDGE=1
 export GIT_LFS_SKIP_DOWNLOAD_ERRORS=1
+# Git LFS filter-process can override GIT_LFS_SKIP_SMUDGE in submodule clones.
+# Keep LFS pointer files; model/media blobs are fetched only by the dedicated workers.
+git config --global filter.lfs.smudge cat
+git config --global filter.lfs.process ""
+git config --global filter.lfs.required false
 manifest="third_party/REPOSITORY_IMPORT_MANIFEST.tsv"
 tmp_manifest="$(mktemp)"
 trap 'rm -f "$tmp_manifest"' EXIT
