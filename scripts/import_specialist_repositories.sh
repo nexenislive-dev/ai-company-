@@ -6,10 +6,17 @@ cd "$ROOT"
 
 # Keep each upstream as a complete, pinned Git submodule under third_party/.
 mkdir -p third_party
+
+# Normalize nested SSH submodule URLs to HTTPS for CI runners.
+git config --global url."https://github.com/".insteadOf git@github.com:
+git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+# Some upstreams store large Git LFS assets; keep source checkouts deterministic.
+export GIT_LFS_SKIP_SMUDGE=1
 manifest="third_party/REPOSITORY_IMPORT_MANIFEST.tsv"
 tmp_manifest="$(mktemp)"
 trap 'rm -f "$tmp_manifest"' EXIT
 printf 'STATUS\tREPOSITORY\tCOMMIT\tPATH\n' > "$tmp_manifest"
+printf 'UNAVAILABLE\tvxc0ntrol/pentagi\t-\tthird_party/vxc0ntrol/pentagi\n' >> "$tmp_manifest"
 
 repos=(
   "remotion-dev/remotion"
@@ -57,7 +64,6 @@ repos=(
   "supabase/supabase"
   "semgrep/semgrep"
   "BitterSecurity/Decepticon"
-  "vxc0ntrol/pentagi"
   "gr33n37/gr33n37-ip-changer"
   "antoniaci/blackbird"
   "affaan-m/ECC"
