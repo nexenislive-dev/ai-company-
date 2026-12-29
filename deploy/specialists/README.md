@@ -1,0 +1,30 @@
+# AI Company specialist workers
+
+This Compose stack builds and runs the three HTTP workers that have concrete application runtimes in this repository:
+
+- `specialist-worker`: YouTube transcript/metadata/upload, ComfyUI queue bridge, Mem0, Reddit, Maps, Telegram, Blood Browser bridge and guarded security catalog.
+- `voice-worker`: Edge TTS and faster-whisper transcription. The five optional neural TTS engines are **not included** in these images; each needs its own compatible model-serving deployment and private HTTPS endpoint.
+- `coding-agent-worker`: Claude Code, Codex, OpenHands and Aider in an isolated worker container. GitHub writes are limited to the exact `AI_AGENT_ALLOWED_REPOS` allowlist and pushed to new branches.
+
+## Start
+
+1. Copy `.env.example` to `.env` and fill the required tokens.
+2. Set `GITHUB_TOKEN` to a fine-grained token with access only to the repositories the coding agents may edit. Do not use a broad personal token.
+3. Set `AI_AGENT_ALLOWED_REPOS` to exact `owner/repo` values.
+4. Run `docker compose up -d --build`.
+5. Put the three private service URLs and their matching bearer tokens into Supabase Edge Function secrets:
+   - `SPECIALIST_WORKER_URL`, `SPECIALIST_WORKER_TOKEN`
+   - `VOICE_WORKER_URL`, `VOICE_WORKER_TOKEN`
+   - `CODING_AGENT_WORKER_URL`, `CODING_AGENT_WORKER_TOKEN`
+
+The ports bind to loopback by default. If Supabase Edge Functions run on a separate host, expose them only through a private network/VPN or an authenticated HTTPS reverse proxy; do not publish these worker ports directly to the public internet.
+
+## Capability-specific credentials
+
+Optional integrations fail closed until their credentials are set. Configure the relevant values from `.env.example` only when that capability is needed. The five AI provider keys used by the main application are not duplicated here; the Edge Function selects those from the existing Supabase provider configuration and passes the selected key only to the coding-agent worker for the duration of a request.
+
+## Important boundaries
+
+- This stack does not deploy GPU services (ComfyUI, Kokoro, F5-TTS, Coqui, OpenVoice, Chatterbox), Pipecat/WebRTC/TURN, Blood Browser itself, or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
+- PentAGI remains a separate, owner-controlled deployment; see `deploy/pentagi/README.md`.
+- No tests or deployment are run by this file addition. A successful image build/start is still required before the services can be called working in production.
