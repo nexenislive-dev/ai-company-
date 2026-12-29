@@ -122,6 +122,11 @@ services:
       IP_ROTATION_TOKEN: ${IP_ROTATION_TOKEN:?set IP_ROTATION_TOKEN}
       COMFYUI_URL: http://comfyui:8188
       COMFY_JOB_STORE_PATH: /data/comfy-jobs.json
+    depends_on:
+      blackbird-worker:
+        condition: service_healthy
+      tor-worker:
+        condition: service_healthy
     volumes:
       - specialist-data:/data
     ports:
