@@ -39,7 +39,7 @@ The registry currently contains 49 repository references. These are **49 code pa
 
 ## External deployment/configuration still required
 
-- Deploy specialist-worker, voice-worker, coding-agent-worker and Pipecat worker, then configure their URLs and tokens in Supabase Edge Function secrets. Blood Browser remains a separate upstream service.
+- Deploy the specialist Compose stack, including specialist-worker, Blood Browser, voice-worker, Pipecat and coding-agent-worker; configure the externally reachable HTTPS worker URLs and tokens in Supabase Edge Function secrets.
 - Kokoro is included in the default specialist Compose stack; its token is worker-internal and its model weights download on first use. F5-TTS, Coqui XTTS, OpenVoice V2 and Chatterbox are included behind the optional `gpu` Compose profile and require an NVIDIA GPU plus their engine tokens.
 - Configure Pipecat's public HTTPS reverse proxy and TURN ICE servers for restrictive NATs.
 - Deploy ComfyUI on suitable GPU infrastructure if image generation through that adapter is required.
