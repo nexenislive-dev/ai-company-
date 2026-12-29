@@ -122,7 +122,7 @@ def comfy_status(data: ComfyStatusRequest, authorization: str | None = Header(de
         item = history.get(data.prompt_id) if isinstance(history, dict) else None
         if item is None: return {"ok": True, "prompt_id": data.prompt_id, "status": "pending"}
         status = item.get("status", {}) if isinstance(item, dict) else {}
-        return {"ok": True, "prompt_id": data.prompt_id, "status": status.get("status_str", "completed"), "completed": bool(status.get("completed", False)), "outputs": item.get("outputs", {})}
+        return {"ok": True, "prompt_id": data.prompt_id, "status": status.get("status_str", "completed"), "completed": bool(status.get("completed", False)), "outputs": item.get("outputs", {}), "messages": status.get("messages", [])[-10:]}
     except requests.RequestException as exc:
         raise HTTPException(502, "ComfyUI status request failed: " + str(exc)[:300])
 
