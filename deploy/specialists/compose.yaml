@@ -1,5 +1,23 @@
 name: ai-company-specialists
 services:
+  blood-browser:
+    build:
+      context: ../../blood-browser-worker
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      BLOOD_BROWSER_TOKEN: ${BLOOD_BROWSER_TOKEN:?set BLOOD_BROWSER_TOKEN}
+      BB_PORT: "9222"
+    expose:
+      - "9222"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9222/health',timeout=5)"]
+      interval: 45s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
   specialist-worker:
     build:
       context: ../../specialist-worker
@@ -7,6 +25,8 @@ services:
     env_file: .env
     environment:
       SPECIALIST_WORKER_TOKEN: ${SPECIALIST_WORKER_TOKEN:?set SPECIALIST_WORKER_TOKEN}
+      BLOOD_BROWSER_URL: http://blood-browser:9222
+      BLOOD_BROWSER_TOKEN: ${BLOOD_BROWSER_TOKEN:?set BLOOD_BROWSER_TOKEN}
     ports:
       - "127.0.0.1:8790:8790"
     restart: unless-stopped
