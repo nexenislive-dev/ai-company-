@@ -365,9 +365,86 @@ def blood_browser_html(data: BrowserRequest, authorization: str | None = Header(
 
 
 
+class DecepticonAssessmentRequest(OwnerRequest):
+    target_url: str = Field(min_length=12, max_length=2048)
+    owner_authorized: bool = False
+
+class BlackbirdSelfAuditRequest(OwnerRequest):
+    username: str = Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_.-]+$")
+    owner_authorized: bool = False
+
 class SecurityCatalogRequest(OwnerRequest):
     repository: str = Field(min_length=2, max_length=32)
     owner_authorized: bool = False
+
+
+@app.post("/security/decepticon/assess")
+def decepticon_defensive_assess(data: DecepticonAssessmentRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not data.owner_authorized:
+        raise HTTPException(403, "Owner authorization is required for the assessment target")
+    assert_public_browser_url(data.target_url)
+    try:
+        response = requests.get(data.target_url, headers={"User-Agent": "AICompany-Defensive-Audit/1.0", "Accept": "text/html,application/json;q=0.9,*/*;q=0.5"},
+                                timeout=(5, 12), allow_redirects=False, stream=True)
+        headers = {key.lower(): value for key, value in response.headers.items()}
+        checks = {
+            "strict_transport_security": bool(headers.get("strict-transport-security")),
+            "content_security_policy": bool(headers.get("content-security-policy")),
+            "x_content_type_options": headers.get("x-content-type-options", "").lower() == "nosniff",
+            "frame_protection": bool(headers.get("frame-ancestors") or headers.get("x-frame-options")),
+            "referrer_policy": bool(headers.get("referrer-policy")),
+            "permissions_policy": bool(headers.get("permissions-policy")),
+        }
+        cookies = response.headers.get("set-cookie", "")
+        cookie_flags = {
+            "secure": "secure" in cookies.lower(),
+            "httponly": "httponly" in cookies.lower(),
+            "samesite": "samesite=" in cookies.lower(),
+        }
+        response.close()
+        missing = [name for name, present in checks.items() if not present]
+        return {"ok": True, "repository": "BitterSecurity/Decepticon", "mode": "owner-authorized passive defensive HTTP assessment",
+                "target": data.target_url, "http_status": response.status_code, "security_headers": checks,
+                "cookie_flags": cookie_flags, "missing_headers": missing,
+                "limitations": ["No port scanning, exploitation, credential access, persistence or lateral movement was performed."]}
+    except requests.RequestException as exc:
+        raise HTTPException(502, "Defensive assessment request failed: " + str(exc)[:240])
+
+
+@app.post("/security/blackbird/self-audit")
+def blackbird_self_audit(data: BlackbirdSelfAuditRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not data.owner_authorized:
+        raise HTTPException(403, "Explicit owner consent is required for a self-audit")
+    username = data.username.strip().lstrip("@")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{3,30}", username):
+        raise HTTPException(400, "Invalid public username format")
+    platforms = {
+        "github": "https://github.com/" + username,
+        "reddit": "https://www.reddit.com/user/" + username + "/",
+        "x": "https://x.com/" + username,
+        "instagram": "https://www.instagram.com/" + username + "/",
+        "tiktok": "https://www.tiktok.com/@" + username,
+    }
+    results = []
+    for platform, profile_url in platforms.items():
+        try:
+            response = requests.get(profile_url, headers={"User-Agent": "AICompany-ConsentSelfAudit/1.0", "Accept": "text/html"},
+                                    timeout=(4, 8), allow_redirects=False, stream=True)
+            status = response.status_code
+            response.close()
+            results.append({"platform": platform, "url": profile_url,
+                            "http_status": status,
+                            "signal": "candidate_profile_reachable" if status == 200 else "not_confirmed",
+                            "confidence": "low",
+                            "note": "HTTP status alone cannot prove account ownership or identity."})
+        except requests.RequestException:
+            results.append({"platform": platform, "url": profile_url, "http_status": None,
+                            "signal": "not_checked", "confidence": "none"})
+    return {"ok": True, "repository": "antoniaci/blackbird", "mode": "single-identifier consent-based public self-audit",
+            "username": username, "results": results,
+            "limitations": ["One identifier only; no bulk enumeration, scraping of private data or third-party profiling."]}
 
 @app.post("/security/catalog")
 def security_catalog(data: SecurityCatalogRequest, authorization: str | None = Header(default=None)):
