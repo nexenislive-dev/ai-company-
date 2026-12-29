@@ -26,6 +26,7 @@ This Compose stack builds and runs the private specialist, voice, realtime, brow
    - `VOICE_WORKER_URL`, `VOICE_WORKER_TOKEN`
    - `CODING_AGENT_WORKER_URL`, `CODING_AGENT_WORKER_TOKEN`
    - `PIPECAT_SESSION_URL`, `PIPECAT_SESSION_TOKEN`
+   - `FRAMEPACK_WORKER_URL`, `FRAMEPACK_WORKER_TOKEN`
 
 The ports bind to loopback by default. For Pipecat, set `PIPECAT_PUBLIC_URL` to the HTTPS reverse-proxy URL and configure `PIPECAT_ICE_SERVERS_JSON` with TURN credentials for restrictive NATs. If Supabase Edge Functions run on a separate host, expose them only through a private network/VPN or an authenticated HTTPS reverse proxy; do not publish these worker ports directly to the public internet.
 
