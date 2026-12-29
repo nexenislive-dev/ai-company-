@@ -1186,6 +1186,41 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(job.storage_path,3600);if(signedError)throw signedError;
    return json({ok:true,status:"done",url:signed.signedUrl,storage_path:job.storage_path,size_bytes:size,saved:true,artifact:updated,provider:"LTX-Video 2B open weights"});
   }
+  if(action==="media.framepack.generate"){
+   const workerUrl=(Deno.env.get("FRAMEPACK_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("FRAMEPACK_WORKER_TOKEN")??"";
+   if(!workerUrl||!workerToken)return json({ok:false,error:"FramePack worker is not configured. Deploy the GPU worker and set FRAMEPACK_WORKER_URL/TOKEN."},503);
+   const prompt=String(body.prompt??"").trim(),duration=Number(body.duration??5),sourcePath=String(body.image_storage_path??"");
+   if(!prompt||prompt.length>2000)return json({ok:false,error:"FramePack prompt must contain 1-2000 characters"},400);
+   if(!Number.isInteger(duration)||duration<1||duration>10)return json({ok:false,error:"FramePack accepts 1-10 seconds per job"},400);
+   if(!sourcePath.startsWith(ownerId+"/")||sourcePath.includes(".."))return json({ok:false,error:"Source image must be in your private workspace"},403);
+   const {data:imageFile,error:imageError}=await db.storage.from("company-files").download(sourcePath);if(imageError||!imageFile)return json({ok:false,error:"Private source image could not be read"},404);
+   if(imageFile.size>15000000)return json({ok:false,error:"Source image exceeds 15MB"},413);
+   const mimeType=imageFile.type||"image/jpeg";if(!["image/jpeg","image/png","image/webp"].includes(mimeType))return json({ok:false,error:"FramePack accepts JPEG, PNG or WebP"},415);
+   const bytes=new Uint8Array(await imageFile.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+   const requestId=crypto.randomUUID(),outputPath=ownerId+"/generated-videos/"+requestId+".mp4";
+   const {data:upload,error:uploadError}=await db.storage.from("company-files").createSignedUploadUrl(outputPath);if(uploadError||!upload?.token)throw uploadError??new Error("Could not create private upload token");
+   const response=await fetch(workerUrl+"/generate",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({job_id:requestId,owner_id:ownerId,prompt,duration,image_base64:btoa(binary),image_mime_type:mimeType,output_path:outputPath,upload_token:upload.token}),signal:AbortSignal.timeout(30000)});
+   const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)return json({ok:false,error:"FramePack worker could not queue generation",details:String(result.detail??result.error??("HTTP "+response.status)).slice(0,500)},502);
+   const {error:artifactError}=await db.from("company_artifacts").insert({owner_id:ownerId,name:"FramePack video job "+requestId+".mp4",kind:"framepack_video_job",storage_path:outputPath,mime_type:"video/mp4",size_bytes:0});if(artifactError)throw artifactError;
+   return json({ok:true,request_id:requestId,status:result.status??"queued",provider:"FramePack open-source image-to-video",duration,storage:"private Supabase Storage"});
+  }
+  if(action==="media.framepack.status"){
+   const requestId=String(body.request_id??"").trim();if(!/^[0-9a-f-]{36}$/i.test(requestId))return json({ok:false,error:"Invalid FramePack request ID"},400);
+   const outputPath=ownerId+"/generated-videos/"+requestId+".mp4";
+   const {data:job,error:jobError}=await db.from("company_artifacts").select("id,name,kind,storage_path,size_bytes").eq("owner_id",ownerId).eq("storage_path",outputPath).maybeSingle();if(jobError)throw jobError;if(!job)return json({ok:false,error:"FramePack job not found in this owner's workspace"},404);
+   if(job.kind==="ai_video"){const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(job.storage_path,3600);if(signedError)throw signedError;return json({ok:true,status:"done",url:signed.signedUrl,storage_path:job.storage_path,size_bytes:job.size_bytes,saved:true,provider:"FramePack"});}
+   const workerUrl=(Deno.env.get("FRAMEPACK_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("FRAMEPACK_WORKER_TOKEN")??"";if(!workerUrl||!workerToken)return json({ok:false,error:"FramePack worker configuration is missing"},503);
+   const response=await fetch(workerUrl+"/status/"+requestId+"?owner_id="+encodeURIComponent(ownerId),{headers:{"Authorization":"Bearer "+workerToken},signal:AbortSignal.timeout(15000)});
+   const result=await response.json().catch(()=>({}));if(!response.ok)return json({ok:false,error:"FramePack status check failed",details:String(result.detail??("HTTP "+response.status)).slice(0,400)},502);
+   if(result.status==="failed"){await db.from("company_artifacts").update({kind:"framepack_video_failed",name:"FramePack failed "+requestId+".mp4"}).eq("id",job.id).eq("owner_id",ownerId);return json({ok:true,status:"failed",error:String(result.error??"FramePack generation failed").slice(0,1000)});}
+   if(result.status!=="completed")return json({ok:true,status:result.status??"running",progress_detail:result.detail??null,provider:"FramePack"});
+   const {data:files,error:listError}=await db.storage.from("company-files").list(ownerId+"/generated-videos",{search:requestId});if(listError)throw listError;
+   const stored=files?.find((x:any)=>x.name===requestId+".mp4");if(!stored)return json({ok:true,status:"uploading",provider:"FramePack"});
+   const size=Number(stored.metadata?.size??result.size_bytes??0);if(size<1024)return json({ok:false,status:"failed",error:"FramePack uploaded an empty or invalid MP4"},502);
+   const {data:updated,error:updateError}=await db.from("company_artifacts").update({kind:"ai_video",name:"FramePack video "+requestId+".mp4",size_bytes:size}).eq("id",job.id).eq("owner_id",ownerId).select().single();if(updateError)throw updateError;
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(job.storage_path,3600);if(signedError)throw signedError;
+   return json({ok:true,status:"done",url:signed.signedUrl,storage_path:job.storage_path,size_bytes:size,saved:true,artifact:updated,provider:"FramePack"});
+  }
   if(action==="media.video.analyze"){
    const storagePath=String(body.storage_path??"");
    if(!(storagePath.startsWith(ownerId+"/chat-attachments/")||storagePath.startsWith(ownerId+"/phone-media/")))return json({ok:false,error:"Only your own uploaded chat or phone media videos can be analyzed"},403);
