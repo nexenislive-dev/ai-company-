@@ -4,8 +4,8 @@ import { SPECIALIST_ADAPTERS, specialistAdaptersForTask, specialistAdapterCounts
 Deno.test("adapter registry has explicit and honest integration statuses", () => {
   const counts = specialistAdapterCounts();
   assertEquals(counts.total, 49);
-  assertEquals(counts.integrated, 14);
-  assertEquals(counts.reference_only, 35);
+  assertEquals(counts.integrated, 16);
+  assertEquals(counts.reference_only, 33);
 });
 
 Deno.test("video 3D tasks route to Blender and FFmpeg adapters", () => {
@@ -26,7 +26,7 @@ Deno.test("unknown upstream projects remain reference-only", () => {
   const match = specialistAdaptersForTask("Use Remotion for React video");
   assertEquals(match[0]?.repository, "remotion-dev/remotion");
   assertEquals(match[0]?.status, "reference_only");
-  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 14);
+  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 16);
 });
 
 Deno.test("Next.js and Astro routes map to isolated website build workflow", () => {
@@ -42,4 +42,9 @@ Deno.test("generated UI libraries route to the appropriate isolated build worker
   }
   assert(specialistAdaptersForTask("NativeWind Expo Android app").some(x => x.repository === "nativewind/nativewind" && x.status === "integrated"));
   assert(specialistAdaptersForTask("React Native Paper mobile app").some(x => x.repository === "callstack/react-native-paper" && x.status === "integrated"));
+});
+
+Deno.test("Three.js and GSAP route to the generated website build worker", () => {
+  assert(specialistAdaptersForTask("Create a Three.js 3D web scene").some(x => x.repository === "mrdoob/three.js" && x.status === "integrated"));
+  assert(specialistAdaptersForTask("Build GSAP motion graphics for a website").some(x => x.repository === "greensock/GSAP" && x.status === "integrated"));
 });
