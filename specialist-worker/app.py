@@ -369,6 +369,103 @@ def blood_browser_html(data: BrowserRequest, authorization: str | None = Header(
 
 
 
+class SecurityCatalogRequest(OwnerRequest):
+    repository: str = Field(min_length=2, max_length=32)
+    owner_authorized: bool = False
+
+class BlackbirdSelfAuditRequest(OwnerRequest):
+    username: str = Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_.-]+$")
+    owner_authorized: bool = False
+
+@app.post("/blackbird/self-audit")
+def blackbird_upstream_self_audit(data: BlackbirdSelfAuditRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not BLACKBIRD_WORKER_URL or not BLACKBIRD_WORKER_TOKEN:
+        raise HTTPException(503, "BLACKBIRD_WORKER_URL/TOKEN are not configured")
+    if not data.owner_authorized:
+        raise HTTPException(403, "Explicit owner consent is required")
+    try:
+        response = requests.post(BLACKBIRD_WORKER_URL + "/self-audit",
+            headers={"Authorization": "Bearer " + BLACKBIRD_WORKER_TOKEN},
+            json={"owner_id": data.owner_id, "username": data.username, "owner_authorized": True},
+            timeout=(10, 260))
+        result = response.json()
+        if not response.ok:
+            raise HTTPException(response.status_code, str(result.get("detail") or "Blackbird audit failed")[:400])
+        return result
+    except requests.RequestException as exc:
+        raise HTTPException(502, "Blackbird worker request failed: " + str(exc)[:240])
+
+
+class TorRotationRequest(BaseModel):
+    owner_confirmed: bool = False
+
+@app.post("/ip-rotation/rotate")
+def request_tor_rotation(data: TorRotationRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not IP_ROTATION_WORKER_URL or not IP_ROTATION_TOKEN:
+        raise HTTPException(503, "IP rotation worker is not configured")
+    if not data.owner_confirmed:
+        raise HTTPException(403, "Owner confirmation is required")
+    try:
+        response = requests.post(IP_ROTATION_WORKER_URL + "/rotate",
+            headers={"Authorization": "Bearer " + IP_ROTATION_TOKEN},
+            json={"owner_confirmed": True}, timeout=20)
+        result = response.json()
+        if not response.ok:
+            raise HTTPException(response.status_code, result.get("detail") or "Tor rotation failed")
+        return result
+    except requests.RequestException as exc:
+        raise HTTPException(502, "Tor rotation worker request failed: " + str(exc)[:240])
+
+
+@app.get("/ip-rotation/public-ip")
+def tor_public_ip(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not IP_ROTATION_WORKER_URL or not IP_ROTATION_TOKEN:
+        raise HTTPException(503, "IP rotation worker is not configured")
+    try:
+        response = requests.get(IP_ROTATION_WORKER_URL + "/public-ip",
+            headers={"Authorization": "Bearer " + IP_ROTATION_TOKEN}, timeout=30)
+        result = response.json()
+        if not response.ok:
+            raise HTTPException(response.status_code, result.get("detail") or "Tor egress check failed")
+        return result
+    except requests.RequestException as exc:
+        raise HTTPException(502, "Tor egress worker request failed: " + str(exc)[:240])
+
+
+@app.post("/security/http-headers/audit")
+def passive_http_security_audit(data: DecepticonAssessmentRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not data.owner_authorized:
+        raise HTTPException(403, "Owner authorization is required for the assessment target")
+    assert_public_browser_url(data.target_url)
+    try:
+        response = requests.get(data.target_url, headers={"User-Agent": "AICompany-Defensive-Audit/1.0", "Accept": "text/html,application/json;q=0.9,*/*;q=0.5"},
+                                timeout=(5, 12), allow_redirects=False, stream=True)
+        headers = {key.lower(): value for key, value in response.headers.items()}
+        checks = {
+            "strict_transport_security": bool(headers.get("strict-transport-security")),
+            "content_security_policy": bool(headers.get("content-security-policy")),
+            "x_content_type_options": headers.get("x-content-type-options", "").lower() == "nosniff",
+            "frame_protection": bool(headers.get("frame-ancestors") or headers.get("x-frame-options")),
+            "referrer_policy": bool(headers.get("referrer-policy")),
+            "permissions_policy": bool(headers.get("permissions-policy")),
+        }
+        cookies = response.headers.get("set-cookie", "")
+        cookie_flags = {"secure": "secure" in cookies.lower(), "httponly": "httponly" in cookies.lower(), "samesite": "samesite=" in cookies.lower()}
+        status_code = response.status_code
+        response.close()
+        missing = [name for name, present in checks.items() if not present]
+        return {"ok": True, "tool": "AI Company passive HTTP security-header audit", "mode": "owner-authorized read-only HTTP assessment",
+                "target": data.target_url, "http_status": status_code, "security_headers": checks,
+                "cookie_flags": cookie_flags, "missing_headers": missing,
+                "limitations": ["No exploitation, port scanning, credential access, persistence or lateral movement was performed."]}
+    except requests.RequestException as exc:
+        raise HTTPException(502, "Defensive assessment request failed: " + str(exc)[:240])
+
+
 class DecepticonAssessmentRequest(OwnerRequest):
     target_url: str = Field(min_length=12, max_length=2048)
     owner_authorized: bool = False
