@@ -929,7 +929,7 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"VOICE_WORKER_URL is invalid"},503);}
    if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"Voice worker URL must use HTTPS"},503);
    const textValue=String(body.text??"").trim(),voice=String(body.voice??"en-US-AriaNeural"),rate=String(body.rate??"+0%"),volume=String(body.volume??"+0%"),engine=String(body.engine??"edge"),language=String(body.language??"en").slice(0,12);
-   if(!["edge","kokoro","f5-tts","coqui","openvoice","chatterbox"].includes(engine))return json({ok:false,error:"Unsupported TTS engine"},400);
+   if(!["auto","edge","kokoro","f5-tts","coqui","openvoice","chatterbox"].includes(engine))return json({ok:false,error:"Unsupported TTS engine"},400);
    if(!textValue||textValue.length>5000)return json({ok:false,error:"Text must contain 1-5000 characters"},400);
    if(!/^[+-]\d{1,3}%$/.test(rate)||!/^[+-]\d{1,3}%$/.test(volume))return json({ok:false,error:"Invalid speech rate or volume"},400);
    const referenceAudio=body.reference_audio_base64?String(body.reference_audio_base64):undefined,referenceText=body.reference_text?String(body.reference_text):undefined;
@@ -943,7 +943,7 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    const path=ownerId+"/voice/"+crypto.randomUUID()+(mimeType==="audio/wav"?".wav":".mp3");
    const {error:uploadError}=await db.storage.from("company-files").upload(path,bytes,{contentType:mimeType,upsert:false});if(uploadError)throw uploadError;
    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(path,3600);if(signedError)throw signedError;
-   return json({ok:true,path,url:signed.signedUrl,mime_type:mimeType,size_bytes:bytes.length,voice:result.voice??voice,engine});
+   return json({ok:true,path,url:signed.signedUrl,mime_type:mimeType,size_bytes:bytes.length,voice:result.voice??voice,engine:result.engine??engine,fallback_reason:result.fallback_reason??null});
   }
   if(action==="voice.transcribe"){
    const workerUrl=Deno.env.get("VOICE_WORKER_URL"),workerToken=Deno.env.get("VOICE_WORKER_TOKEN");
