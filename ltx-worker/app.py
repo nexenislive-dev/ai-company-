@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -88,10 +89,10 @@ def render_and_upload(req: GenerateRequest):
         if not LTX_REPO.joinpath("inference.py").exists():
             raise RuntimeError("LTX-Video repository is missing from the worker image.")
         width, height = dimensions(req.aspect_ratio, req.resolution)
-        frames = ((req.duration * 24 - 1) // 8) * 8 + 1
+        frames = (((req.duration * 24 - 1 + 7) // 8) * 8) + 1
         if frames < 9 or frames > 241:
             raise ValueError("Requested frame count is outside the configured safe range.")
-        runner = LTX_REPO / "ai_company_run_inference.py"
+        runner = render_dir / "ai_company_run_inference.py"
         runner.write_text(
             """from pathlib import Path
 import shutil
@@ -120,7 +121,7 @@ if not output.is_file() or output.stat().st_size < 1024:
         config = str((LTX_REPO / PIPELINE_CONFIG).resolve())
         if not Path(config).is_file():
             raise RuntimeError("LTX pipeline config not found: " + PIPELINE_CONFIG)
-        command = ["python", str(runner), config, req.prompt, str(height), str(width), str(frames), str(render_dir), str(output)]
+        command = [sys.executable, str(runner), config, req.prompt, str(height), str(width), str(frames), str(render_dir), str(output)]
         result = subprocess.run(command, cwd=str(LTX_REPO), capture_output=True, text=True, timeout=2700)
         if result.returncode != 0:
             detail = (result.stderr or result.stdout or "LTX inference failed")[-5000:]
@@ -155,7 +156,8 @@ if not output.is_file() or output.stat().st_size < 1024:
 
 
 @APP.get("/health")
-def health():
+def health(authorization: str | None = Header(default=None)):
+    authorize(authorization)
     try:
         import torch
         gpu_available = bool(torch.cuda.is_available())
