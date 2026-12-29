@@ -705,6 +705,34 @@ Deno.serve(async(req)=>{
    const data=await fallback.json();const quick=(data.RelatedTopics??[]).flatMap((x:any)=>x.Topics??[x]).filter((x:any)=>x.Text).slice(0,8).map((x:any)=>({title:x.Text,url:x.FirstURL}));
    return json({ok:true,output:quick.map((x:any)=>x.title+" "+x.url).join("\\n"),data:quick,source:"DuckDuckGo Instant Answer fallback"});
   }
+  if(action==="repositories.inspect"){
+   const gh=Deno.env.get("GITHUB_TOKEN")??"";
+   if(!gh)return json({ok:false,error:"GITHUB_TOKEN is not configured"},503);
+   const refs=[...new Set(SPECIALIST_REPOSITORIES.flatMap((entry:any)=>[...entry.repos]))];
+   const inspected:any[]=[];
+   for(let offset=0;offset<refs.length;offset+=4){
+    const batch=refs.slice(offset,offset+4);
+    const rows=await Promise.all(batch.map(async(fullName:string)=>{
+     try{
+      const repo=await githubJson("https://api.github.com/repos/"+fullName,gh);
+      const license=String(repo.license?.spdx_id??"NOASSERTION");
+      return {repository:fullName,url:repo.html_url,description:String(repo.description??"").slice(0,240),default_branch:repo.default_branch,stars:Number(repo.stargazers_count??0),archived:!!repo.archived,license,source_reuse_status:PERMISSIVE_REUSE_LICENSES.has(license)?"permissive-license-metadata-only":license==="NOASSERTION"?"no-license-declared":"license-review-required",inspection:"repository metadata only; no source copied or executed"};
+     }catch(e){return {repository:fullName,inspection:"failed",error:String(e).slice(0,180)};}
+    }));
+    inspected.push(...rows);
+   }
+   const categories=SPECIALIST_REPOSITORIES.map((entry:any)=>({area:entry.area,task:entry.task,repositories:entry.repos}));
+   const report={created_at:new Date().toISOString(),total_unique_repositories:refs.length,categories:categories.length,inspected:inspected.length,successful:inspected.filter((x:any)=>x.inspection!=="failed").length,failed:inspected.filter((x:any)=>x.inspection==="failed").length,source_execution_performed:false,source_reuse_performed:false,categories_detail:categories,repositories:inspected};
+   const artifactId=crypto.randomUUID(),storagePath=ownerId+"/repository-audits/"+artifactId+".json";
+   const bytes=new TextEncoder().encode(JSON.stringify(report,null,2));
+   const {error:uploadError}=await db.storage.from("company-files").upload(storagePath,bytes,{contentType:"application/json",upsert:false});
+   if(uploadError)throw uploadError;
+   const {data:record,error:recordError}=await db.from("company_artifacts").insert({id:artifactId,owner_id:ownerId,name:"Specialist repository audit.json",kind:"repository_audit",storage_path:storagePath,mime_type:"application/json",size_bytes:bytes.length}).select().single();
+   if(recordError)throw recordError;
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(storagePath,3600);
+   if(signedError)throw signedError;
+   return json({ok:true,report,artifact:record,url:signed.signedUrl});
+  }
   if(action==="providers.test"){
    const results=[];for(const provider of providers)results.push(await testProvider(provider));
    return json({ok:results.every((x:any)=>x.ok),checked_at:new Date().toISOString(),providers:results});
