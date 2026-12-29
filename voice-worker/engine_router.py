@@ -9,7 +9,6 @@ import requests
 ENGINE_ENV = {
     "kokoro": "KOKORO_ENGINE_URL",
     "f5-tts": "F5_TTS_ENGINE_URL",
-    "f5-tts": "F5_TTS_ENGINE_URL",
     "coqui": "COQUI_TTS_ENGINE_URL",
     "openvoice": "OPENVOICE_ENGINE_URL",
     "chatterbox": "CHATTERBOX_ENGINE_URL",
@@ -23,7 +22,7 @@ def synthesize_remote(engine: str, payload: dict):
     parsed = urlparse(endpoint)
     internal_service = (engine == "kokoro" and parsed.scheme == "http" and parsed.hostname == "kokoro-engine" and parsed.port == 8092) or (engine == "f5-tts" and parsed.scheme == "http" and parsed.hostname == "f5-tts-engine" and parsed.port == 8093)
     if (parsed.scheme != "https" and not internal_service) or not parsed.hostname or parsed.username or parsed.password:
-        raise RuntimeError(env + " must be HTTPS (only the private Compose kokoro-engine service may use internal HTTP)")
+        raise RuntimeError(env + " must be HTTPS (only private Compose kokoro-engine and f5-tts-engine services may use internal HTTP)")
     token = os.getenv(env.replace("_URL", "_TOKEN"), "")
     if not token:
         raise RuntimeError(env.replace("_URL", "_TOKEN") + " is not configured")
