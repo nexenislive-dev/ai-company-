@@ -28,6 +28,7 @@ The registry currently contains 49 repository references. These are **49 code pa
 
 - specialist-worker/Dockerfile copies guarded_security.py. The worker health endpoint is bearer-authenticated, and Mem0 add/search rejects cross-owner user_id overrides.
 - The specialist Compose health check now supplies the worker bearer token.
+- ComfyUI has a pinned upstream GPU container, private-only Compose networking and persistent model/output volumes; the specialist worker now has queue and status routes.
 - The specialist Compose stack includes the Kokoro inference service and routes voice synthesis to it over the private Docker network.
 - The specialist Compose stack includes F5-TTS, Coqui XTTS, OpenVoice V2 and Chatterbox as optional GPU profiles; the main voice worker forwards explicit reference audio (and transcript for F5-TTS) and language settings to the matching inference service.
 - Pipecat has a dedicated worker image, authenticated session creation, expiring client tokens, WebRTC SDP negotiation and ICE candidate endpoints. The Edge Function passes the configured OpenRouter key only to session creation.
@@ -42,7 +43,7 @@ The registry currently contains 49 repository references. These are **49 code pa
 - Deploy the specialist Compose stack, including specialist-worker, Blood Browser, voice-worker, Pipecat and coding-agent-worker; configure the externally reachable HTTPS worker URLs and tokens in Supabase Edge Function secrets.
 - Kokoro is included in the default specialist Compose stack; its token is worker-internal and its model weights download on first use. F5-TTS, Coqui XTTS, OpenVoice V2 and Chatterbox are included behind the optional `gpu` Compose profile and require an NVIDIA GPU plus their engine tokens.
 - Configure Pipecat's public HTTPS reverse proxy and TURN ICE servers for restrictive NATs.
-- Deploy ComfyUI on suitable GPU infrastructure if image generation through that adapter is required.
+- ComfyUI is included behind the optional `gpu` Compose profile; its persistent model volume starts empty and needs compatible model weights/custom nodes.
 - Deploy PentAGI separately using deploy/pentagi/install.sh. The installer needs a supported provider key supplied by the operator at deployment time; it does not extract secrets from Supabase.
 - Configure the required third-party OAuth/API credentials for YouTube, Telegram, Reddit, Maps and Mem0 features.
 
