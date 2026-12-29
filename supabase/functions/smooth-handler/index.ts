@@ -598,8 +598,8 @@ Deno.serve(async(req)=>{
     }
     let bloodBrowserResult:any=null;
     if(/\\bblood[ -]browser\\b/i.test(requestedAgentText)){
-     const target=requestedAgentText.match(/https:\\/\\/[^\\s"'<>]+/i)?.[0];
-     const specialistUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\\/+$/,"");
+     const target=requestedAgentText.match(/https:\/\/[^\s"'<>]+/i)?.[0];
+     const specialistUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\/+$/,"");
      const specialistToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
      if(target&&specialistUrl&&specialistToken){
       try{
@@ -864,7 +864,7 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
     return json({ok:true,operation,session:result});
    }
    if(operation==="agent.run"){
-    const agentWorkerUrl=(Deno.env.get("CODING_AGENT_WORKER_URL")??"").replace(/\\/+$/,"");
+    const agentWorkerUrl=(Deno.env.get("CODING_AGENT_WORKER_URL")??"").replace(/\/+$/,"");
     const agentWorkerToken=Deno.env.get("CODING_AGENT_WORKER_TOKEN")??"";
     if(!agentWorkerUrl||!agentWorkerToken)return json({ok:false,error:"Coding agent worker is not deployed/configured. Set CODING_AGENT_WORKER_URL and CODING_AGENT_WORKER_TOKEN."},503);
     const agent=String((payload as any).agent??"");
@@ -881,7 +881,7 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
     return json({ok:true,operation,result});
    }
    if(operation==="semgrep.scan"){
-    const scanWorkerUrl=(Deno.env.get("CODING_AGENT_WORKER_URL")??"").replace(/\\/+$/,"");
+    const scanWorkerUrl=(Deno.env.get("CODING_AGENT_WORKER_URL")??"").replace(/\/+$/,"");
     const scanWorkerToken=Deno.env.get("CODING_AGENT_WORKER_TOKEN")??"";
     if(!scanWorkerUrl||!scanWorkerToken)return json({ok:false,error:"Coding agent worker is not deployed/configured for Semgrep scanning"},503);
     let scanEndpoint:URL;try{scanEndpoint=new URL(scanWorkerUrl);}catch{return json({ok:false,error:"CODING_AGENT_WORKER_URL is invalid"},503);}
@@ -906,10 +906,10 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    const textValue=String(body.text??"").trim(),voice=String(body.voice??"en-US-AriaNeural"),rate=String(body.rate??"+0%"),volume=String(body.volume??"+0%"),engine=String(body.engine??"edge"),language=String(body.language??"en").slice(0,12);
    if(!["edge","kokoro","f5-tts","coqui","openvoice","chatterbox"].includes(engine))return json({ok:false,error:"Unsupported TTS engine"},400);
    if(!textValue||textValue.length>5000)return json({ok:false,error:"Text must contain 1-5000 characters"},400);
-   if(!/^[+-]\\d{1,3}%$/.test(rate)||!/^[+-]\\d{1,3}%$/.test(volume))return json({ok:false,error:"Invalid speech rate or volume"},400);
+   if(!/^[+-]\d{1,3}%$/.test(rate)||!/^[+-]\d{1,3}%$/.test(volume))return json({ok:false,error:"Invalid speech rate or volume"},400);
    const referenceAudio=body.reference_audio_base64?String(body.reference_audio_base64):undefined,referenceText=body.reference_text?String(body.reference_text):undefined;
    if(engine==="f5-tts"&&(!referenceAudio||referenceAudio.length>25000000||!referenceText||referenceText.length>1000))return json({ok:false,error:"F5-TTS requires reference_audio_base64 and reference_text"},400);
-   const response=await fetch(endpoint.toString().replace(/\\/+$/,"")+"/synthesize",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({engine,text:textValue,voice,rate,volume,language,reference_audio_base64:referenceAudio,reference_text:referenceText}),signal:AbortSignal.timeout(240000)});
+   const response=await fetch(endpoint.toString().replace(/\/+$/,"")+"/synthesize",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({engine,text:textValue,voice,rate,volume,language,reference_audio_base64:referenceAudio,reference_text:referenceText}),signal:AbortSignal.timeout(240000)});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.ok!==true||typeof result.audio_base64!=="string")return json({ok:false,error:"Voice worker synthesis failed",details:String(result.detail??result.error??("HTTP "+response.status)).slice(0,400)},502);
    const bytes=Uint8Array.from(atob(result.audio_base64),(c)=>c.charCodeAt(0));
