@@ -9,7 +9,7 @@ Private owner-operated Expo Router Android application with Supabase Edge Functi
 - Task queue with background worker. Build/create tasks can produce reviewed multi-file source ZIP artifacts.
 - Multi-file Project Builder, Bug Hunter (static checks + AI analysis, evidence-gated seven-question triage, secret/PII redaction and optional Piston test snippet), and Self Repair (independent review, isolated GitHub branch/PR, CI status surfaced in the shared chat, and a downloadable comparison ZIP; owner approval is required before merge).
 - Real Piston code execution, DuckDuckGo web search and server-side HTML scraping with URL/redirect/IP checks.
-- Gemini Live voice using short-lived tokens and streamed PCM audio, plus private neural TTS auto-routing (Kokoro / Chatterbox / authorized reference-audio engines, with Edge TTS fallback).
+- Gemini Live voice using short-lived tokens and streamed PCM audio, plus optional Pipecat WebRTC voice (Whisper STT + Hindi Kokoro voice) and private neural TTS auto-routing (Kokoro / Chatterbox / authorized reference-audio engines, with Edge TTS fallback).
 - Gemini Vision PDF/image analysis, Office/OpenDocument text/table/slide extraction (DOCX/XLSX/PPTX/ODT/ODS/ODP/RTF), video understanding, Gemini Nano Banana image generation, private Storage uploads.
 - Blender scene upload and headless render worker.
 - Cloud NPM dependency manager, backups/restore, analytics, integration health and GitHub/EAS build dispatch.
