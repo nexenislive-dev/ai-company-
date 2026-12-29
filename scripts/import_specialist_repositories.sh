@@ -8,10 +8,11 @@ cd "$ROOT"
 mkdir -p third_party
 
 # Normalize nested SSH submodule URLs to HTTPS for CI runners.
-git config --global url."https://github.com/".insteadOf git@github.com:
-git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+git config --global --add url."https://github.com/".insteadOf git@github.com:
+git config --global --add url."https://github.com/".insteadOf ssh://git@github.com/
 # Some upstreams store large Git LFS assets; keep source checkouts deterministic.
 export GIT_LFS_SKIP_SMUDGE=1
+export GIT_LFS_SKIP_DOWNLOAD_ERRORS=1
 manifest="third_party/REPOSITORY_IMPORT_MANIFEST.tsv"
 tmp_manifest="$(mktemp)"
 trap 'rm -f "$tmp_manifest"' EXIT
@@ -91,7 +92,7 @@ for upstream in "${repos[@]}"; do
     continue
   fi
 
-  if git submodule add "$url" "$path"; then
+  if git -c filter.lfs.smudge= -c filter.lfs.process= submodule add "$url" "$path"; then
     sha="$(git -C "$path" rev-parse HEAD)"
     printf 'IMPORTED\t%s\t%s\t%s\n' "$upstream" "$sha" "$path" >> "$tmp_manifest"
     echo "Imported full repository at $sha"
@@ -107,7 +108,7 @@ mv "$tmp_manifest" "$manifest"
 trap - EXIT
 
 git submodule sync --recursive
-if ! git submodule update --init --recursive; then
+if ! git submodule update --init; then
   echo "One or more submodules could not be checked out." >&2
   failed=$((failed + 1))
 fi
