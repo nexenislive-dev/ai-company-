@@ -59,7 +59,7 @@ The registry currently contains 51 repository references/contracts/policies, not
 - Configure Pipecat's public HTTPS reverse proxy and TURN ICE servers for restrictive NATs.
 - ComfyUI is included behind the optional `gpu` Compose profile; its persistent model volume starts empty and needs compatible model weights/custom nodes.
 - LTX-Video is a separate CUDA worker (`deploy/ltx`) and needs a GPU host plus `LTX_WORKER_URL/TOKEN` Edge Function secrets.
-- FramePack now has a dedicated CUDA worker API, official Gradio inference subprocess, image-to-video request path, owner-scoped job status and signed private-storage upload. Deploy `framepack-worker` on a supported NVIDIA GPU host and configure `FRAMEPACK_WORKER_URL/TOKEN`; model weights download on first use (30GB+). Set `FRAMEPACK_REPO_REF` to a reviewed immutable upstream commit before production deployment.
+- FramePack now has a dedicated CUDA worker API, official Gradio inference subprocess, image-to-video request path, owner-scoped job status and signed private-storage upload. Deploy `framepack-worker` on a supported NVIDIA GPU host and configure `FRAMEPACK_WORKER_URL/TOKEN`; model weights download on first use (30GB+). The worker source is pinned to upstream commit `97fe5dbe06ac1f337ece08935b1076a35eefeeb9`; model cache persists in its own Docker volume.
 - Deploy PentAGI separately using deploy/pentagi/install.sh. The installer needs a supported provider key supplied by the operator at deployment time; it does not extract secrets from Supabase.
 - Configure the required third-party OAuth/API credentials for YouTube, Telegram, Reddit, Maps and Mem0 features.
 
