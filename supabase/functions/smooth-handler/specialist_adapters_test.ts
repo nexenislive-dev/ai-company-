@@ -3,9 +3,9 @@ import { SPECIALIST_ADAPTERS, specialistAdaptersForTask, specialistAdapterCounts
 
 Deno.test("adapter registry has explicit and honest integration statuses", () => {
   const counts = specialistAdapterCounts();
-  assertEquals(counts.total, 40);
+  assertEquals(counts.total, 43);
   assertEquals(counts.integrated, 5);
-  assertEquals(counts.reference_only, 35);
+  assertEquals(counts.reference_only, 38);
 });
 
 Deno.test("video 3D tasks route to Blender and FFmpeg adapters", () => {
