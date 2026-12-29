@@ -84,15 +84,17 @@ for upstream in "${repos[@]}"; do
     continue
   fi
 
-  if [[ -e "$path" && ! -d "$path/.git" ]]; then
-    echo "Refusing to overwrite non-submodule path: $path" >&2
+  if [[ -e "$path" ]] && ! git -C "$path" rev-parse --show-toplevel >/dev/null 2>&1; then
+    echo "Refusing to overwrite non-Git path: $path" >&2
     printf 'FAILED\t%s\t-\t%s\n' "$upstream" "$path" >> "$tmp_manifest"
     failed=$((failed + 1))
     echo "::endgroup::"
     continue
   fi
 
-  if git -c filter.lfs.smudge= -c filter.lfs.process= submodule add "$url" "$path"; then
+  # A shallow clone contains the complete current source tree without fetching
+  # every upstream commit and tag across dozens of very large repositories.
+  if git -c filter.lfs.smudge= -c filter.lfs.process= submodule add --depth 1 "$url" "$path"; then
     sha="$(git -C "$path" rev-parse HEAD)"
     printf 'IMPORTED\t%s\t%s\t%s\n' "$upstream" "$sha" "$path" >> "$tmp_manifest"
     echo "Imported full repository at $sha"
@@ -108,7 +110,7 @@ mv "$tmp_manifest" "$manifest"
 trap - EXIT
 
 git submodule sync --recursive
-if ! git submodule update --init; then
+if ! git submodule update --init --depth 1; then
   echo "One or more submodules could not be checked out." >&2
   failed=$((failed + 1))
 fi
