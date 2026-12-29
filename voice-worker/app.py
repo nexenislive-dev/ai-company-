@@ -40,6 +40,8 @@ def health(authorization: str | None = Header(default=None)):
 @app.post("/synthesize")
 async def synthesize(body: SynthesisRequest, authorization: str | None = Header(default=None)):
     authorize(authorization)
+    if body.engine == "f5-tts" and (not body.reference_audio_base64 or not body.reference_text):
+        raise HTTPException(400, "F5-TTS requires user-authorized reference_audio_base64 and reference_text")
     if body.engine != "edge":
         try:
             result = synthesize_remote(body.engine, body.model_dump(exclude={"engine"}))
