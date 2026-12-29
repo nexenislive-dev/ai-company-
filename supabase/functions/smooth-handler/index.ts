@@ -1053,22 +1053,30 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    return json({ok:true,artifact,url:signed.signedUrl,size_bytes:imageBytes.length,blender_log:result.blender_log});
   }
   if(action==="media.generate"){
-   const key=Deno.env.get("AI_KEY_3");if(!key)return json({error:"AI_KEY_3 Gemini secret is missing"},503);
-   const prompt=String(body.prompt??"").trim();if(!prompt||prompt.length>2000)return json({error:"Image prompt is empty or too long"},400);
-   const model=(Deno.env.get("IMAGE_MODEL")??"gemini-nano-banana-3").replace(/^models\//,"");
-   const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{responseModalities:["IMAGE"]}}),signal:AbortSignal.timeout(90000)});
-   const result=await response.json();if(!response.ok)return json({error:"Gemini image generation failed",details:result.error?.message??"Provider error"},502);
-   const parts=result.candidates?.[0]?.content?.parts??[];
-   const imagePart=parts.find((p:any)=>p.inlineData?.data||p.inline_data?.data);
-   const encoded=imagePart?.inlineData?.data??imagePart?.inline_data?.data;
-   if(!encoded)return json({error:"Gemini image model returned no image",text:parts.filter((p:any)=>p.text).map((p:any)=>p.text).join("\n")},502);
-   const mime=imagePart.inlineData?.mimeType??imagePart.inline_data?.mime_type??"image/png";
-   if(!["image/png","image/jpeg","image/webp"].includes(mime))return json({error:"Unsupported generated image format: "+mime},502);
-   const bytes=Uint8Array.from(atob(encoded),(c)=>c.charCodeAt(0));if(bytes.length>15_000_000)return json({error:"Generated image exceeds 15MB"},413);
-   const ext=mime==="image/jpeg"?"jpg":mime==="image/webp"?"webp":"png";const path=ownerId+"/generated/"+crypto.randomUUID()+"."+ext;
-   const {error:uploadError}=await db.storage.from("company-files").upload(path,bytes,{contentType:mime,upsert:false});if(uploadError)throw uploadError;
-   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(path,3600);if(signedError)throw signedError;
-   return json({ok:true,path,url:signed.signedUrl,provider:model,mime_type:mime,size_bytes:bytes.length});
+   const prompt=String(body.prompt??"").trim();if(!prompt||prompt.length>2000)return json({ok:false,error:"Image prompt must contain 1-2000 characters"},400);
+   const workerUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
+   if(!workerUrl||!workerToken)return json({ok:false,error:"Private ComfyUI worker is not connected. Configure SPECIALIST_WORKER_URL and SPECIALIST_WORKER_TOKEN."},503);
+   const checkpoint=String(Deno.env.get("COMFYUI_CHECKPOINT")??"sd_xl_base_1.0.safetensors").trim();
+   if(!/^[A-Za-z0-9_.-]{3,160}$/.test(checkpoint))return json({ok:false,error:"COMFYUI_CHECKPOINT is invalid"},500);
+   const jobSeed=crypto.randomUUID();
+   const workflow:any={
+    "4":{class_type:"CheckpointLoaderSimple",inputs:{ckpt_name:checkpoint}},
+    "5":{class_type:"EmptyLatentImage",inputs:{width:1024,height:1024,batch_size:1}},
+    "6":{class_type:"CLIPTextEncode",inputs:{text:prompt,clip:["4",1]}},
+    "7":{class_type:"CLIPTextEncode",inputs:{text:"low quality, blurry, distorted, watermark, text, artifacts",clip:["4",1]}},
+    "3":{class_type:"KSampler",inputs:{seed:Math.floor(Math.random()*9007199254740000),steps:28,cfg:7,sampler_name:"euler",scheduler:"normal",denoise:1,model:["4",0],positive:["6",0],negative:["7",0],latent_image:["5",0]}},
+    "8":{class_type:"VAEDecode",inputs:{samples:["3",0],vae:["4",2]}},
+    "9":{class_type:"SaveImage",inputs:{filename_prefix:"AICompany_"+jobSeed,images:["8",0]}}
+   };
+   const queued=await fetch(workerUrl+"/comfyui/queue",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,workflow}),signal:AbortSignal.timeout(30000)});
+   const queueResult=await queued.json().catch(()=>({}));
+   const promptId=String(queueResult.result?.prompt_id??"");
+   if(!queued.ok||queueResult.ok!==true||!promptId)return json({ok:false,error:"ComfyUI could not queue image generation",details:String(queueResult.detail??queueResult.error??"Check that the configured checkpoint exists in ComfyUI models/checkpoints.").slice(0,600)},502);
+   const jobPath=ownerId+"/comfyui/jobs/"+promptId+".json";
+   const {error:jobError}=await db.from("company_artifacts").insert({owner_id:ownerId,name:"ComfyUI image job "+promptId,kind:"comfyui_image_job",storage_path:jobPath,mime_type:"application/json",size_bytes:0});
+   if(jobError)throw jobError;
+   await storeAgentMessage(db,ownerId,"ComfyUI Image Worker","Image generation queued on the private ComfyUI GPU worker. Job ID: "+promptId+". Check the image status to retrieve the finished image into private storage.");
+   return json({ok:true,status:"queued",request_id:promptId,provider:"ComfyUI open-source inference",checkpoint,storage:"private Supabase Storage"});
   }
   if(action==="media.video.generate"){
    const workerUrl=(Deno.env.get("LTX_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("LTX_WORKER_TOKEN")??"";
