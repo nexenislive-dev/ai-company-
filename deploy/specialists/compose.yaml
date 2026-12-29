@@ -64,6 +64,44 @@ services:
       retries: 5
       start_period: 30m
 
+  blackbird-worker:
+    build:
+      context: ../../blackbird-worker
+      dockerfile: Dockerfile
+      args:
+        BLACKBIRD_REF: ${BLACKBIRD_REF:-471ef970b4cd45378de1270c1b2b06687aa158b7}
+    environment:
+      BLACKBIRD_WORKER_TOKEN: ${BLACKBIRD_WORKER_TOKEN:?set BLACKBIRD_WORKER_TOKEN}
+      BLACKBIRD_RESULTS: /data/results
+    expose:
+      - "8087"
+    volumes:
+      - blackbird-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8087/health',headers={'Authorization':'Bearer '+os.environ['BLACKBIRD_WORKER_TOKEN']}); urllib.request.urlopen(q,timeout=5)"]
+      interval: 45s
+      timeout: 10s
+      retries: 3
+
+  tor-worker:
+    build:
+      context: ../../ip-rotation-worker
+      dockerfile: Dockerfile
+    environment:
+      IP_ROTATION_TOKEN: ${IP_ROTATION_TOKEN:?set IP_ROTATION_TOKEN}
+      TOR_CONTROL_PASSWORD: ${TOR_CONTROL_PASSWORD:?set TOR_CONTROL_PASSWORD}
+      TOR_ROTATION_COOLDOWN_SECONDS: ${TOR_ROTATION_COOLDOWN_SECONDS:-600}
+    expose:
+      - "9050"
+      - "8088"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8088/health',headers={'Authorization':'Bearer '+os.environ['IP_ROTATION_TOKEN']}); urllib.request.urlopen(q,timeout=5)"]
+      interval: 45s
+      timeout: 10s
+      retries: 3
+
   specialist-worker:
     build:
       context: ../../specialist-worker
@@ -73,6 +111,10 @@ services:
       SPECIALIST_WORKER_TOKEN: ${SPECIALIST_WORKER_TOKEN:?set SPECIALIST_WORKER_TOKEN}
       BLOOD_BROWSER_URL: http://blood-browser:9222
       BLOOD_BROWSER_TOKEN: ${BLOOD_BROWSER_TOKEN:?set BLOOD_BROWSER_TOKEN}
+      BLACKBIRD_WORKER_URL: http://blackbird-worker:8087
+      BLACKBIRD_WORKER_TOKEN: ${BLACKBIRD_WORKER_TOKEN:?set BLACKBIRD_WORKER_TOKEN}
+      IP_ROTATION_WORKER_URL: http://tor-worker:8088
+      IP_ROTATION_TOKEN: ${IP_ROTATION_TOKEN:?set IP_ROTATION_TOKEN}
       COMFYUI_URL: http://comfyui:8188
       COMFY_JOB_STORE_PATH: /data/comfy-jobs.json
     volumes:
@@ -270,6 +312,7 @@ volumes:
   framepack-data:
   framepack-model-cache:
   specialist-data:
+  blackbird-data:
   comfyui-models:
   comfyui-custom-nodes:
   comfyui-output:
