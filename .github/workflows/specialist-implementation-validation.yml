@@ -97,7 +97,7 @@ jobs:
           assert 'framepack-worker:' in compose
           assert 'media.framepack.generate' in edge and 'media.framepack.status' in edge
           assert 'media.controlnet.generate' in edge and '/comfyui/upload' in specialist
-          assert 'security.decepticon.assess' in edge and '/security/decepticon/assess' in specialist
+          assert 'security.decepticon.assess' not in edge and '/security/decepticon/assess' not in specialist
           assert 'blackbird.self_audit' in edge and '/blackbird/self-audit' in specialist
           assert '@app.post(\"/blackbird/self-audit\")' in specialist
           assert '@app.post(\"/ip-rotation/rotate\")' in specialist
