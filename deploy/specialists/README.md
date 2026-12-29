@@ -7,6 +7,7 @@ This Compose stack builds and runs the three HTTP workers that have concrete app
 - `kokoro-engine`: real Kokoro-82M inference service on the private Compose network; first use downloads the Apache-licensed weights.
 - `f5-tts-engine` (optional `gpu` profile): isolated CUDA inference with user-authorized reference audio. Common pretrained weights are non-commercial licensed.
 - `coqui-engine` (optional `gpu` profile): Coqui XTTS multilingual synthesis with user-authorized reference audio.
+- `chatterbox-engine` (optional `gpu` profile): Chatterbox multilingual synthesis with optional authorized reference audio.
 - `pipecat-worker`: authenticated realtime WebRTC voice sessions using local Whisper STT, Kokoro ONNX TTS and the existing OpenRouter key.
 - `coding-agent-worker`: Claude Code, Codex, OpenHands and Aider in an isolated worker container. GitHub writes are limited to the exact `AI_AGENT_ALLOWED_REPOS` allowlist and pushed to new branches.
 
@@ -30,6 +31,6 @@ Optional integrations fail closed until their credentials are set. Configure the
 
 ## Important boundaries
 
-- This stack includes a CPU-capable Kokoro-82M inference container and optional F5-TTS and Coqui XTTS GPU profiles. It does not deploy GPU services such as ComfyUI, OpenVoice, or Chatterbox; Blood Browser itself; or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
+- This stack includes a CPU-capable Kokoro-82M inference container and optional F5-TTS and Coqui XTTS GPU profiles. It does not deploy GPU services such as ComfyUI or OpenVoice; Blood Browser itself; or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
 - PentAGI remains a separate, owner-controlled deployment; see `deploy/pentagi/README.md`.
 - No tests or deployment are run by this file addition. A successful image build/start is still required before the services can be called working in production.
