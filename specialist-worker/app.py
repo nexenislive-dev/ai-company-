@@ -1,0 +1,137 @@
+import os, re
+from typing import Any
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+import requests
+
+app = FastAPI(title="AI Company Specialist Worker", version="1.0.0")
+TOKEN = os.getenv("SPECIALIST_WORKER_TOKEN", "")
+COMFY_URL = os.getenv("COMFYUI_URL", "").rstrip("/")
+MEM0_API_KEY = os.getenv("MEM0_API_KEY", "")
+GOOGLE_MAPS_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY", "")
+REDDIT_CLIENT_ID = os.getenv("REDDIT_CLIENT_ID", "")
+REDDIT_CLIENT_SECRET = os.getenv("REDDIT_CLIENT_SECRET", "")
+REDDIT_USER_AGENT = os.getenv("REDDIT_USER_AGENT", "AICompanyUltimate/1.0")
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+
+def auth(authorization: str | None):
+    if not TOKEN or authorization != "Bearer " + TOKEN:
+        raise HTTPException(401, "Unauthorized")
+
+class OwnerRequest(BaseModel):
+    owner_id: str = Field(min_length=3, max_length=128)
+class TranscriptRequest(OwnerRequest):
+    video_id: str = Field(min_length=6, max_length=32)
+    languages: list[str] = Field(default_factory=lambda: ["hi", "en"], max_length=8)
+class VideoInfoRequest(OwnerRequest):
+    url: str = Field(min_length=8, max_length=2048)
+class ComfyRequest(OwnerRequest):
+    workflow: dict[str, Any]
+    prompt_id: str | None = None
+class MemoryRequest(OwnerRequest):
+    text: str = Field(default="", max_length=12000)
+    user_id: str | None = None
+    query: str | None = None
+class RedditRequest(OwnerRequest):
+    query: str = Field(min_length=2, max_length=300)
+    subreddit: str = Field(default="all", max_length=80)
+    limit: int = Field(default=10, ge=1, le=25)
+class MapsRequest(OwnerRequest):
+    address: str = Field(min_length=3, max_length=500)
+class TelegramRequest(OwnerRequest):
+    chat_id: str = Field(min_length=1, max_length=128)
+    text: str = Field(min_length=1, max_length=4000)
+
+@app.get("/health")
+def health():
+    return {"ok": True, "service": "specialist-worker", "capabilities": {"youtube_transcript": True, "youtube_metadata": True, "comfyui": bool(COMFY_URL), "mem0": bool(MEM0_API_KEY), "reddit": bool(REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET), "google_maps": bool(GOOGLE_MAPS_API_KEY), "telegram": bool(TELEGRAM_BOT_TOKEN)}}
+
+@app.post("/youtube/transcript")
+def youtube_transcript(data: TranscriptRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{6,32}", data.video_id): raise HTTPException(400, "Invalid YouTube video ID")
+    try:
+        from youtube_transcript_api import YouTubeTranscriptApi
+        transcript = YouTubeTranscriptApi().fetch(data.video_id, languages=data.languages)
+        segments = [{"text": x.text, "start": x.start, "duration": x.duration} for x in transcript]
+        return {"ok": True, "video_id": data.video_id, "language": getattr(transcript, "language_code", None), "segments": segments, "text": " ".join(x["text"] for x in segments)}
+    except Exception as exc: raise HTTPException(502, "Transcript unavailable: " + str(exc)[:300])
+
+@app.post("/youtube/metadata")
+def youtube_metadata(data: VideoInfoRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from urllib.parse import urlparse
+    u = urlparse(data.url)
+    if u.scheme != "https" or u.hostname not in {"youtube.com", "www.youtube.com", "youtu.be", "m.youtube.com"}: raise HTTPException(400, "Only public YouTube URLs are accepted")
+    try:
+        import yt_dlp
+        with yt_dlp.YoutubeDL({"quiet": True, "skip_download": True, "noplaylist": True}) as ydl: info = ydl.extract_info(data.url, download=False)
+        return {"ok": True, "id": info.get("id"), "title": info.get("title"), "description": (info.get("description") or "")[:12000], "duration": info.get("duration"), "channel": info.get("channel"), "channel_url": info.get("channel_url"), "webpage_url": info.get("webpage_url"), "thumbnail": info.get("thumbnail")}
+    except Exception as exc: raise HTTPException(502, "YouTube metadata lookup failed: " + str(exc)[:300])
+
+@app.post("/comfyui/queue")
+def comfy_queue(data: ComfyRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not COMFY_URL: raise HTTPException(503, "COMFYUI_URL is not configured; no image worker is connected")
+    if not isinstance(data.workflow, dict) or len(data.workflow) > 300: raise HTTPException(400, "Invalid ComfyUI workflow")
+    try:
+        r = requests.post(COMFY_URL + "/prompt", json={"prompt": data.workflow, "client_id": data.prompt_id or data.owner_id}, timeout=30); r.raise_for_status()
+        return {"ok": True, "result": r.json()}
+    except Exception as exc: raise HTTPException(502, "ComfyUI request failed: " + str(exc)[:300])
+
+@app.post("/memory/add")
+def memory_add(data: MemoryRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not MEM0_API_KEY: raise HTTPException(503, "MEM0_API_KEY is not configured")
+    if not data.text: raise HTTPException(400, "text is required")
+    try:
+        from mem0 import MemoryClient
+        result = MemoryClient(api_key=MEM0_API_KEY).add(data.text, user_id=data.user_id or data.owner_id, metadata={"owner_id": data.owner_id})
+        return {"ok": True, "result": result}
+    except Exception as exc: raise HTTPException(502, "Mem0 add failed: " + str(exc)[:300])
+
+@app.post("/memory/search")
+def memory_search(data: MemoryRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not MEM0_API_KEY: raise HTTPException(503, "MEM0_API_KEY is not configured")
+    if not data.query: raise HTTPException(400, "query is required")
+    try:
+        from mem0 import MemoryClient
+        result = MemoryClient(api_key=MEM0_API_KEY).search(data.query, user_id=data.user_id or data.owner_id)
+        return {"ok": True, "results": result}
+    except Exception as exc: raise HTTPException(502, "Mem0 search failed: " + str(exc)[:300])
+
+@app.post("/reddit/search")
+def reddit_search(data: RedditRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not REDDIT_CLIENT_ID or not REDDIT_CLIENT_SECRET: raise HTTPException(503, "Reddit OAuth credentials are not configured")
+    try:
+        import praw
+        reddit = praw.Reddit(client_id=REDDIT_CLIENT_ID, client_secret=REDDIT_CLIENT_SECRET, user_agent=REDDIT_USER_AGENT, check_for_async=False)
+        items = [{"title": x.title, "url": x.url, "permalink": "https://reddit.com" + x.permalink, "score": x.score, "created_utc": x.created_utc, "selftext": (x.selftext or "")[:3000]} for x in reddit.subreddit(data.subreddit).search(data.query, sort="relevance", limit=data.limit)]
+        return {"ok": True, "results": items}
+    except Exception as exc: raise HTTPException(502, "Reddit search failed: " + str(exc)[:300])
+
+@app.post("/maps/geocode")
+def maps_geocode(data: MapsRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not GOOGLE_MAPS_API_KEY: raise HTTPException(503, "GOOGLE_MAPS_API_KEY is not configured")
+    try:
+        r = requests.get("https://maps.googleapis.com/maps/api/geocode/json", params={"address": data.address, "key": GOOGLE_MAPS_API_KEY}, timeout=20); r.raise_for_status()
+        result = r.json()
+        if result.get("status") != "OK": raise HTTPException(502, "Google Maps geocoding: " + str(result.get("status")))
+        return {"ok": True, "results": [{"formatted_address": x.get("formatted_address"), "location": x.get("geometry", {}).get("location"), "place_id": x.get("place_id")} for x in result.get("results", [])[:5]]}
+    except HTTPException: raise
+    except Exception as exc: raise HTTPException(502, "Google Maps request failed: " + str(exc)[:300])
+
+@app.post("/telegram/send")
+def telegram_send(data: TelegramRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not TELEGRAM_BOT_TOKEN: raise HTTPException(503, "TELEGRAM_BOT_TOKEN is not configured")
+    try:
+        r = requests.post("https://api.telegram.org/bot" + TELEGRAM_BOT_TOKEN + "/sendMessage", json={"chat_id": data.chat_id, "text": data.text, "disable_web_page_preview": True}, timeout=20); r.raise_for_status()
+        result = r.json()
+        if not result.get("ok"): raise HTTPException(502, "Telegram API rejected the message")
+        return {"ok": True, "message_id": result["result"]["message_id"], "chat_id": result["result"]["chat"]["id"]}
+    except HTTPException: raise
+    except Exception as exc: raise HTTPException(502, "Telegram send failed: " + str(exc)[:300])
