@@ -11,21 +11,26 @@ The registry currently contains 49 repository references. These are **49 code pa
 | Repository references | 49 |
 | Entries with an adapter, workflow, skill loader, or guarded policy | 49 |
 | Entries with no application path | 0 |
-| TTS model engines with endpoint contracts only | 5 |
+| TTS engines with an actual inference container in this repository | 1 (Kokoro-82M) |
+| TTS engines still requiring separate inference containers | 4 |
 | Entries requiring separately deployed services or credentials | Multiple; see limitations below |
 
 ## Actual implementations in this repository
 
 - Coding agents: Claude Code, Codex, OpenHands and Aider have a worker invocation path. The worker must be deployed and configured with provider credentials, a fine-grained GitHub token and repository allowlist.
 - Browser: Blood Browser has a worker adapter and deployment files. The separate upstream browser service must be deployed; it is pre-alpha and should remain private.
-- Voice: Edge TTS and faster-whisper have local worker implementations. Kokoro, F5-TTS, Coqui TTS, OpenVoice and Chatterbox have remote HTTPS engine routing only; no model weights or inference runtime are bundled.
+- Voice: Edge TTS and faster-whisper have local worker implementations. Kokoro-82M now has a dedicated FastAPI inference container (`voice-engines/kokoro`) wired into `deploy/specialists/compose.yaml`; it downloads Apache-licensed weights on first use and returns WAV audio. F5-TTS, Coqui TTS, OpenVoice and Chatterbox still have engine-router contracts only.
 - Realtime voice: Pipecat has a separate session gateway contract. A Pipecat service, WebRTC/audio transport and TURN infrastructure are not bundled.
 - Security: Decepticon, IP Changer and Blackbird have fail-closed policy/catalog paths only. Offensive execution, IP evasion and bulk third-party enumeration are not exposed.
 - PentAGI: the upstream repository is available at https://github.com/vxcontrol/pentagi. A standalone deployment installer is provided at deploy/pentagi/install.sh. PentAGI is not embedded into the main worker or exposed as an autonomous target-execution API; deploy it separately, keep it private, and use it only for owner-controlled or explicitly authorized security assessments. It requires Docker Compose, at least 2 vCPU, 4 GB RAM and 20 GB disk. The install script has not been executed against a cloud host from this repository-editing session.
 
 ## Known code-level fixes in this pass
 
-- specialist-worker/Dockerfile now copies guarded_security.py. Without this, importing specialist-worker/app.py fails at startup.
+- specialist-worker/Dockerfile copies guarded_security.py. The worker health endpoint is bearer-authenticated, and Mem0 add/search rejects cross-owner user_id overrides.
+- The specialist Compose health check now supplies the worker bearer token.
+- The specialist Compose stack includes the Kokoro inference service and routes voice synthesis to it over the private Docker network.
+- GitHub Actions now publishes the Kokoro inference image alongside the voice, coding-agent, specialist and Blood Browser images.
+- The specialist registry and runtime resolver now use the actual upstream `hexgrad/kokoro` repository name.
 - smooth-handler no longer requires SPECIALIST_WORKER_URL/TOKEN for voice.session, because Pipecat uses its own PIPECAT_SESSION_URL/TOKEN endpoint.
 - voice.session endpoint URL trimming uses a slash-safe expression.
 - The obsolete historical pending list has been removed; it contradicted the current registry state.
@@ -33,7 +38,8 @@ The registry currently contains 49 repository references. These are **49 code pa
 ## External deployment/configuration still required
 
 - Deploy specialist-worker, voice-worker, coding-agent-worker and Blood Browser, then configure their URLs and tokens in Supabase Edge Function secrets.
-- Deploy separate private inference endpoints for the five optional TTS engines and configure their URL/token pairs.
+- Kokoro is included in the specialist Compose stack; its token is worker-internal and its model weights download on first use.
+- Deploy separate private inference endpoints for F5-TTS, Coqui TTS, OpenVoice and Chatterbox and configure their URL/token pairs.
 - Deploy a Pipecat session gateway and TURN/WebRTC transport.
 - Deploy ComfyUI on suitable GPU infrastructure if image generation through that adapter is required.
 - Deploy PentAGI separately using deploy/pentagi/install.sh. The installer needs a supported provider key supplied by the operator at deployment time; it does not extract secrets from Supabase.
@@ -41,4 +47,4 @@ The registry currently contains 49 repository references. These are **49 code pa
 
 ## Verification status
 
-No manual tests or cloud deployments were run in this pass. A GitHub commit proves that source files were changed, not that external workers are live or that every integration works end to end.
+Tests and cloud deployments have intentionally not been run during the implementation phase. A GitHub commit proves that source files were changed, not that external workers are live or that every integration works end to end. The requested combined verification remains deferred until implementation is complete.
