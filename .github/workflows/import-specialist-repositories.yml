@@ -1,0 +1,39 @@
+name: Import Specialist Repositories
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "scripts/import_specialist_repositories.sh"
+      - ".github/workflows/import-specialist-repositories.yml"
+      - "supabase/functions/smooth-handler/specialist_repositories.ts"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: specialist-repository-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Import full upstream repositories as pinned submodules
+        run: bash scripts/import_specialist_repositories.sh
+      - name: Commit repository pins and manifest
+        run: |
+          git add .gitmodules third_party
+          if git diff --cached --quiet; then
+            echo "No new upstream repositories to add."
+            exit 0
+          fi
+          git commit -m "Import curated specialist upstream repositories"
+          git push
