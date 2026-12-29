@@ -1,0 +1,115 @@
+name: Specialist Implementation Validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/smooth-handler/**"
+      - "specialist-worker/**"
+      - "framepack-worker/**"
+      - "ltx-worker/**"
+      - "voice-worker/**"
+      - "voice-engines/**"
+      - "pipecat-worker/**"
+      - "coding-agent-worker/**"
+      - "deploy/specialists/**"
+      - "deploy/ltx/**"
+      - "scripts/import_specialist_repositories.sh"
+      - "SPECIALIST_REPOSITORY_STATUS.md"
+      - ".github/workflows/specialist-implementation-validation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: specialist-implementation-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  registry-and-edge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check smooth-handler TypeScript
+        run: deno check --config supabase/functions/smooth-handler/deno.json supabase/functions/smooth-handler/index.ts
+      - name: Test specialist adapter routing and repository coverage
+        run: deno test --config supabase/functions/smooth-handler/deno.json supabase/functions/smooth-handler/specialist_adapters_test.ts
+      - name: Test defensive security catalog boundaries
+        run: deno test --config supabase/functions/smooth-handler/deno.json supabase/functions/smooth-handler/security_tool_catalog_test.ts
+      - name: Verify all repository lists have exact parity
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          importer = Path('scripts/import_specialist_repositories.sh').read_text()
+          adapters = Path('supabase/functions/smooth-handler/specialist_adapters.ts').read_text()
+          runtime = Path('supabase/functions/smooth-handler/specialist_runtime.ts').read_text()
+          index = Path('supabase/functions/smooth-handler/specialist_repositories.ts').read_text()
+          imported = re.findall(r'^\\s+"([^"]+/[^"]+)"\\s*$', importer, re.M)
+          adapter_repos = re.findall(r'repository:"([^"]+)"', adapters)
+          runtime_repos = re.findall(r'repository:\\s*"([^"]+)"', runtime)
+          index_repos = []
+          for block in re.findall(r'repos:\\[([^]]+)\\]', index):
+              index_repos.extend(re.findall(r'"([^"]+)"', block))
+          sets = [set(x) for x in (imported, adapter_repos, runtime_repos, index_repos)]
+          if any(len(x) != 51 for x in (imported, adapter_repos, runtime_repos, index_repos)):
+              raise SystemExit('Expected 51 unique upstream repositories in all four registries')
+          if any(x != sets[0] for x in sets[1:]):
+              raise SystemExit('Importer, adapter, runtime and routing registry do not match')
+          if len(set(adapter_repos)) != len(adapter_repos):
+              raise SystemExit('Duplicate adapter repository entry')
+          integrated = len(re.findall(r'status:"integrated"', adapters))
+          reference_only = len(re.findall(r'status:"reference_only"', adapters))
+          if (integrated, reference_only) != (39, 12):
+              raise SystemExit(f'Unexpected adapter status split: {integrated} integrated, {reference_only} reference-only')
+          print('51 repository entries match across importer, routing, adapter and runtime registries (39 executable paths, 12 guidance/guarded/installer-only).')
+          PY
+  worker-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile worker Python sources
+        run: |
+          python -m compileall -q specialist-worker framepack-worker ltx-worker voice-worker pipecat-worker coding-agent-worker voice-engines
+          bash -n scripts/import_specialist_repositories.sh
+      - name: Validate FramePack, ControlNet and LTX wiring
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          framepack = Path('framepack-worker/app.py').read_text()
+          framepack_docker = Path('framepack-worker/Dockerfile').read_text()
+          compose = Path('deploy/specialists/compose.yaml').read_text()
+          edge = Path('supabase/functions/smooth-handler/index.ts').read_text()
+          specialist = Path('specialist-worker/app.py').read_text()
+          ltx = Path('ltx-worker/app.py').read_text()
+          for item in ('/generate', '/status/', 'torch.cuda.is_available()', 'gradio_client', 'upload_token'):
+              assert item in framepack, 'FramePack worker missing ' + item
+          assert '97fe5dbe06ac1f337ece08935b1076a35eefeeb9' in framepack_docker
+          assert 'framepack-worker:' in compose
+          assert 'media.framepack.generate' in edge and 'media.framepack.status' in edge
+          assert 'media.controlnet.generate' in edge and '/comfyui/upload' in specialist
+          assert 'LTX_WORKER_TOKEN' in ltx
+          print('FramePack, ControlNet and LTX worker wiring validated.')
+          PY
+      - name: Validate specialist deployment YAML and worker image matrix
+        run: |
+          python -m pip install --disable-pip-version-check pyyaml
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+          for name in ['deploy/specialists/compose.yaml', 'deploy/ltx/compose.yaml', '.github/workflows/import-specialist-repositories.yml', '.github/workflows/publish-specialist-worker-images.yml']:
+              data = yaml.safe_load(Path(name).read_text())
+              if not isinstance(data, dict):
+                  raise SystemExit('Invalid YAML: ' + name)
+          workflow = yaml.safe_load(Path('.github/workflows/publish-specialist-worker-images.yml').read_text())
+          matrix = workflow['jobs']['publish']['strategy']['matrix']['include']
+          names = {x['image'] for x in matrix}
+          if not {'framepack-worker', 'ltx-worker', 'specialist-worker', 'voice-worker', 'pipecat-worker', 'coding-agent-worker', 'comfyui-worker'} <= names:
+              raise SystemExit('GPU/specialist worker image matrix is incomplete')
+          print('Specialist deployment YAML and worker image matrix validated.')
+          PY
