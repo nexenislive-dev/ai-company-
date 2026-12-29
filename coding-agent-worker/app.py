@@ -126,7 +126,7 @@ def security_scan(data: SecurityScanRequest, authorization: str | None = Header(
         raise HTTPException(503, "GITHUB_TOKEN is not configured on the coding-agent worker")
     if not ALLOWED_REPOS or repo not in ALLOWED_REPOS:
         raise HTTPException(403, "Repository is not in AI_AGENT_ALLOWED_REPOS")
-    if data.base_branch.startswith("/") or ".." in data.base_branch.split("/"):
+    if data.base_branch.startswith(("-", "/")) or ".." in data.base_branch.split("/"):
         raise HTTPException(400, "Invalid base branch")
     with tempfile.TemporaryDirectory(prefix="ai-company-semgrep-") as folder:
         root = Path(folder)
