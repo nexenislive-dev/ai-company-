@@ -5,6 +5,8 @@ on:
     paths:
       - "supabase/functions/smooth-handler/**"
       - "specialist-worker/**"
+      - "blackbird-worker/**"
+      - "ip-rotation-worker/**"
       - "framepack-worker/**"
       - "ltx-worker/**"
       - "voice-worker/**"
@@ -35,6 +37,8 @@ jobs:
         run: deno check --config supabase/functions/smooth-handler/deno.json supabase/functions/smooth-handler/index.ts
       - name: Test specialist adapter routing and repository coverage
         run: deno test --config supabase/functions/smooth-handler/deno.json supabase/functions/smooth-handler/specialist_adapters_test.ts
+      - name: Test real Blackbird and Tor runtime routing
+        run: deno test --config supabase/functions/smooth-handler/deno.json supabase/functions/smooth-handler/specialist_runtime_test.ts
       - name: Test defensive security catalog boundaries
         run: deno test --config supabase/functions/smooth-handler/deno.json supabase/functions/smooth-handler/security_tool_catalog_test.ts
       - name: Verify all repository lists have exact parity
@@ -99,6 +103,12 @@ jobs:
           assert '@app.post(\"/ip-rotation/rotate\")' in specialist
           assert '@app.get(\"/ip-rotation/public-ip\")' in specialist
           assert 'Signal.NEWNYM' in Path('ip-rotation-worker/app.py').read_text()
+          tor_worker = Path('ip-rotation-worker/app.py').read_text()
+          assert 'previous_ip = fetch_exit_ip()' in tor_worker
+          assert 'current_ip != previous_ip' in tor_worker
+          assert 'rotation-state.json' in compose
+          assert 'tor-data:/var/lib/tor' in compose
+          assert 'Blackbird' not in Path('specialist-worker/guarded_security.py').read_text()
           assert '471ef970b4cd45378de1270c1b2b06687aa158b7' in Path('blackbird-worker/Dockerfile').read_text()
           assert '@app.post(\"/blackbird/self-audit\")' in specialist
           assert '@app.post(\"/ip-rotation/rotate\")' in specialist
