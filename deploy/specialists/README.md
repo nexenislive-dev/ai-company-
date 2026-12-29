@@ -16,7 +16,7 @@ This Compose stack builds and runs the three HTTP workers that have concrete app
 2. Set `GITHUB_TOKEN` to a fine-grained token with access only to the repositories the coding agents may edit. Do not use a broad personal token.
 3. Set `AI_AGENT_ALLOWED_REPOS` to exact `owner/repo` values.
 4. Start the CPU-capable stack with `docker compose up -d --build`. To also start F5-TTS on an NVIDIA host, use `docker compose --profile gpu up -d --build`.
-5. Put the three private service URLs and their matching bearer tokens into Supabase Edge Function secrets:
+5. Put the private worker URLs and matching bearer tokens into Supabase Edge Function secrets:
    - `SPECIALIST_WORKER_URL`, `SPECIALIST_WORKER_TOKEN`
    - `VOICE_WORKER_URL`, `VOICE_WORKER_TOKEN`
    - `CODING_AGENT_WORKER_URL`, `CODING_AGENT_WORKER_TOKEN`
