@@ -797,7 +797,7 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    return json({ok:true,checked_at:new Date().toISOString(),checks});
   }
   if(action==="specialist.call"){
-   const workerUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\\/+$/,"");
+   const workerUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\/+$/,"");
    const workerToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
    if(!workerUrl||!workerToken)return json({ok:false,error:"Specialist worker is not deployed/configured. Set SPECIALIST_WORKER_URL and SPECIALIST_WORKER_TOKEN."},503);
    let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"SPECIALIST_WORKER_URL is invalid"},503);}
