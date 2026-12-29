@@ -39,7 +39,7 @@ The registry currently contains 49 repository references. These are **49 code pa
 - The specialist Compose stack includes the Kokoro inference service and routes voice synthesis to it over the private Docker network.
 - The specialist Compose stack includes F5-TTS, Coqui XTTS, OpenVoice V2 and Chatterbox as optional GPU profiles; the main voice worker forwards explicit reference audio (and transcript for F5-TTS) and language settings to the matching inference service.
 - Pipecat has a dedicated worker image, authenticated session creation, expiring client tokens, WebRTC SDP negotiation and ICE candidate endpoints. The Edge Function passes the configured OpenRouter key only to session creation.
-- GitHub Actions is configured to publish the specialist, coding-agent, Blood Browser, Pipecat, ComfyUI and all five neural TTS inference images; successful publication has not yet been verified.
+- GitHub Actions is configured to publish the specialist, coding-agent, Blood Browser, Pipecat, ComfyUI and all five neural TTS inference images; the latest image-publish run is pending, so successful publication has not yet been verified.
 - The specialist registry and runtime resolver now use the actual upstream `hexgrad/kokoro` repository name.
 - smooth-handler no longer requires SPECIALIST_WORKER_URL/TOKEN for voice.session, because Pipecat uses its own PIPECAT_SESSION_URL/TOKEN endpoint.
 - voice.session endpoint URL trimming uses a slash-safe expression.
@@ -57,4 +57,4 @@ The registry currently contains 49 repository references. These are **49 code pa
 
 ## Verification status
 
-No test suite was manually run during the implementation phase. The five-agent chat and automatic TTS fallback changes are source-committed but have not yet been deployed or exercised against the live Supabase project. Automatic GitHub validation triggers have been paused until the implementation phase is complete. A GitHub commit proves that source files were changed, not that external workers are live or that every integration works end to end. The requested combined verification remains deferred until implementation is complete.
+No test suite was manually run during the implementation phase. The five-agent chat and automatic TTS routing code are source-committed, and `smooth-handler` v80 is deployed to the linked Supabase project. The live chat/provider replies and TTS worker path have not been exercised. Automatic GitHub validation triggers have been paused until the implementation phase is complete. A GitHub commit proves that source files were changed, not that external workers are live or that every integration works end to end. The 49-repository import workflow is pending; no completed submodule-import commit is confirmed yet. The requested combined verification remains deferred until implementation is complete. The Expo app has not been built after adding the WebRTC native module.
