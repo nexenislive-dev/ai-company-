@@ -923,7 +923,7 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    const routes:Record<string,string>={"youtube.transcript":"/youtube/transcript","youtube.metadata":"/youtube/metadata","youtube.upload":"/youtube/upload","comfyui.queue":"/comfyui/queue","comfyui.status":"/comfyui/status","memory.add":"/memory/add","memory.search":"/memory/search","reddit.search":"/reddit/search","maps.geocode":"/maps/geocode","telegram.send":"/telegram/send","blood-browser.html":"/blood-browser/html","security.catalog":"/security/catalog","security.http_headers.audit":"/security/http-headers/audit","blackbird.self_audit":"/blackbird/self-audit","ip.rotation.rotate":"/ip-rotation/rotate","ip.rotation.public_ip":"/ip-rotation/public-ip"};
    const route=routes[operation];if(!route)return json({ok:false,error:"Unsupported specialist operation"},400);
    const method=operation==="ip.rotation.public_ip"?"GET":"POST";
-   const requestInit:RequestInit={method,headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},signal:AbortSignal.timeout(operation==="blackbird.self_audit"?270000:30000)};
+   const requestInit:RequestInit={method,headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},signal:AbortSignal.timeout(operation==="blackbird.self_audit"?270000:operation==="ip.rotation.rotate"?95000:30000)};
    if(method==="POST")requestInit.body=JSON.stringify({...payload,owner_id:ownerId});
    const response=await fetch(workerUrl+route,requestInit);
    const result=await response.json().catch(()=>({}));
