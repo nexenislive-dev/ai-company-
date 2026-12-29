@@ -35,12 +35,14 @@ Deno.test("browser, Expo and Supabase routes map to implemented runtime paths", 
 });
 
 Deno.test("Blackbird and Tor privacy egress expose owner-authorized execution paths", () => {
-  const decepticon = specialistAdaptersForTask("Run a Decepticon defensive red team assessment");
   const blackbird = specialistAdaptersForTask("Run Blackbird self audit for my public profile");
-  assert(decepticon.some(x => x.repository === "BitterSecurity/Decepticon" && x.status === "integrated" && x.invocation.includes("security.decepticon.assess")));
-  assert(blackbird.some(x => x.repository === "antoniaci/blackbird" && x.status === "integrated" && x.invocation.includes("security.blackbird.self_audit")));
-  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 49);
-  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "reference_only").length, 2);
+  const ip = specialistAdaptersForTask("Rotate my Tor privacy circuit");
+  const decepticon = specialistAdaptersForTask("Use Decepticon autonomous red team agent");
+  assert(blackbird.some(x => x.repository === "antoniaci/blackbird" && x.status === "integrated" && x.invocation.includes("blackbird.self_audit")));
+  assert(ip.some(x => x.repository === "gr33n37/gr33n37-ip-changer" && x.status === "integrated" && x.invocation.includes("ip.rotation.rotate")));
+  assertEquals(decepticon[0]?.status, "reference_only");
+  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "integrated").length, 50);
+  assertEquals(SPECIALIST_ADAPTERS.filter(x => x.status === "reference_only").length, 1);
 });
 
 Deno.test("PentAGI has a standalone installer while IP rotation stays restricted", () => {
