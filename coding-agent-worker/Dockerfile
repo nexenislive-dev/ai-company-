@@ -1,11 +1,9 @@
-FROM node:22-bookworm-slim
+FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
-RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-pip git ca-certificates curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git  && curl -fsSL https://deb.nodesource.com/setup_22.x | bash -  && apt-get install -y --no-install-recommends nodejs  && rm -rf /var/lib/apt/lists/*
 RUN npm install -g @openai/codex @anthropic-ai/claude-code
-RUN python3 -m pip install --break-system-packages --no-cache-dir aider-chat openhands
+RUN python -m pip install --no-cache-dir fastapi uvicorn pydantic requests aider-chat openhands
 WORKDIR /app
-COPY requirements.txt .
-RUN python3 -m pip install --break-system-packages --no-cache-dir fastapi uvicorn pydantic requests
 COPY app.py .
 RUN useradd --create-home --uid 10001 worker && mkdir -p /work && chown -R worker:worker /app /work
 USER worker
