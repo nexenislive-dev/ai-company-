@@ -20,9 +20,13 @@ COPY ltx-worker/requirements.txt /tmp/requirements.txt
 RUN python3.10 -m pip install -r /tmp/requirements.txt
 
 COPY ltx-worker/app.py /app/app.py
-RUN mkdir -p /data/jobs /data/outputs
 
 EXPOSE 8080
-RUN useradd --create-home --uid 10001 worker
+RUN useradd --create-home --uid 10001 worker \
+    && mkdir -p /data/jobs /data/outputs /data/cache/huggingface /data/cache/torch \
+    && chown -R worker:worker /data
+ENV HF_HOME=/data/cache/huggingface \
+    TORCH_HOME=/data/cache/torch \
+    XDG_CACHE_HOME=/data/cache
 USER worker
 CMD ["python3.10", "-m", "uvicorn", "app:APP", "--app-dir", "/app", "--host", "0.0.0.0", "--port", "8080"]
