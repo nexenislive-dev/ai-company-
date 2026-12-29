@@ -9,7 +9,7 @@ The registry currently contains 51 repository references/contracts/policies, not
 | Measure | Count |
 |---|---:|
 | Repository references | 51 |
-| Entries with an adapter, workflow, skill loader, or guarded policy | 50 |
+| Entries with an adapter, workflow, skill loader, or guarded policy | 51 |
 | Entries with no executable application path | 0 (FramePack worker API implemented; deployment pending) |
 | TTS engines with inference containers in this repository | 5 (Kokoro-82M, F5-TTS, Coqui XTTS, OpenVoice V2, Chatterbox) |
 | TTS engines still requiring separate inference containers | 0 |
@@ -27,7 +27,7 @@ The registry currently contains 51 repository references/contracts/policies, not
 ## Repository coverage
 
 - Static source comparison confirms 51 unique upstream repositories in the repository index, adapter registry, runtime registry and import script, with no missing or extra entries between those lists. This confirms routing/reference parity only; it does not mean all upstream projects have been imported, deployed or executed.
-- The import script, routing registry, adapter registry and runtime registry each contain the same 49 unique upstream repositories. This is source-list parity only. GitHub Actions import run `52493277321` is still pending; the preceding run `52493269907` was cancelled. No successful `third_party/` submodule-import commit is confirmed.
+- The import script, routing registry, adapter registry and runtime registry each contain the same 51 unique upstream repositories. This is source-list parity only. GitHub Actions import run `52493277321` is still pending; the preceding run `52493269907` was cancelled. No successful `third_party/` submodule-import commit is confirmed.
 
 ## Shared five-provider chat
 
