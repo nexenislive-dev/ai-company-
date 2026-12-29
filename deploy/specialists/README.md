@@ -30,6 +30,8 @@ This Compose stack builds and runs the private specialist, voice, realtime, brow
    - `FRAMEPACK_WORKER_URL`, `FRAMEPACK_WORKER_TOKEN`
    - `LTX_WORKER_URL`, `LTX_WORKER_TOKEN`
 
+The FramePack and LTX worker images are also published to GHCR as `ghcr.io/nexenislive-dev/ai-company-framepack-worker:latest` and `ghcr.io/nexenislive-dev/ai-company-ltx-worker:latest`. Set `GHCR_OWNER` and the matching image tag variables in the respective `.env` files, authenticate to GHCR on the deployment host, then run `docker compose pull` before `docker compose up -d` to deploy the published images instead of building them locally. The Compose files retain their build definitions for local builds.
+
 The ports bind to loopback by default. For Pipecat, set `PIPECAT_PUBLIC_URL` to the HTTPS reverse-proxy URL and configure `PIPECAT_ICE_SERVERS_JSON` with TURN credentials for restrictive NATs. If Supabase Edge Functions run on a separate host, expose them only through a private network/VPN or an authenticated HTTPS reverse proxy; do not publish these worker ports directly to the public internet.
 
 ## Capability-specific credentials
