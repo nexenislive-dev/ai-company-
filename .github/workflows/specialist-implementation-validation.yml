@@ -173,6 +173,20 @@ jobs:
               raise SystemExit('Specialist worker must connect to both core and HPC networks')
           if not {'default', 'hpc'} <= set(specialist_compose['services']['voice-worker']['networks']):
               raise SystemExit('Voice worker must connect to both core and HPC networks')
+          # HPC is a separate GPU plane: every model service requires GPU access,
+          # persists model/job data, and must not bind a public host interface.
+          for service_name, service in hpc['services'].items():
+              if 'gpu' not in service.get('profiles', []):
+                  raise SystemExit(f'HPC service {service_name} is not isolated behind the gpu profile')
+              if service.get('gpus') != 'all':
+                  raise SystemExit(f'HPC service {service_name} does not request NVIDIA GPUs')
+              for port in service.get('ports', []):
+                  if not str(port).startswith('127.0.0.1:'):
+                      raise SystemExit(f'HPC service {service_name} exposes a non-loopback host port: {port}')
+          ltx_compose = yaml.safe_load(Path('deploy/ltx/compose.yaml').read_text())
+          ltx_service = ltx_compose['services']['ltx-worker']
+          if ltx_service.get('image', '').startswith('ai-company-ltx-worker:local'):
+              raise SystemExit('Standalone LTX deployment overrides the published GHCR image')
           workflow = yaml.safe_load(Path('.github/workflows/publish-specialist-worker-images.yml').read_text())
           matrix = workflow['jobs']['publish']['strategy']['matrix']['include']
           names = {x['image'] for x in matrix}
