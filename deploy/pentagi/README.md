@@ -14,7 +14,8 @@ This installs the official upstream PentAGI repository as a separate, isolated D
 From the AI Company repository root on the target Linux server:
 
 ```bash
-export PENTAGI_REPO_REF=bfe9bf15a5748c71d265cad6c1ef8eab293ce98b\nexport PENTAGI_LLM_PROVIDER=anthropic
+export PENTAGI_REPO_REF=bfe9bf15a5748c71d265cad6c1ef8eab293ce98b
+export PENTAGI_LLM_PROVIDER=anthropic
 export PENTAGI_LLM_API_KEY='your-provider-key'
 bash deploy/pentagi/install.sh
 ```
