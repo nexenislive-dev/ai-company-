@@ -10,10 +10,10 @@ This Compose stack builds and runs the three HTTP workers that have concrete app
 
 ## Start
 
-1. Copy `.env.example` to `.env` and fill the required tokens. For the CPU-capable base stack, run `docker compose up -d --build`. To also start the F5-TTS GPU worker on an NVIDIA host, run `docker compose --profile gpu up -d --build`.
+1. Copy `.env.example` to `.env` and fill the required tokens.
 2. Set `GITHUB_TOKEN` to a fine-grained token with access only to the repositories the coding agents may edit. Do not use a broad personal token.
 3. Set `AI_AGENT_ALLOWED_REPOS` to exact `owner/repo` values.
-4. Run `docker compose up -d --build`.
+4. Start the CPU-capable stack with `docker compose up -d --build`. To also start F5-TTS on an NVIDIA host, use `docker compose --profile gpu up -d --build`.
 5. Put the three private service URLs and their matching bearer tokens into Supabase Edge Function secrets:
    - `SPECIALIST_WORKER_URL`, `SPECIALIST_WORKER_TOKEN`
    - `VOICE_WORKER_URL`, `VOICE_WORKER_TOKEN`
@@ -27,6 +27,6 @@ Optional integrations fail closed until their credentials are set. Configure the
 
 ## Important boundaries
 
-- This stack includes a CPU-capable Kokoro-82M inference container. It does not deploy GPU services such as ComfyUI, Coqui, OpenVoice, or Chatterbox; Pipecat/WebRTC/TURN; Blood Browser itself; or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
+- This stack includes a CPU-capable Kokoro-82M inference container and an optional F5-TTS GPU profile. It does not deploy GPU services such as ComfyUI, Coqui, OpenVoice, or Chatterbox; Pipecat/WebRTC/TURN; Blood Browser itself; or PentAGI. Those are separate runtimes with distinct hardware/security requirements.
 - PentAGI remains a separate, owner-controlled deployment; see `deploy/pentagi/README.md`.
 - No tests or deployment are run by this file addition. A successful image build/start is still required before the services can be called working in production.
