@@ -1,0 +1,44 @@
+name: Semgrep Security Scan
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: semgrep-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Semgrep
+        run: python -m pip install --disable-pip-version-check semgrep
+      - name: Scan first-party source
+        id: scan
+        continue-on-error: true
+        run: |
+          semgrep scan --config auto --severity ERROR --error --exclude third_party --exclude node_modules --exclude dist --exclude build --json-output semgrep-results.json .
+      - name: Upload security report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-security-report
+          path: semgrep-results.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Enforce scan result
+        if: steps.scan.outcome == 'failure'
+        run: |
+          echo "Semgrep reported one or more ERROR-severity findings. Review the semgrep-security-report artifact."
+          exit 1
