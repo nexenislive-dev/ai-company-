@@ -20,6 +20,7 @@ on:
       - 'framepack-worker/**'
       - 'ltx-worker/**'
       - 'deploy/ltx/**'
+      - 'deploy/hpc/**'
       - '.github/workflows/publish-specialist-worker-images.yml'
 permissions:
   contents: read
