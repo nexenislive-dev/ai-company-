@@ -204,7 +204,7 @@ async def offer(session_id: str, body: OfferRequest, authorization: str | None =
 async def ice(session_id: str, body: IceRequest, authorization: str | None = Header(default=None)):
     session = session_for(session_id, authorization.removeprefix("Bearer ") if authorization else None)
     try:
-        candidates = [IceCandidate(candidate=str(x.get("candidate", "")), sdp_mid=str(x.get("sdp_mid", x.get("sdpMid", ""))), sdp_mline_index=int(x.get("sdp_mline_index", x.get("sdpMLineIndex", 0)))) for x in body.candidates]
+        candidates = [IceCandidate(candidate=str(x.get("candidate") or ""), sdp_mid=str(x.get("sdp_mid", x.get("sdpMid")) or ""), sdp_mline_index=int(x.get("sdp_mline_index", x.get("sdpMLineIndex")) or 0)) for x in body.candidates]
         await session.handler.handle_patch_request(SmallWebRTCPatchRequest(pc_id=body.pc_id, candidates=candidates))
         return {"ok": True}
     except HTTPException:
