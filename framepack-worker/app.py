@@ -7,7 +7,6 @@ import subprocess
 import sys
 import threading
 import time
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -182,9 +181,13 @@ def health(authorization: str | None = Header(default=None)):
     try:
         import torch
         gpu = bool(torch.cuda.is_available())
-        return {"ok": gpu, "worker": "framepack", "gpu_required": True, "gpu_available": gpu, "gpu_name": torch.cuda.get_device_name(0) if gpu else None, "upstream_source": "lllyasviel/FramePack"}
+        if not gpu:
+            raise HTTPException(503, "No NVIDIA CUDA GPU is visible to the FramePack worker.")
+        return {"ok": True, "worker": "framepack", "gpu_required": True, "gpu_available": True, "gpu_name": torch.cuda.get_device_name(0), "upstream_source": "lllyasviel/FramePack"}
+    except HTTPException:
+        raise
     except Exception as exc:
-        return {"ok": False, "worker": "framepack", "gpu_required": True, "gpu_available": False, "error": str(exc)[:300]}
+        raise HTTPException(503, "FramePack GPU runtime is not ready: " + str(exc)[:250])
 
 
 @APP.post("/generate")
@@ -196,12 +199,13 @@ def generate(req: GenerateRequest, background: BackgroundTasks, authorization: s
         raise HTTPException(400, "Invalid job or owner ID.")
     if not req.output_path.startswith(req.owner_id + "/generated-videos/") or ".." in req.output_path.split("/"):
         raise HTTPException(400, "Invalid owner-scoped output path.")
-    existing = read_job(req.job_id)
-    if existing:
-        if existing.get("owner_id") != req.owner_id:
-            raise HTTPException(409, "Job ID already belongs to another owner.")
-        return {"ok": True, **existing}
-    save_job(req.job_id, {"job_id": req.job_id, "owner_id": req.owner_id, "status": "queued", "created_at": int(time.time()), "updated_at": int(time.time())})
+    with LOCK:
+        existing = read_job(req.job_id)
+        if existing:
+            if existing.get("owner_id") != req.owner_id:
+                raise HTTPException(409, "Job ID already belongs to another owner.")
+            return {"ok": True, **existing}
+        save_job(req.job_id, {"job_id": req.job_id, "owner_id": req.owner_id, "status": "queued", "created_at": int(time.time()), "updated_at": int(time.time())})
     background.add_task(render_and_upload, req)
     return {"ok": True, "job_id": req.job_id, "status": "queued", "provider": "lllyasviel/FramePack"}
 
