@@ -855,7 +855,10 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
     if(!sessionUrl||!sessionToken)return json({ok:false,error:"Pipecat session service is not deployed/configured. Set PIPECAT_SESSION_URL and PIPECAT_SESSION_TOKEN."},503);
     let target:URL;try{target=new URL(sessionUrl);}catch{return json({ok:false,error:"PIPECAT_SESSION_URL is invalid"},503);}
     if(target.protocol!=="https:"&&target.hostname!=="localhost"&&target.hostname!=="127.0.0.1")return json({ok:false,error:"Pipecat session URL must use HTTPS"},503);
-    const response=await fetch(target.toString()+"/sessions",{method:"POST",headers:{"Authorization":"Bearer "+sessionToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,metadata:payload}),signal:AbortSignal.timeout(20000)});
+    const voiceProvider=providers.find(p=>p.name==="openrouter"),voiceApiKey=voiceProvider?providerKey(voiceProvider):"";
+    if(!voiceApiKey)return json({ok:false,error:"OpenRouter provider key is missing from Supabase configuration"},503);
+    const voiceModel=String((payload as any).model??Deno.env.get("PIPECAT_MODEL")??voiceProvider?.model??"openai/gpt-4o-mini");
+    const response=await fetch(target.toString()+"/sessions",{method:"POST",headers:{"Authorization":"Bearer "+sessionToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,provider_api_key:voiceApiKey,model:voiceModel,metadata:payload}),signal:AbortSignal.timeout(20000)});
     const result=await response.json().catch(()=>({}));
     if(!response.ok)return json({ok:false,error:"Pipecat session creation failed",details:String(result.detail??result.error??("HTTP "+response.status)).slice(0,400)},502);
     return json({ok:true,operation,session:result});
