@@ -4,13 +4,13 @@ Last implementation update: 2026-12-29
 
 ## What the counts mean
 
-The registry currently contains 49 repository references. These are **51 repository references/contracts/policies**, not 49 deployed upstream services. The table below separates code present in this repository from external services that still need infrastructure or credentials.
+The registry currently contains 51 repository references/contracts/policies, not 49 deployed upstream services. The table below separates code present in this repository from external services that still need infrastructure or credentials.
 
 | Measure | Count |
 |---|---:|
-| Repository references | 49 |
-| Entries with an adapter, workflow, skill loader, or guarded policy | 49 |
-| Entries with no executable application path | 1 (FramePack reference-only) |
+| Repository references | 51 |
+| Entries with an adapter, workflow, skill loader, or guarded policy | 50 |
+| Entries with no executable application path | 0 (FramePack worker API implemented; deployment pending) |
 | TTS engines with inference containers in this repository | 5 (Kokoro-82M, F5-TTS, Coqui XTTS, OpenVoice V2, Chatterbox) |
 | TTS engines still requiring separate inference containers | 0 |
 | Entries requiring separately deployed services or credentials | Multiple; see limitations below |
@@ -26,7 +26,7 @@ The registry currently contains 49 repository references. These are **51 reposit
 
 ## Repository coverage
 
-- Static source comparison confirms 49 unique upstream repositories in the repository index, adapter registry, runtime registry and import script, with no missing or extra entries between those lists. This confirms routing/reference parity only; it does not mean all upstream projects have been imported, deployed or executed.
+- Static source comparison confirms 51 unique upstream repositories in the repository index, adapter registry, runtime registry and import script, with no missing or extra entries between those lists. This confirms routing/reference parity only; it does not mean all upstream projects have been imported, deployed or executed.
 - The import script, routing registry, adapter registry and runtime registry each contain the same 49 unique upstream repositories. This is source-list parity only. GitHub Actions import run `52493277321` is still pending; the preceding run `52493269907` was cancelled. No successful `third_party/` submodule-import commit is confirmed.
 
 ## Shared five-provider chat
@@ -59,9 +59,10 @@ The registry currently contains 49 repository references. These are **51 reposit
 - Configure Pipecat's public HTTPS reverse proxy and TURN ICE servers for restrictive NATs.
 - ComfyUI is included behind the optional `gpu` Compose profile; its persistent model volume starts empty and needs compatible model weights/custom nodes.
 - LTX-Video is a separate CUDA worker (`deploy/ltx`) and needs a GPU host plus `LTX_WORKER_URL/TOKEN` Edge Function secrets.
+- FramePack now has a dedicated CUDA worker API, official Gradio inference subprocess, image-to-video request path, owner-scoped job status and signed private-storage upload. Deploy `framepack-worker` on a supported NVIDIA GPU host and configure `FRAMEPACK_WORKER_URL/TOKEN`; model weights download on first use (30GB+). Set `FRAMEPACK_REPO_REF` to a reviewed immutable upstream commit before production deployment.
 - Deploy PentAGI separately using deploy/pentagi/install.sh. The installer needs a supported provider key supplied by the operator at deployment time; it does not extract secrets from Supabase.
 - Configure the required third-party OAuth/API credentials for YouTube, Telegram, Reddit, Maps and Mem0 features.
 
 ## Verification status
 
-No test suite was manually run during the implementation phase. The five-agent chat and automatic TTS routing code are source-committed, and `smooth-handler` v82 is deployed to the linked Supabase project. The live chat/provider replies and TTS worker path have not been exercised. Automatic GitHub validation triggers have been paused until the implementation phase is complete. A GitHub commit proves that source files were changed, not that external workers are live or that every integration works end to end. The 49-repository import workflow is pending; no completed submodule-import commit is confirmed yet. The requested combined verification remains deferred until implementation is complete. The Expo app has not been built after adding the WebRTC native module.
+No test suite was manually run during the implementation phase. The five-agent chat and automatic TTS routing code are source-committed, and `smooth-handler` v82 is deployed to the linked Supabase project. The live chat/provider replies and TTS worker path have not been exercised. Automatic GitHub validation triggers have been paused until the implementation phase is complete. A GitHub commit proves that source files were changed, not that external workers are live or that every integration works end to end. The 51-repository import workflow is pending; no completed submodule-import commit is confirmed yet. The requested combined verification remains deferred until implementation is complete. The Expo app has not been built after adding the WebRTC native module.
