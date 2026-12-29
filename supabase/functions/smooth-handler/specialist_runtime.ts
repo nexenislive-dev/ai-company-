@@ -63,7 +63,7 @@ const BINDINGS: RuntimeBinding[] = [
   { repository: "resemble-ai/chatterbox", capability: "Chatterbox experimental speech synthesis routing", action: "voice.synthesize", worker: "voice-worker engine router", requiredSecrets: ["VOICE_WORKER_URL", "VOICE_WORKER_TOKEN", "CHATTERBOX_ENGINE_URL"], readiness: "secret_gated", limitation: "Experimental upstream; external inference endpoint required and not a production default." },
   { repository: "pipecat-ai/pipecat", capability: "Realtime voice session orchestration", action: "voice.session", worker: "Pipecat session service", requiredSecrets: ["PIPECAT_SESSION_URL", "PIPECAT_SESSION_TOKEN"], readiness: "secret_gated", limitation: "Requires separately deployed Pipecat/WebRTC service and audio transport; not a one-shot HTTP TTS call." },
   { repository: "BitterSecurity/Decepticon", capability: "Defensive Active Directory risk catalog", action: "security.catalog", worker: "specialist-worker guarded policy adapter", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Offensive execution is intentionally disabled; catalog and defensive review only." },
-  { repository: "vxc0ntrol/pentagi", capability: "Pentagi upstream availability guard", action: "security.catalog", worker: "specialist-worker guarded policy adapter", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Upstream repository previously returned 404; no source is installed and no Pentagi execution is possible until upstream access is restored." },
+  { repository: "vxcontrol/pentagi", capability: "PentAGI isolated standalone deployment", action: "deploy/pentagi/install.sh", worker: "Official upstream Docker Compose stack on a separate Linux host", requiredSecrets: ["PENTAGI_LLM_API_KEY"], readiness: "secret_gated", limitation: "Installer deploys upstream source separately; it is not a general chat execution tool and requires 2+ vCPU, 4+ GB RAM and 20+ GB disk." },
   { repository: "gr33n37/gr33n37-ip-changer", capability: "Network configuration risk documentation", action: "security.catalog", worker: "specialist-worker guarded policy adapter", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "IP rotation/evasion execution is disabled; defensive configuration guidance only." },
   { repository: "antoniaci/blackbird", capability: "Consent-scoped username exposure review", action: "security.catalog", worker: "specialist-worker guarded policy adapter", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "No bulk enumeration or third-party targeting; only user-owned identifiers with explicit consent." },
 ];
@@ -109,7 +109,7 @@ export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
     "resemble-ai/chatterbox": ["chatterbox tts"],
     "pipecat-ai/pipecat": ["pipecat", "realtime voice session"],
     "BitterSecurity/Decepticon": ["decepticon", "active directory defensive review"],
-    "vxc0ntrol/pentagi": ["pentagi availability"],
+    "vxcontrol/pentagi": ["pentagi", "penetration testing agent", "authorized security assessment"],
     "gr33n37/gr33n37-ip-changer": ["ip changer defensive review"],
     "antoniaci/blackbird": ["blackbird consent scoped exposure review"],
   };
