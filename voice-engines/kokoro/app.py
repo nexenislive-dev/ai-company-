@@ -39,8 +39,16 @@ def health(authorization: str | None = Header(default=None)):
 def synthesize(body: SynthesisRequest, authorization: str | None = Header(default=None)):
     authorize(authorization)
     try:
-        generator = pipeline(language_for_voice(body.voice))(body.text, voice=body.voice, speed=1.0, split_pattern=r"\\n+")
-        chunks = [np.asarray(audio, dtype=np.float32).reshape(-1) for _, _, audio in generator]
+        percentage = int(body.rate[:-1])
+        speed = max(0.5, min(2.0, 1.0 + percentage / 100.0))
+        generator = pipeline(language_for_voice(body.voice))(body.text, voice=body.voice, speed=speed, split_pattern=r"\\n+")
+        chunks = []
+        for _, _, audio in generator:
+            if hasattr(audio, "detach"):
+                audio = audio.detach().cpu().numpy()
+            chunk = np.asarray(audio, dtype=np.float32).reshape(-1)
+            if chunk.size:
+                chunks.append(chunk)
         chunks = [chunk for chunk in chunks if chunk.size]
         if not chunks:
             raise HTTPException(502, "Kokoro produced no audio")
