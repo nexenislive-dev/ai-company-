@@ -66,8 +66,9 @@ const BINDINGS: RuntimeBinding[] = [
   { repository: "pipecat-ai/pipecat", capability: "Realtime voice session orchestration", action: "voice.session", worker: "Pipecat session service", requiredSecrets: ["PIPECAT_SESSION_URL", "PIPECAT_SESSION_TOKEN"], readiness: "secret_gated", limitation: "Requires the Pipecat worker plus a public HTTPS reverse proxy and TURN ICE configuration for restrictive NATs; not a one-shot HTTP TTS call." },
   { repository: "BitterSecurity/Decepticon", capability: "Defensive Active Directory risk catalog", action: "security.catalog", worker: "specialist-worker guarded policy adapter", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Offensive execution is intentionally disabled; catalog and defensive review only." },
   { repository: "vxcontrol/pentagi", capability: "PentAGI isolated standalone deployment", action: "deploy/pentagi/install.sh", worker: "Official upstream Docker Compose stack on a separate Linux host", requiredSecrets: ["PENTAGI_LLM_API_KEY"], readiness: "secret_gated", limitation: "Installer deploys upstream source separately; it is not a general chat execution tool and requires 2+ vCPU, 4+ GB RAM and 20+ GB disk." },
-  { repository: "gr33n37/gr33n37-ip-changer", capability: "Network configuration risk documentation", action: "security.catalog", worker: "specialist-worker guarded policy adapter", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "IP rotation/evasion execution is disabled; defensive configuration guidance only." },
-  { repository: "antoniaci/blackbird", capability: "Consent-scoped username exposure review", action: "security.catalog", worker: "specialist-worker guarded policy adapter", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN"], readiness: "secret_gated", limitation: "No bulk enumeration or third-party targeting; only user-owned identifiers with explicit consent." },
+  { repository: "gr33n37/gr33n37-ip-changer", capability: "Owner-triggered Tor privacy egress rotation and live public-IP verification", action: "specialist.call / ip.rotation.public_ip, ip.rotation.rotate", worker: "ip-rotation-worker via specialist-worker proxy", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN", "IP_ROTATION_TOKEN", "TOR_CONTROL_PASSWORD"], readiness: "secret_gated", limitation: "Manual owner-triggered Tor circuit request; verify actual exit IP after rotation. Not for ban or access-control evasion." },
+  { repository: "antoniaci/blackbird", capability: "Real upstream public username exposure search", action: "specialist.call / blackbird.self_audit", worker: "pinned upstream Blackbird CLI via blackbird-worker and specialist-worker proxy", requiredSecrets: ["SPECIALIST_WORKER_URL", "SPECIALIST_WORKER_TOKEN", "BLACKBIRD_WORKER_TOKEN"], readiness: "secret_gated", limitation: "One owner-authorized username per run; no bulk email harvesting, third-party profiling/tracking or AI profiling." },
+  
 ];
 
 export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
@@ -123,7 +124,7 @@ export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
     "BitterSecurity/Decepticon": ["decepticon", "active directory defensive review"],
     "vxcontrol/pentagi": ["pentagi", "penetration testing agent", "authorized security assessment"],
     "gr33n37/gr33n37-ip-changer": ["ip changer defensive review"],
-    "antoniaci/blackbird": ["blackbird consent scoped exposure review"],
+    "antoniaci/blackbird": ["blackbird", "blackbird self audit", "my username exposure", "my public profile exposure"],
   };
   return BINDINGS.filter((binding) =>
     (terms[binding.repository] ?? []).some((term) => value.includes(term))
