@@ -84,7 +84,7 @@ export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
     "affaan-m/ECC": ["ecc", "engineering coding standards", "code quality"],
     "BitterSecurity/Decepticon": ["decepticon", "autonomous red team agent", "red team agent"],
     "gr33n37/gr33n37-ip-changer": ["tor ip rotation", "tor privacy circuit", "rotate tor circuit", "privacy egress", "rotate my ip", "change my ip", "ip changer", "check my public ip", "current public ip"],
-    "antoniaci/blackbird": ["blackbird self audit", "my username exposure", "my public profile exposure"],
+    "antoniaci/blackbird": ["blackbird self audit", "my username exposure", "my public profile exposure", "my username search", "search my username", "check my username exposure"],
     "blender/blender": ["blender", "3d scene", "3d render"],
     "remotion-dev/remotion": ["remotion", "react video", "video render project", "render mp4", "motion graphics video"],
     "anthropics/claude-code": ["claude code", "claude-code"],
