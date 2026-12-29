@@ -901,7 +901,7 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    const path=ownerId+"/voice/"+crypto.randomUUID()+".mp3";
    const {error:uploadError}=await db.storage.from("company-files").upload(path,bytes,{contentType:"audio/mpeg",upsert:false});if(uploadError)throw uploadError;
    const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(path,3600);if(signedError)throw signedError;
-   return json({ok:true,path,url:signed.signedUrl,mime_type:"audio/mpeg",size_bytes:bytes.length,voice:result.voice??voice,engine:"edge-tts"});
+   return json({ok:true,path,url:signed.signedUrl,mime_type:result.mime_type??"audio/mpeg",size_bytes:bytes.length,voice:result.voice??voice,engine});
   }
   if(action==="voice.transcribe"){
    const workerUrl=Deno.env.get("VOICE_WORKER_URL"),workerToken=Deno.env.get("VOICE_WORKER_TOKEN");
