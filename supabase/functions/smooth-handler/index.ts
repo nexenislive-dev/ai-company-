@@ -1073,6 +1073,8 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    const queued=await fetch(workerUrl+"/comfyui/queue",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({owner_id:ownerId,workflow}),signal:AbortSignal.timeout(30000)});
    const queueResult=await queued.json().catch(()=>({}));
    const promptId=String(queueResult.result?.prompt_id??"");
+   const nodeErrors=queueResult.result?.node_errors;
+   if(nodeErrors&&Object.keys(nodeErrors).length)return json({ok:false,error:"ComfyUI rejected the image workflow",details:JSON.stringify(nodeErrors).slice(0,1200)},422);
    if(!queued.ok||queueResult.ok!==true||!promptId)return json({ok:false,error:"ComfyUI could not queue image generation",details:String(queueResult.detail??queueResult.error??"Check that the configured checkpoint exists in ComfyUI models/checkpoints.").slice(0,600)},502);
    const jobPath=ownerId+"/comfyui/jobs/"+promptId+".json";
    const {error:jobError}=await db.from("company_artifacts").insert({owner_id:ownerId,name:"ComfyUI image job "+promptId,kind:"comfyui_image_job",storage_path:jobPath,mime_type:"application/json",size_bytes:0});
