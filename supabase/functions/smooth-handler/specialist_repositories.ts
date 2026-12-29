@@ -1,6 +1,6 @@
 /**
  * Curated specialist repository routing for AI Company Ultimate.
- * 49 curated upstream references. These are routed and inspected on demand;
+ * 51 curated upstream references. These are routed and inspected on demand;
  * they are NOT represented as vendored or fully integrated source code.
  */
 export const SPECIALIST_REPOSITORIES = [
