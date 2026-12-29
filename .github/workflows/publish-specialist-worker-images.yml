@@ -15,6 +15,7 @@ on:
       - 'specialist-worker/**'
       - 'blood-browser-worker/**'
       - 'comfyui-worker/**'
+      - 'framepack-worker/**'
       - '.github/workflows/publish-specialist-worker-images.yml'
 permissions:
   contents: read
@@ -63,6 +64,9 @@ jobs:
             dockerfile: Dockerfile
           - image: comfyui-worker
             context: ./comfyui-worker
+            dockerfile: Dockerfile
+          - image: framepack-worker
+            context: ./framepack-worker
             dockerfile: Dockerfile
     steps:
       - uses: actions/checkout@v4
