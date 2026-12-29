@@ -26,6 +26,8 @@ repos=(
   "mrdoob/three.js"
   "blender/blender"
   "comfyanonymous/ComfyUI"
+  "lllyasviel/ControlNet"
+  "lllyasviel/FramePack"
   "rany2/edge-tts"
   "openai/whisper"
   "hexgrad/kokoro"
