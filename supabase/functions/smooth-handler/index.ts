@@ -1056,7 +1056,7 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    const prompt=String(body.prompt??"").trim();if(!prompt||prompt.length>2000)return json({ok:false,error:"Image prompt must contain 1-2000 characters"},400);
    const workerUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\/+$/,""),workerToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
    if(!workerUrl||!workerToken)return json({ok:false,error:"Private ComfyUI worker is not connected. Configure SPECIALIST_WORKER_URL and SPECIALIST_WORKER_TOKEN."},503);
-   const checkpoint=String(Deno.env.get("COMFYUI_CHECKPOINT")??"sd_xl_base_1.0.safetensors").trim();
+   const checkpoint=String(body.checkpoint??"sd_xl_base_1.0.safetensors").trim();
    if(!/^[A-Za-z0-9_.-]{3,160}$/.test(checkpoint))return json({ok:false,error:"COMFYUI_CHECKPOINT is invalid"},500);
    const jobSeed=crypto.randomUUID();
    const workflow:any={
