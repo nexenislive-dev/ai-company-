@@ -67,7 +67,40 @@ repos=(
   "vxcontrol/pentagi"
   "gr33n37/gr33n37-ip-changer"
   "antoniaci/blackbird"
-  "affaan-m/ECC"
+  "affaan-m/ECC",
+  "Tencent-Hunyuan/HunyuanVideo",
+  "Lightricks/LTX-Video",
+  "Wan-Video/Wan2.1",
+  "OpenTalker/SadTalker",
+  "Rudrabha/Wav2Lip",
+  "RVC-Project/Retrieval-based-Voice-Conversion-WebUI",
+  "ggml-org/llama.cpp",
+  "ollama/ollama",
+  "vllm-project/vllm",
+  "huggingface/transformers",
+  "huggingface/diffusers",
+  "langchain-ai/langchain",
+  "crewAIInc/crewAI",
+  "microsoft/autogen",
+  "browser-use/browser-use",
+  "firecrawl/firecrawl",
+  "scrapy/scrapy",
+  "projectdiscovery/nuclei",
+  "zaproxy/zaproxy",
+  "continuedev/continue",
+  "SWE-agent/SWE-agent",
+  "getumbrel/llama-gpt",
+  "BerriAI/litellm",
+  "FlowiseAI/Flowise",
+  "n8n-io/n8n",
+  "modelcontextprotocol/servers",
+  "anthropics/anthropic-cookbook",
+  "googleapis/python-genai",
+  "NVIDIA/TensorRT-LLM",
+  "NVIDIA/NeMo",
+  "KhronosGroup/glTF",
+  "godotengine/godot",
+  "opencv/opencv"
 )
 
 failed=0
