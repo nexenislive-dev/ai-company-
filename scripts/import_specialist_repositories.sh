@@ -65,6 +65,7 @@ repos=(
   "supabase/supabase"
   "semgrep/semgrep"
   "BitterSecurity/Decepticon"
+  "vxcontrol/pentagi"
   "gr33n37/gr33n37-ip-changer"
   "antoniaci/blackbird"
   "affaan-m/ECC"
