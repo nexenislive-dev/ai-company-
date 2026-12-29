@@ -1,6 +1,7 @@
 name: ai-company-ltx
 services:
   ltx-worker:
+    image: ghcr.io/${GHCR_OWNER:-nexenislive-dev}/ai-company-ltx-worker:${LTX_IMAGE_TAG:-latest}
     build:
       context: ../..
       dockerfile: ltx-worker/Dockerfile
