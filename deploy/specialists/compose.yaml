@@ -65,6 +65,7 @@ services:
       start_period: 30m
 
   blackbird-worker:
+    image: ghcr.io/${GHCR_OWNER:-nexenislive-dev}/ai-company-blackbird-worker:${BLACKBIRD_IMAGE_TAG:-latest}
     build:
       context: ../../blackbird-worker
       dockerfile: Dockerfile
@@ -85,6 +86,7 @@ services:
       retries: 3
 
   tor-worker:
+    image: ghcr.io/${GHCR_OWNER:-nexenislive-dev}/ai-company-tor-worker:${TOR_IMAGE_TAG:-latest}
     build:
       context: ../../ip-rotation-worker
       dockerfile: Dockerfile
