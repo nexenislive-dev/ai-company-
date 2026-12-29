@@ -73,6 +73,16 @@ const BINDINGS: RuntimeBinding[] = [
 export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
   const value = task.toLowerCase();
   const terms: Record<string, string[]> = {
+    "heygen-com/hyperframes": ["hyperframes", "html video", "motion design", "motion graphics", "animated text"],
+    "AgriciDaniel/claude-youtube": ["claude-youtube", "youtube automation", "youtube channel research", "youtube seo"],
+    "Anil-matcha/AI-Youtube-Shorts-Generator": ["youtube shorts generator", "shorts generator", "short video script"],
+    "nextlevelbuilder/ui-ux-pro-max-skill": ["ui ux pro max", "design system", "interface design", "website design"],
+    "anthropics/skills": ["frontend design", "responsive frontend", "frontend skill"],
+    "obra/superpowers": ["superpowers", "systematic debugging", "test driven development", "tdd"],
+    "Panniantong/Agent-Reach": ["agent reach", "public web research", "research sources"],
+    "affaan-m/ECC": ["ecc", "engineering coding standards", "code quality"],
+    "BitterSecurity/Decepticon": ["decepticon", "defensive red team assessment", "authorized security assessment"],
+    "antoniaci/blackbird": ["blackbird self audit", "my username exposure", "my public profile exposure"],
     "blender/blender": ["blender", "3d scene", "3d render"],
     "remotion-dev/remotion": ["remotion", "react video", "video render project", "render mp4", "motion graphics video"],
     "anthropics/claude-code": ["claude code", "claude-code"],
