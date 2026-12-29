@@ -9,6 +9,7 @@ on:
       - 'voice-engines/f5-tts/**'
       - 'voice-engines/coqui/**'
       - 'voice-engines/chatterbox/**'
+      - 'voice-engines/openvoice/**'
       - 'pipecat-worker/**'
       - 'coding-agent-worker/**'
       - 'specialist-worker/**'
@@ -38,6 +39,9 @@ jobs:
             dockerfile: Dockerfile
           - image: chatterbox-engine
             context: ./voice-engines/chatterbox
+            dockerfile: Dockerfile
+          - image: openvoice-engine
+            context: ./voice-engines/openvoice
             dockerfile: Dockerfile
           - image: pipecat-worker
             context: ./pipecat-worker
