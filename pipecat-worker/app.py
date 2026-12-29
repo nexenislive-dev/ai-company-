@@ -1,5 +1,6 @@
 import asyncio
 import hmac
+import json
 import os
 import re
 import secrets
@@ -20,6 +21,7 @@ from pipecat.services.kokoro.tts import KokoroTTSService
 from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.services.whisper.stt import WhisperSTTService
 from pipecat.transports.base_transport import TransportParams
+from pipecat.transports.smallwebrtc.connection import IceServer
 from pipecat.transports.smallwebrtc.request_handler import (
     IceCandidate,
     SmallWebRTCPatchRequest,
@@ -38,6 +40,19 @@ MAX_SESSIONS = int(os.getenv("PIPECAT_MAX_SESSIONS", "50"))
 SESSION_TTL = int(os.getenv("PIPECAT_SESSION_TTL_SECONDS", "1200"))
 app = FastAPI(title="AI Company Pipecat Voice Session Service", version="1.0.0")
 
+def create_webrtc_handler():
+    raw = os.getenv("PIPECAT_ICE_SERVERS_JSON", "").strip()
+    if not raw:
+        return SmallWebRTCRequestHandler()
+    try:
+        values = json.loads(raw)
+        if not isinstance(values, list) or len(values) > 8:
+            raise ValueError("ICE server list must contain at most 8 entries")
+        servers = [IceServer(**item) for item in values]
+        return SmallWebRTCRequestHandler(ice_servers=servers)
+    except Exception as exc:
+        raise RuntimeError("PIPECAT_ICE_SERVERS_JSON is invalid: " + str(exc)[:200])
+
 @dataclass
 class Session:
     owner_id: str
@@ -47,7 +62,7 @@ class Session:
     voice: str
     language: str
     created_at: float = field(default_factory=time.time)
-    handler: SmallWebRTCRequestHandler = field(default_factory=SmallWebRTCRequestHandler)
+    handler: SmallWebRTCRequestHandler = field(default_factory=create_webrtc_handler)
     runners: set[asyncio.Task] = field(default_factory=set)
 
 class CreateSessionRequest(BaseModel):
