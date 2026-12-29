@@ -610,6 +610,7 @@ Deno.serve(async(req)=>{
       }
      }
     }
+   }
 const reviewer=await askAI([{role:"system",content:"Review this task completion report for unsupported claims, missing requirements and security concerns. Return concise review. Do not claim tests ran."},{role:"user",content:JSON.stringify({summary:result.summary,steps:result.steps,deliverables:result.deliverables,files:(result.files??[]).map((x:any)=>x.path)})}]);
     const finalResult=JSON.stringify({summary:result.summary,steps:result.steps??[],deliverables:result.deliverables??[],artifact,apk_build:apkBuild,website_build:websiteBuild,github_pull_request:githubPullRequest?{url:githubPullRequest.html_url,number:githubPullRequest.number,branch:githubPullRequest.head?.ref}:null,github_commit_error:githubCommitError,review:reviewer.content,generated_by:work.provider,reviewed_by:reviewer.provider,tests_executed:false,execution_mode:"Supabase Edge Function on-demand task execution",public_repositories_considered:result.public_repositories_considered??[],specialist_adapters:adapterRouting});
     const {error:updateError}=await db.from("tasks").update({status:(apkBuild?.status==="queued"||websiteBuild?.status==="queued")?"running":"completed",result:finalResult,updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);if(updateError)throw updateError;
