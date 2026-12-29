@@ -590,9 +590,27 @@ Deno.serve(async(req)=>{
       }
      }
     }
-    const reviewer=await askAI([{role:"system",content:"Review this task completion report for unsupported claims, missing requirements and security concerns. Return concise review. Do not claim tests ran."},{role:"user",content:JSON.stringify({summary:result.summary,steps:result.steps,deliverables:result.deliverables,files:(result.files??[]).map((x:any)=>x.path)})}]);
-    const finalResult=JSON.stringify({summary:result.summary,steps:result.steps??[],deliverables:result.deliverables??[],artifact,apk_build:apkBuild,github_pull_request:githubPullRequest?{url:githubPullRequest.html_url,number:githubPullRequest.number,branch:githubPullRequest.head?.ref}:null,github_commit_error:githubCommitError,review:reviewer.content,generated_by:work.provider,reviewed_by:reviewer.provider,tests_executed:false,execution_mode:"Supabase Edge Function on-demand task execution",public_repositories_considered:result.public_repositories_considered??[],specialist_adapters:adapterRouting});
-    const {error:updateError}=await db.from("tasks").update({status:apkBuild?.status==="queued"?"running":"completed",result:finalResult,updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);if(updateError)throw updateError;
+        let websiteBuild:any=null;
+    const websiteRequested=/\b(?:website|web app|landing page|next\.js|astro site|customer site)\b/i.test(String(task.title)+" "+String(task.description));
+    if(websiteRequested){
+     const packageFile=(result.files??[]).find((x:any)=>String(x.path??"").replace(/\\/g,"/")==="package.json");
+     const packageText=String(packageFile?.content??"");
+     const hasWebProject=!!packageFile&&/(?:["']next["']|["']astro["'])/.test(packageText);
+     if(!sourceArchivePath||!hasWebProject)websiteBuild={status:"not_started",error:"Generated source did not contain a Next.js or Astro project with a package.json. No fake website build was created."};
+     else{
+      const gh=Deno.env.get("GITHUB_TOKEN");
+      if(!gh)websiteBuild={status:"failed",error:"GITHUB_TOKEN is missing; source ZIP is available but no website build runner can be started."};
+      else{
+       const jobId=crypto.randomUUID();
+       const dispatch=await fetch("https://api.github.com/repos/nexenislive-dev/ai-company-/actions/workflows/project-web-build.yml/dispatches",{method:"POST",headers:{"Authorization":"Bearer "+gh,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"AI-Company-Ultimate"},body:JSON.stringify({ref:"main",inputs:{job_id:jobId,source_branch:String(githubPullRequest?.head?.ref??""),project_path:"generated-projects/"+taskId}}),signal:AbortSignal.timeout(20000)});
+       if(!dispatch.ok)websiteBuild={job_id:jobId,status:"failed",error:"GitHub could not queue website build: "+(await dispatch.text()).slice(0,400)};
+       else websiteBuild={job_id:jobId,status:"queued",workflow:"project-web-build.yml",detail:"Next.js/Astro build dispatched; check the GitHub Actions run for the build artifact."};
+      }
+     }
+    }
+const reviewer=await askAI([{role:"system",content:"Review this task completion report for unsupported claims, missing requirements and security concerns. Return concise review. Do not claim tests ran."},{role:"user",content:JSON.stringify({summary:result.summary,steps:result.steps,deliverables:result.deliverables,files:(result.files??[]).map((x:any)=>x.path)})}]);
+    const finalResult=JSON.stringify({summary:result.summary,steps:result.steps??[],deliverables:result.deliverables??[],artifact,apk_build:apkBuild,website_build:websiteBuild,github_pull_request:githubPullRequest?{url:githubPullRequest.html_url,number:githubPullRequest.number,branch:githubPullRequest.head?.ref}:null,github_commit_error:githubCommitError,review:reviewer.content,generated_by:work.provider,reviewed_by:reviewer.provider,tests_executed:false,execution_mode:"Supabase Edge Function on-demand task execution",public_repositories_considered:result.public_repositories_considered??[],specialist_adapters:adapterRouting});
+    const {error:updateError}=await db.from("tasks").update({status:(apkBuild?.status==="queued"||websiteBuild?.status==="queued")?"running":"completed",result:finalResult,updated_at:new Date().toISOString()}).eq("id",taskId).eq("owner_id",ownerId);if(updateError)throw updateError;
     await storeAgentMessage(db,ownerId,"Task Execution Agent","Completed task: "+String(task.title)+"\n"+String(result.summary??"")+"\nDeliverables: "+(artifact?.name??"report only")+(githubPullRequest?"\nGitHub review PR: "+githubPullRequest.html_url:"")+(githubCommitError?"\nGitHub write not completed: "+githubCommitError:""));
     return json({ok:true,task_id:taskId,status:apkBuild?.status==="queued"?"running":"completed",result:{...result,artifact,apk_build:apkBuild,github_pull_request:githubPullRequest?{url:githubPullRequest.html_url,number:githubPullRequest.number,branch:githubPullRequest.head?.ref}:null,github_commit_error:githubCommitError,review:reviewer.content,tests_executed:false,execution_mode:"on-demand",specialist_adapters:adapterRouting}});
    }catch(e){
