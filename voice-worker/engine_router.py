@@ -9,6 +9,7 @@ import requests
 ENGINE_ENV = {
     "kokoro": "KOKORO_ENGINE_URL",
     "f5-tts": "F5_TTS_ENGINE_URL",
+    "f5-tts": "F5_TTS_ENGINE_URL",
     "coqui": "COQUI_TTS_ENGINE_URL",
     "openvoice": "OPENVOICE_ENGINE_URL",
     "chatterbox": "CHATTERBOX_ENGINE_URL",
@@ -20,8 +21,8 @@ def synthesize_remote(engine: str, payload: dict):
         raise ValueError("Unsupported TTS engine")
     endpoint = os.getenv(env, "").rstrip("/")
     parsed = urlparse(endpoint)
-    internal_kokoro = engine == "kokoro" and parsed.scheme == "http" and parsed.hostname == "kokoro-engine" and parsed.port == 8092
-    if (parsed.scheme != "https" and not internal_kokoro) or not parsed.hostname or parsed.username or parsed.password:
+    internal_service = (engine == "kokoro" and parsed.scheme == "http" and parsed.hostname == "kokoro-engine" and parsed.port == 8092) or (engine == "f5-tts" and parsed.scheme == "http" and parsed.hostname == "f5-tts-engine" and parsed.port == 8093)
+    if (parsed.scheme != "https" and not internal_service) or not parsed.hostname or parsed.username or parsed.password:
         raise RuntimeError(env + " must be HTTPS (only the private Compose kokoro-engine service may use internal HTTP)")
     token = os.getenv(env.replace("_URL", "_TOKEN"), "")
     if not token:
@@ -29,6 +30,8 @@ def synthesize_remote(engine: str, payload: dict):
     request_payload = dict(payload)
     if engine == "kokoro" and request_payload.get("voice", "").startswith("en-US-"):
         request_payload["voice"] = os.getenv("KOKORO_DEFAULT_VOICE", "af_heart")
+    if engine == "f5-tts" and (not request_payload.get("reference_audio_base64") or not request_payload.get("reference_text")):
+        raise RuntimeError("F5-TTS requires user-authorized reference audio and its transcript")
     response = requests.post(endpoint + "/synthesize", json=request_payload,
         headers={"Authorization": "Bearer " + token}, timeout=(10, 240),
         allow_redirects=False)
