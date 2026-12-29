@@ -15,6 +15,7 @@ on:
       - "coding-agent-worker/**"
       - "deploy/specialists/**"
       - "deploy/ltx/**"
+      - "deploy/hpc/**"
       - "scripts/import_specialist_repositories.sh"
       - "SPECIALIST_REPOSITORY_STATUS.md"
       - ".github/workflows/specialist-implementation-validation.yml"
