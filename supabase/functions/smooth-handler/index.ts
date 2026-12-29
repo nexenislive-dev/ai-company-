@@ -846,8 +846,8 @@ const reviewer=await askAI([{role:"system",content:"Review this task completion 
    const payload=body.payload&&typeof body.payload==="object"&&!Array.isArray(body.payload)?body.payload:{};
    const workerUrl=(Deno.env.get("SPECIALIST_WORKER_URL")??"").replace(/\/+$/,"");
    const workerToken=Deno.env.get("SPECIALIST_WORKER_TOKEN")??"";
-   if(operation!=="agent.run"&&operation!=="voice.session"&&(!workerUrl||!workerToken))return json({ok:false,error:"Specialist worker is not deployed/configured. Set SPECIALIST_WORKER_URL and SPECIALIST_WORKER_TOKEN."},503);
-   if(operation!=="agent.run"&&operation!=="voice.session"){let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"SPECIALIST_WORKER_URL is invalid"},503);}
+   if(operation!=="agent.run"&&operation!=="voice.session"&&operation!=="semgrep.scan"&&(!workerUrl||!workerToken))return json({ok:false,error:"Specialist worker is not deployed/configured. Set SPECIALIST_WORKER_URL and SPECIALIST_WORKER_TOKEN."},503);
+   if(operation!=="agent.run"&&operation!=="voice.session"&&operation!=="semgrep.scan"){let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"SPECIALIST_WORKER_URL is invalid"},503);}
    if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"SPECIALIST_WORKER_URL must use HTTPS"},503);}
    if(operation==="voice.session"){
     const sessionUrl=(Deno.env.get("PIPECAT_SESSION_URL")??"").replace(/\/+$/,"");
