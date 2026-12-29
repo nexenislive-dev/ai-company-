@@ -53,6 +53,7 @@ async function executeVoiceTool(name:string,args:any){
   case 'audit_apk': result=await runCompanyAction('mobile.audit',{storage_path:String(args.storage_path??'')});break;
   case 'analyze_video': result=await runCompanyAction('media.video.analyze',{storage_path:String(args.storage_path??''),mime_type:String(args.mime_type??'video/mp4')});break;
   case 'generate_blender_scene': result=await runCompanyAction('blender.generate',{prompt:String(args.prompt??'')});break;
+  case 'check_blender_status': result=await runCompanyAction('blender.status',{render_id:String(args.render_id??'')});break;
   case 'launch_app': {
    if(Platform.OS!=='android'||!NativeModules.JarvisWake)throw new Error('Android app launching is unavailable in this build.');
    const requested=String(args.app??'').trim();if(!requested)throw new Error('An app name or Android package ID is required.');
@@ -175,6 +176,7 @@ export default function Voice({inline=false,onClose}:{inline?:boolean;onClose?:(
     {name:'speak_text',description:'Generate spoken audio using a selected private neural TTS engine. Use Kokoro by default; F5-TTS, Coqui and OpenVoice require user-authorized reference audio and F5-TTS also requires its transcript.',parameters:{type:'OBJECT',properties:{text:{type:'STRING'},engine:{type:'STRING'},language:{type:'STRING'},voice:{type:'STRING'},reference_audio_base64:{type:'STRING'},reference_text:{type:'STRING'}},required:['text']}},
     {name:'generate_image',description:'Generate an image and save it to the owner private cloud storage.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING',description:'Detailed image prompt'}},required:['prompt']}},
     {name:'check_image_status',description:'Check a previously queued ComfyUI image generation job and save the completed image.',parameters:{type:'OBJECT',properties:{request_id:{type:'STRING'}},required:['request_id']}},
+    {name:'check_blender_status',description:'Check the status of a previously generated Blender render and return its private video URL when complete.',parameters:{type:'OBJECT',properties:{render_id:{type:'STRING'}},required:['render_id']}},
     {name:'generate_video',description:'Generate a video with the self-hosted LTX open-weight GPU worker. No paid Grok API fallback is used. Only call when the owner explicitly asks to generate a video.',parameters:{type:'OBJECT',properties:{prompt:{type:'STRING'},duration:{type:'INTEGER'},aspect_ratio:{type:'STRING'},resolution:{type:'STRING'}},required:['prompt']}},
     {name:'check_video_status',description:'Check a previously created LTX GPU video job using its request ID and return the saved MP4 link.',parameters:{type:'OBJECT',properties:{request_id:{type:'STRING'}},required:['request_id']}},
     {name:'execute_code',description:'Execute a short code snippet in the remote sandbox and return stdout/stderr.',parameters:{type:'OBJECT',properties:{language:{type:'STRING'},code:{type:'STRING'},stdin:{type:'STRING'}},required:['language','code']}},
