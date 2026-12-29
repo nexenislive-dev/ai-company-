@@ -4,6 +4,7 @@ This Compose stack builds and runs the private specialist, voice, realtime, brow
 
 - `specialist-worker`: YouTube transcript/metadata/upload, ComfyUI queue/status bridge, Mem0, Reddit, Maps, Telegram, Blood Browser bridge and guarded security catalog.
 - `comfyui` (optional `gpu` profile): pinned upstream ComfyUI backend on the private Docker network with persistent model, custom-node and output volumes.
+- `framepack-worker` (optional `gpu` profile): pinned official FramePack inference behind an authenticated API, persistent Hugging Face model cache, owner-scoped queue/status and private Supabase MP4 upload. First startup downloads 30GB+ of model weights; upstream documents RTX 30/40/50-series GPUs and at least 6GB VRAM.
 - `blood-browser`: private upstream Blood Browser HTTP service; reachable only on the internal Compose network.
 - `voice-worker`: Edge TTS and faster-whisper transcription.
 - `kokoro-engine`: real Kokoro-82M inference service on the private Compose network; first use downloads the Apache-licensed weights.
