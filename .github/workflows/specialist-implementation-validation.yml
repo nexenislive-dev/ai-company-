@@ -70,7 +70,7 @@ jobs:
           reference_only = len(re.findall(r'status:"reference_only"', adapters))
           if (integrated, reference_only) != (50, 1):
               raise SystemExit(f'Unexpected adapter status split: {integrated} integrated, {reference_only} reference-only')
-          print('51 repository entries match across importer, routing, adapter and runtime registries (50 executable paths, 1 restricted autonomous-red-team path).')
+          print('51 repository entries match across importer, routing, adapter and runtime registries (50 integrated adapter entries, 1 restricted reference-only path).')
           PY
   worker-source:
     runs-on: ubuntu-latest
