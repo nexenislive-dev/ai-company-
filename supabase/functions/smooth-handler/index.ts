@@ -715,8 +715,16 @@ Deno.serve(async(req)=>{
     const rows=await Promise.all(batch.map(async(fullName:string)=>{
      try{
       const repo=await githubJson("https://api.github.com/repos/"+fullName,gh);
-      const license=String(repo.license?.spdx_id??"NOASSERTION");
-      return {repository:fullName,url:repo.html_url,description:String(repo.description??"").slice(0,240),default_branch:repo.default_branch,stars:Number(repo.stargazers_count??0),archived:!!repo.archived,license,source_reuse_status:PERMISSIVE_REUSE_LICENSES.has(license)?"permissive-license-metadata-only":license==="NOASSERTION"?"no-license-declared":"license-review-required",inspection:"repository metadata only; no source copied or executed"};
+      const [licenseResult,readmeResult]=await Promise.all([
+       fetch("https://api.github.com/repos/"+fullName+"/license",{headers:{Authorization:"Bearer "+gh,Accept:"application/vnd.github+json","User-Agent":"AI-Company-Ultimate"},signal:AbortSignal.timeout(12000)}),
+       fetch("https://api.github.com/repos/"+fullName+"/readme",{headers:{Authorization:"Bearer "+gh,Accept:"application/vnd.github+json","User-Agent":"AI-Company-Ultimate"},signal:AbortSignal.timeout(12000)})
+      ]);
+      let licenseText="",license="NOASSERTION";
+      if(licenseResult.ok){const data=await licenseResult.json();license=String(data.license?.spdx_id??"NOASSERTION");if(data.content&&data.encoding==="base64")licenseText=atob(String(data.content).replace(/\n/g,"")).slice(0,12000);}
+      let readmeExcerpt="";
+      if(readmeResult.ok){const data=await readmeResult.json();if(data.content&&data.encoding==="base64")readmeExcerpt=atob(String(data.content).replace(/\n/g,"")).slice(0,5000);}
+      const status=PERMISSIVE_REUSE_LICENSES.has(license)?"permissive-license-found":license==="NOASSERTION"?"no-license-declared":"license-review-required";
+      return {repository:fullName,url:repo.html_url,description:String(repo.description??"").slice(0,240),default_branch:repo.default_branch,stars:Number(repo.stargazers_count??0),archived:!!repo.archived,license,license_status:status,license_excerpt:licenseText,readme_excerpt:readmeExcerpt,inspection:"repository metadata, GitHub license endpoint and README inspected; source not copied or executed"};
      }catch(e){return {repository:fullName,inspection:"failed",error:String(e).slice(0,180)};}
     }));
     inspected.push(...rows);
