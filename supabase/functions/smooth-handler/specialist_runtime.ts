@@ -32,6 +32,7 @@ const BINDINGS: RuntimeBinding[] = [
   { repository: "comfyanonymous/ComfyUI", capability: "Diffusion image workflows", action: "media.generate", worker: "No ComfyUI worker deployed; current image endpoint is Gemini", requiredSecrets: [], readiness: "reference_only", limitation: "ComfyUI itself is not connected; current image generation is Gemini, not ComfyUI." },
   { repository: "rany2/edge-tts", capability: "Text-to-speech MP3 synthesis", action: "voice.synthesize", worker: "voice-worker Edge TTS service", requiredSecrets: ["VOICE_WORKER_URL", "VOICE_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Requires deployment of voice-worker; Edge TTS requires network access to its upstream service." },
   { repository: "openai/whisper", capability: "Speech transcription and language detection", action: "voice.transcribe", worker: "voice-worker faster-whisper CPU service", requiredSecrets: ["VOICE_WORKER_URL", "VOICE_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Requires deployment; first transcription downloads the selected Whisper model and CPU speed depends on host resources." },
+  { repository: "semgrep/semgrep", capability: "Static application security testing (SAST)", action: "GitHub Actions security scan", worker: ".github/workflows/semgrep-scan.yml", requiredSecrets: [], readiness: "app_local", limitation: "Scans first-party repository source on push, pull request and manual dispatch; does not automatically scan customer projects or live targets." },
 ];
 
 export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
