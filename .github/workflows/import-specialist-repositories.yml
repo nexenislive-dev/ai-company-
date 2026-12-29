@@ -6,16 +6,20 @@ on:
       - "scripts/import_specialist_repositories.sh"
       - ".github/workflows/import-specialist-repositories.yml"
       - "supabase/functions/smooth-handler/specialist_repositories.ts"
+      - "supabase/functions/smooth-handler/specialist_adapters.ts"
+      - "supabase/functions/smooth-handler/specialist_runtime.ts"
+      - "framepack-worker/**"
+      - "deploy/specialists/compose.yaml"
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: specialist-repository-import-v2
+  group: specialist-repository-import-v3
   cancel-in-progress: false
 jobs:
   import:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
         with:
