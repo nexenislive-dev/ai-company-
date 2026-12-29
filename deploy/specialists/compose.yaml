@@ -36,7 +36,7 @@ services:
       context: ../..
       dockerfile: framepack-worker/Dockerfile
       args:
-        FRAMEPACK_REPO_REF: ${FRAMEPACK_REPO_REF:-main}
+        FRAMEPACK_REPO_REF: ${FRAMEPACK_REPO_REF:-97fe5dbe06ac1f337ece08935b1076a35eefeeb9}
     environment:
       FRAMEPACK_WORKER_TOKEN: ${FRAMEPACK_WORKER_TOKEN:?set FRAMEPACK_WORKER_TOKEN}
       FRAMEPACK_MAX_SECONDS: ${FRAMEPACK_MAX_SECONDS:-10}
