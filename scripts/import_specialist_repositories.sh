@@ -17,7 +17,6 @@ manifest="third_party/REPOSITORY_IMPORT_MANIFEST.tsv"
 tmp_manifest="$(mktemp)"
 trap 'rm -f "$tmp_manifest"' EXIT
 printf 'STATUS\tREPOSITORY\tCOMMIT\tPATH\n' > "$tmp_manifest"
-printf 'UNAVAILABLE\tvxc0ntrol/pentagi\t-\tthird_party/vxc0ntrol/pentagi\n' >> "$tmp_manifest"
 
 repos=(
   "remotion-dev/remotion"
