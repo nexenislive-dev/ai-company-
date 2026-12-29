@@ -14,6 +14,7 @@ on:
       - 'coding-agent-worker/**'
       - 'specialist-worker/**'
       - 'blood-browser-worker/**'
+      - 'comfyui-worker/**'
       - '.github/workflows/publish-specialist-worker-images.yml'
 permissions:
   contents: read
@@ -54,6 +55,9 @@ jobs:
             dockerfile: Dockerfile
           - image: blood-browser-worker
             context: ./blood-browser-worker
+            dockerfile: Dockerfile
+          - image: comfyui-worker
+            context: ./comfyui-worker
             dockerfile: Dockerfile
     steps:
       - uses: actions/checkout@v4
