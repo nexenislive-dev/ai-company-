@@ -1,5 +1,6 @@
 import ipaddress
 import json
+import re
 import os
 import subprocess
 import threading
@@ -70,7 +71,7 @@ def fetch_exit_ip():
 
 def tor_bootstrap_progress(controller):
     status = controller.get_info("status/bootstrap-phase")
-    match = __import__("re").search(r"PROGRESS=(\\d+)", status)
+    match = re.search(r"PROGRESS=(\d+)", status)
     return int(match.group(1)) if match else 0
 
 
