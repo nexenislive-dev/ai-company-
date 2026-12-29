@@ -25,6 +25,8 @@ services:
     environment:
       KOKORO_WORKER_TOKEN: ${KOKORO_ENGINE_TOKEN:?set KOKORO_ENGINE_TOKEN}
       KOKORO_DEFAULT_VOICE: ${KOKORO_DEFAULT_VOICE:-af_heart}
+      F5_TTS_ENGINE_URL: http://f5-tts-engine:8093
+      F5_TTS_ENGINE_TOKEN: ${F5_TTS_ENGINE_TOKEN:?set F5_TTS_ENGINE_TOKEN}
     expose:
       - "8092"
     restart: unless-stopped
@@ -34,6 +36,25 @@ services:
       timeout: 10s
       retries: 4
       start_period: 180s
+
+  f5-tts-engine:
+    build:
+      context: ../../voice-engines/f5-tts
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      F5_TTS_WORKER_TOKEN: ${F5_TTS_ENGINE_TOKEN:?set F5_TTS_ENGINE_TOKEN}
+      F5_TTS_DEVICE: ${F5_TTS_DEVICE:-cuda}
+    expose:
+      - "8093"
+    gpus: all
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,os; q=urllib.request.Request('http://127.0.0.1:8093/health',headers={'Authorization':'Bearer '+os.environ['F5_TTS_WORKER_TOKEN']}); urllib.request.urlopen(q,timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 4
+      start_period: 10m
 
   voice-worker:
     build:
