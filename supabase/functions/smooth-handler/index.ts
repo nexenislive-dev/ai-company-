@@ -762,6 +762,36 @@ Deno.serve(async(req)=>{
    if(runnerUrl&&runnerToken){try{const response=await fetch(runnerUrl.replace(/\/+$/,"")+"/health",{headers:{"Authorization":"Bearer "+runnerToken},signal:AbortSignal.timeout(8000)});checks.cloud_runner={ok:response.ok,detail:response.ok?await response.json():("HTTP "+response.status)};}catch(e){checks.cloud_runner={ok:false,error:String(e)};}}else checks.cloud_runner={ok:false,configured:false,detail:"CLOUD_RUNNER_URL/TOKEN not configured"};
    return json({ok:true,checked_at:new Date().toISOString(),checks});
   }
+  if(action==="voice.synthesize"){
+   const workerUrl=Deno.env.get("VOICE_WORKER_URL"),workerToken=Deno.env.get("VOICE_WORKER_TOKEN");
+   if(!workerUrl||!workerToken)return json({ok:false,error:"Voice worker is not deployed/configured; set VOICE_WORKER_URL and VOICE_WORKER_TOKEN."},503);
+   let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"VOICE_WORKER_URL is invalid"},503);}
+   if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"Voice worker URL must use HTTPS"},503);
+   const textValue=String(body.text??"").trim(),voice=String(body.voice??"en-US-AriaNeural"),rate=String(body.rate??"+0%"),volume=String(body.volume??"+0%");
+   if(!textValue||textValue.length>5000)return json({ok:false,error:"Text must contain 1-5000 characters"},400);
+   if(!/^[+-]\\d{1,3}%$/.test(rate)||!/^[+-]\\d{1,3}%$/.test(volume))return json({ok:false,error:"Invalid speech rate or volume"},400);
+   const response=await fetch(endpoint.toString().replace(/\\/+$/,"")+"/synthesize",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({text:textValue,voice,rate,volume}),signal:AbortSignal.timeout(120000)});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok||result.ok!==true||typeof result.audio_base64!=="string")return json({ok:false,error:"Voice worker synthesis failed",details:String(result.detail??result.error??("HTTP "+response.status)).slice(0,400)},502);
+   const bytes=Uint8Array.from(atob(result.audio_base64),(c)=>c.charCodeAt(0));
+   if(!bytes.length||bytes.length>15000000)return json({ok:false,error:"Voice worker returned invalid audio size"},502);
+   const path=ownerId+"/voice/"+crypto.randomUUID()+".mp3";
+   const {error:uploadError}=await db.storage.from("company-files").upload(path,bytes,{contentType:"audio/mpeg",upsert:false});if(uploadError)throw uploadError;
+   const {data:signed,error:signedError}=await db.storage.from("company-files").createSignedUrl(path,3600);if(signedError)throw signedError;
+   return json({ok:true,path,url:signed.signedUrl,mime_type:"audio/mpeg",size_bytes:bytes.length,voice:result.voice??voice,engine:"edge-tts"});
+  }
+  if(action==="voice.transcribe"){
+   const workerUrl=Deno.env.get("VOICE_WORKER_URL"),workerToken=Deno.env.get("VOICE_WORKER_TOKEN");
+   if(!workerUrl||!workerToken)return json({ok:false,error:"Voice worker is not deployed/configured; set VOICE_WORKER_URL and VOICE_WORKER_TOKEN."},503);
+   let endpoint:URL;try{endpoint=new URL(workerUrl);}catch{return json({ok:false,error:"VOICE_WORKER_URL is invalid"},503);}
+   if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")return json({ok:false,error:"Voice worker URL must use HTTPS"},503);
+   const audio=String(body.audio_base64??"").trim(),language=body.language?String(body.language).slice(0,12):undefined;
+   if(audio.length<16||audio.length>25000000)return json({ok:false,error:"audio_base64 must contain a valid audio payload under 18MB"},400);
+   const response=await fetch(endpoint.toString().replace(/\\/+$/,"")+"/transcribe",{method:"POST",headers:{"Authorization":"Bearer "+workerToken,"Content-Type":"application/json"},body:JSON.stringify({audio_base64:audio,language}),signal:AbortSignal.timeout(180000)});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok||result.ok!==true||typeof result.text!=="string")return json({ok:false,error:"Whisper transcription failed",details:String(result.detail??result.error??("HTTP "+response.status)).slice(0,400)},502);
+   return json({ok:true,text:result.text,language:result.language,language_probability:result.language_probability,model:result.model,engine:"faster-whisper"});
+  }
   if(action==="voice.token"){
    const key=providerKey(providers.find((provider:any)=>provider.name==="gemini"));if(!key)return json({ok:false,error:"Gemini API key is missing (AI_KEY_3 or GEMINI_API_KEY)"},503);
    const now=Date.now(),model=Deno.env.get("GEMINI_LIVE_MODEL")??"gemini-live-1";
