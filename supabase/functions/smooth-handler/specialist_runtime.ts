@@ -1,0 +1,53 @@
+/**
+ * Runtime capability resolver for specialist repositories.
+ * This module reports only concrete execution paths that exist in this app.
+ * A repository reference is never promoted to an executable integration merely
+ * because it appears in the import manifest.
+ */
+export type RuntimeBinding = {
+  repository: string;
+  capability: string;
+  action: string;
+  worker: string;
+  requiredSecrets: string[];
+  readiness: "app_local" | "secret_gated" | "reference_only";
+  limitation: string;
+};
+
+const BINDINGS: RuntimeBinding[] = [
+  { repository: "blender/blender", capability: "3D scene generation and rendering", action: "blender.generate", worker: "GitHub Actions Blender render workflow", requiredSecrets: ["GITHUB_TOKEN"], readiness: "secret_gated", limitation: "Scene-plan renderer; not a full interactive Blender desktop." },
+  { repository: "FFmpeg/FFmpeg", capability: "Media encoding and conversion", action: "media pipeline", worker: "LTX and Blender worker images", requiredSecrets: [], readiness: "app_local", limitation: "Only media operations explicitly implemented by those workers." },
+  { repository: "microsoft/playwright", capability: "Public-page browser research", action: "tools.browser.start", worker: "browser-worker", requiredSecrets: ["BROWSER_WORKER_URL", "BROWSER_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Passive public-page inspection; no account login, form submission or exploitation." },
+  { repository: "expo/expo", capability: "Android app build", action: "deploy.github_eas", worker: "GitHub Actions EAS workflow", requiredSecrets: ["GITHUB_TOKEN", "EAS_TOKEN"], readiness: "secret_gated", limitation: "Cloud build requires configured GitHub/EAS credentials." },
+  { repository: "supabase/supabase", capability: "Auth, database, realtime and private storage", action: "Supabase client and Edge Function", worker: "Supabase managed services", requiredSecrets: ["SUPABASE_URL", "SUPABASE_ANON_KEY"], readiness: "secret_gated", limitation: "Supabase is orchestration/storage, not a GPU inference host." },
+  { repository: "comfyanonymous/ComfyUI", capability: "Diffusion image workflows", action: "media.generate", worker: "Gemini image endpoint currently used", requiredSecrets: ["AI_KEY_3"], readiness: "secret_gated", limitation: "ComfyUI itself is not connected; current image generation is Gemini, not ComfyUI." },
+  { repository: "Lightricks/LTX-Video", capability: "Open-weight video generation", action: "media.video.generate", worker: "ltx-worker GPU service", requiredSecrets: ["LTX_WORKER_URL", "LTX_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Requires a separately hosted GPU worker and model weights." },
+];
+
+export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
+  const value = task.toLowerCase();
+  const terms: Record<string, string[]> = {
+    "blender/blender": ["blender", "3d scene", "3d render"],
+    "FFmpeg/FFmpeg": ["ffmpeg", "encode", "convert video", "mp4"],
+    "microsoft/playwright": ["browser", "playwright", "scrape", "website research"],
+    "expo/expo": ["apk", "android app", "expo", "react native"],
+    "supabase/supabase": ["supabase", "database", "auth", "storage", "realtime"],
+    "comfyanonymous/ComfyUI": ["comfyui", "diffusion workflow", "image generation"],
+    "Lightricks/LTX-Video": ["video generation", "generate video", "text to video", "ltx"],
+  };
+  return BINDINGS.filter((binding) =>
+    (terms[binding.repository] ?? []).some((term) => value.includes(term))
+  );
+}
+
+export function runtimeReadiness(binding: RuntimeBinding): { ready: boolean; missing: string[] } {
+  const missing = binding.requiredSecrets.filter((key) => !Deno.env.get(key));
+  return { ready: binding.readiness === "app_local" || (binding.readiness === "secret_gated" && missing.length === 0), missing };
+}
+
+export function describeRuntimePlan(task: string) {
+  return runtimeBindingsForTask(task).map((binding) => ({
+    ...binding,
+    ...runtimeReadiness(binding),
+  }));
+}
