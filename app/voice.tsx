@@ -6,6 +6,7 @@ import {AudioRecorder,AudioContext,AudioManager} from 'react-native-audio-api';
 import {Screen,Heading,Card,Muted,styles} from '../components/Screen';
 import {runCompanyAction} from '../lib/ai';
 import {palette} from '../lib/ui';
+import {RTCPeerConnection,RTCSessionDescription,mediaDevices} from 'react-native-webrtc';
 import {termuxListFiles,termuxReadFile,termuxWriteFile,termuxRun} from '../lib/termuxBridge';
 async function runBrowserResearch(target:string){
  const started:any=await runCompanyAction('tools.browser.start',{url:target});
@@ -126,17 +127,69 @@ function pcm16Base64(samples:Float32Array){
  const bytes=new Uint8Array(pcm.buffer);let binary='';for(let i=0;i<bytes.length;i+=0x4000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x4000));return btoa(binary);
 }
 export default function Voice({inline=false,onClose}:{inline?:boolean;onClose?:()=>void}){
- const [status,setStatus]=useState('Disconnected'),[transcript,setTranscript]=useState(''),[busy,setBusy]=useState(false);
- const socket=useRef<WebSocket|null>(null),recorder=useRef<AudioRecorder|null>(null),context=useRef<AudioContext|null>(null),queue=useRef<any>(null),ready=useRef(false),playing=useRef(false),mutedRef=useRef(false),listeningRef=useRef(false),decodeChain=useRef(Promise.resolve());
+ const [status,setStatus]=useState('Disconnected'),[transcript,setTranscript]=useState(''),[busy,setBusy]=useState(false),[mode,setMode]=useState<'gemini'|'pipecat'>('gemini');
+ const socket=useRef<WebSocket|null>(null),recorder=useRef<AudioRecorder|null>(null),context=useRef<AudioContext|null>(null),queue=useRef<any>(null),ready=useRef(false),playing=useRef(false),mutedRef=useRef(false),listeningRef=useRef(false),decodeChain=useRef(Promise.resolve()),peer=useRef<any>(null),localStream=useRef<any>(null),pipecatSession=useRef<any>(null),pendingIce=useRef<any[]>([]);
  const stop=async()=>{
   ready.current=false;listeningRef.current=false;mutedRef.current=false;
   try{recorder.current?.clearOnAudioReady();if(recorder.current?.isRecording())await recorder.current.stop();}catch{}
   try{if(socket.current&&socket.current.readyState===WebSocket.OPEN)socket.current.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}));socket.current?.close();}catch{}
   socket.current=null;
+  try{peer.current?.close();}catch{}
+  peer.current=null;
+  try{localStream.current?.getTracks?.().forEach((track:any)=>track.stop());}catch{}
+  localStream.current=null;
+  pendingIce.current=[];
+  const activePipecat=pipecatSession.current;pipecatSession.current=null;
+  if(activePipecat?.close_url&&activePipecat?.session_token){void fetch(activePipecat.close_url,{method:'DELETE',headers:{Authorization:'Bearer '+activePipecat.session_token}}).catch(()=>{});}
   try{queue.current?.clearBuffers();}catch{}
   try{await AudioManager.setAudioSessionActivity(false);}catch{}
   setStatus('Disconnected');setBusy(false);
   if(Platform.OS==='android'&&NativeModules.JarvisWake?.resumeIfEnabled){try{await NativeModules.JarvisWake.resumeIfEnabled();}catch{}}
+ };
+ const startPipecat=async()=>{
+  await stop();setMode('pipecat');setBusy(true);setTranscript('');setStatus('Creating private Pipecat voice session...');
+  try{
+   if(Platform.OS==='android'&&NativeModules.JarvisWake?.pauseForVoice)await NativeModules.JarvisWake.pauseForVoice();
+   const permission=await AudioManager.requestRecordingPermissions();if(permission!=='Granted')throw new Error('Microphone permission is required for Pipecat voice.');
+   AudioManager.setSystemOptions({ios:{category:'playAndRecord',mode:'voiceChat',options:['defaultToSpeaker']},android:{mode:'inCommunication',communicationDevice:'speaker'}});
+   await AudioManager.setAudioSessionActivity(true);
+   const created:any=await runCompanyAction('specialist.call',{operation:'voice.session',payload:{language:'hi',voice:'af_heart'}});
+   const session=created?.session;if(!created?.ok||!session?.session_id||!session?.session_token||!session?.signaling_url||!session?.ice_url)throw new Error(created?.error??'Pipecat session service is not configured or returned an incomplete session.');
+   const closeUrl=String(session.signaling_url).replace(/\\/offer\\/?$/,'');
+   pipecatSession.current={...session,close_url:closeUrl};
+   const stream=await mediaDevices.getUserMedia({audio:true,video:false});localStream.current=stream;
+   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});peer.current=pc;
+   stream.getTracks().forEach((track:any)=>pc.addTrack(track,stream));
+   let pcId:string|null=null;
+   const sendCandidates=async(candidates:any[])=>{
+    if(!pcId||!candidates.length)return;
+    const response=await fetch(session.ice_url,{method:'POST',headers:{Authorization:'Bearer '+session.session_token,'Content-Type':'application/json'},body:JSON.stringify({pc_id:pcId,candidates:candidates.map((candidate:any)=>({candidate:String(candidate.candidate??''),sdp_mid:candidate.sdpMid??candidate.sdp_mid??'',sdp_mline_index:candidate.sdpMLineIndex??candidate.sdp_mline_index??0}))})});
+    if(!response.ok)throw new Error('Pipecat ICE negotiation failed: HTTP '+response.status);
+   };
+   pc.onicecandidate=(event:any)=>{
+    if(!event.candidate)return;
+    const candidate=event.candidate.toJSON?.()??event.candidate;
+    if(pcId)void sendCandidates([candidate]).catch((error:any)=>setStatus(String(error)));
+    else pendingIce.current.push(candidate);
+   };
+   pc.ontrack=()=>setStatus('Live · Pipecat open-source voice');
+   pc.onconnectionstatechange=()=>{
+    const state=pc.connectionState;
+    if(state==='connected')setStatus('Live · Pipecat open-source voice');
+    else if(state==='failed'||state==='disconnected')setStatus('Pipecat connection '+state);
+   };
+   setStatus('Requesting WebRTC audio connection...');
+   const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+   const response=await fetch(session.signaling_url,{method:'POST',headers:{Authorization:'Bearer '+session.session_token,'Content-Type':'application/json'},body:JSON.stringify({sdp:offer.sdp,type:offer.type})});
+   const answer=await response.json().catch(()=>({}));
+   if(!response.ok||answer.ok!==true||!answer.sdp)throw new Error(String(answer.detail??answer.error??'Pipecat WebRTC offer was rejected.'));
+   pcId=String(answer.pc_id??'');if(!pcId)throw new Error('Pipecat did not return a peer connection ID.');
+   await pc.setRemoteDescription(new RTCSessionDescription({type:answer.type??'answer',sdp:answer.sdp}));
+   const queued=pendingIce.current.splice(0);if(queued.length)await sendCandidates(queued);
+   setStatus('Connecting · Pipecat voice');
+  }catch(error){
+   const message=error instanceof Error?error.message:String(error);await stop();setMode('pipecat');setStatus('Pipecat unavailable · '+message);
+  }
  };
  useEffect(()=>{if(Platform.OS==='android'&&NativeModules.JarvisWake?.pauseForVoice)NativeModules.JarvisWake.pauseForVoice().catch(()=>{});return()=>{void stop();};},[]);
  const start=async()=>{
@@ -215,6 +268,6 @@ export default function Voice({inline=false,onClose}:{inline?:boolean;onClose?:(
   }catch(e){setStatus(e instanceof Error?e.message:String(e));await stop();}
  };
  useEffect(()=>{void start();},[]);
-  const panel=<><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Heading>Voice chat</Heading>{onClose?<Pressable onPress={()=>{void stop();onClose();}}><Text style={{color:palette.accent,fontWeight:'700'}}>Close</Text></Pressable>:null}</View><Muted>Speak naturally. Your requests go through the same shared AI Company chat.</Muted><Card><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End voice':'🎙 Start voice'}</Text></Pressable><Text style={styles.small}>Live microphone · spoken replies · five-agent shared chat</Text></Card><Card><Text style={styles.text}>Voice transcript</Text><ScrollView style={{maxHeight:inline?150:300}}><Text selectable style={styles.text}>{transcript||'Your voice conversation will appear here.'}</Text></ScrollView></Card></>;
+  const panel=<><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Heading>Voice chat</Heading>{onClose?<Pressable onPress={()=>{void stop();onClose();}}><Text style={{color:palette.accent,fontWeight:'700'}}>Close</Text></Pressable>:null}</View><Muted>Gemini Live handles shared five-agent tools. Pipecat provides the optional open-source realtime voice path with Kokoro speech.</Muted><Card><Text style={styles.text}>Status: {status}</Text><Pressable style={styles.button} onPress={busy?stop:start}><Text style={styles.buttonText}>{busy?'End voice':'🎙 Start voice'}</Text></Pressable><Pressable style={[styles.button,{backgroundColor:palette.panel,borderWidth:1,borderColor:palette.line}]} onPress={()=>{if(mode==='gemini')void startPipecat();else{void stop().then(()=>start());}}}><Text style={styles.buttonText}>{mode==='gemini'?'Switch to Pipecat · Kokoro voice':'Switch to Gemini Live · tools + team chat'}</Text></Pressable><Text style={styles.small}>{mode==='gemini'?'Gemini Live · tool calling · five-agent shared chat':'Pipecat · Whisper STT · Kokoro TTS · WebRTC'}</Text></Card><Card><Text style={styles.text}>Voice transcript</Text><ScrollView style={{maxHeight:inline?150:300}}><Text selectable style={styles.text}>{transcript||'Your voice conversation will appear here.'}</Text></ScrollView></Card></>;
   return inline?<View style={{backgroundColor:palette.panel,borderColor:palette.line,borderWidth:1,borderRadius:18,padding:12,gap:10,maxHeight:340}}>{panel}</View>:<Screen>{panel}</Screen>;
 }
