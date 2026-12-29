@@ -1,0 +1,1 @@
+GPU image publishing is temporarily gated while the full source, registry, deployment configuration and worker tests run. Remove the `if: false` gate from the publish job only after the validation workflow is green.
