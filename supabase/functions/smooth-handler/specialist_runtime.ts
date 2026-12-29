@@ -21,6 +21,8 @@ const BINDINGS: RuntimeBinding[] = [
   { repository: "expo/expo", capability: "Android app build", action: "deploy.github_eas", worker: "GitHub Actions EAS workflow", requiredSecrets: ["GITHUB_TOKEN", "EAS_TOKEN"], readiness: "secret_gated", limitation: "Cloud build requires configured GitHub/EAS credentials." },
   { repository: "supabase/supabase", capability: "Auth, database, realtime and private storage", action: "Supabase client and Edge Function", worker: "Supabase managed services", requiredSecrets: ["SUPABASE_URL", "SUPABASE_ANON_KEY"], readiness: "secret_gated", limitation: "Supabase is orchestration/storage, not a GPU inference host." },
   { repository: "comfyanonymous/ComfyUI", capability: "Diffusion image workflows", action: "media.generate", worker: "Gemini image endpoint currently used", requiredSecrets: ["AI_KEY_3"], readiness: "secret_gated", limitation: "ComfyUI itself is not connected; current image generation is Gemini, not ComfyUI." },
+  { repository: "rany2/edge-tts", capability: "Text-to-speech MP3 synthesis", action: "voice.synthesize", worker: "voice-worker Edge TTS service", requiredSecrets: ["VOICE_WORKER_URL", "VOICE_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Requires deployment of voice-worker; Edge TTS requires network access to its upstream service." },
+  { repository: "openai/whisper", capability: "Speech transcription and language detection", action: "voice.transcribe", worker: "voice-worker faster-whisper CPU service", requiredSecrets: ["VOICE_WORKER_URL", "VOICE_WORKER_TOKEN"], readiness: "secret_gated", limitation: "Requires deployment; first transcription downloads the selected Whisper model and CPU speed depends on host resources." },
 ];
 
 export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
@@ -32,6 +34,8 @@ export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
     "expo/expo": ["apk", "android app", "expo", "react native"],
     "supabase/supabase": ["supabase", "database", "auth", "storage", "realtime"],
     "comfyanonymous/ComfyUI": ["comfyui", "diffusion workflow", "image generation"],
+    "rany2/edge-tts": ["edge tts", "text to speech", "tts", "synthesize voice"],
+    "openai/whisper": ["whisper", "transcribe", "transcription", "speech to text", "subtitles"],
   };
   return BINDINGS.filter((binding) =>
     (terms[binding.repository] ?? []).some((term) => value.includes(term))
