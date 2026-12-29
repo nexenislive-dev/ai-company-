@@ -21,7 +21,7 @@ def auth(value):
 def start_tor():
     if not PASSWORD: raise RuntimeError("TOR_CONTROL_PASSWORD is required")
     hashed=subprocess.check_output(["tor","--hash-password",PASSWORD],text=True).strip()
-    TOR_CONFIG.write_text("\n".join(["RunAsDaemon 0","SocksPort 0.0.0.0:9050","ControlPort 127.0.0.1:9051","CookieAuthentication 0","HashedControlPassword "+hashed,"DataDirectory /var/lib/tor","Log notice stdout"])+"\n")
+    TOR_CONFIG.write_text("\n".join(["RunAsDaemon 0","SocksPort 0.0.0.0:9050","ControlPort 127.0.0.1:9051","CookieAuthentication 0","HashedControlPassword "+hashed,"DataDirectory /var/lib/tor","User debian-tor","Log notice stdout"])+"\n")
     global TOR_PROCESS
     TOR_PROCESS=subprocess.Popen(["tor","-f",str(TOR_CONFIG)],stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
     deadline=time.time()+90
