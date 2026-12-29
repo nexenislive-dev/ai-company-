@@ -32,7 +32,7 @@ The registry currently contains 49 repository references. These are **49 code pa
 - The specialist Compose stack includes the Kokoro inference service and routes voice synthesis to it over the private Docker network.
 - The specialist Compose stack includes F5-TTS, Coqui XTTS, OpenVoice V2 and Chatterbox as optional GPU profiles; the main voice worker forwards explicit reference audio (and transcript for F5-TTS) and language settings to the matching inference service.
 - Pipecat has a dedicated worker image, authenticated session creation, expiring client tokens, WebRTC SDP negotiation and ICE candidate endpoints. The Edge Function passes the configured OpenRouter key only to session creation.
-- GitHub Actions now publishes the specialist, coding-agent, Blood Browser, Pipecat, ComfyUI and all five neural TTS inference images.
+- GitHub Actions is configured to publish the specialist, coding-agent, Blood Browser, Pipecat, ComfyUI and all five neural TTS inference images; successful publication has not yet been verified.
 - The specialist registry and runtime resolver now use the actual upstream `hexgrad/kokoro` repository name.
 - smooth-handler no longer requires SPECIALIST_WORKER_URL/TOKEN for voice.session, because Pipecat uses its own PIPECAT_SESSION_URL/TOKEN endpoint.
 - voice.session endpoint URL trimming uses a slash-safe expression.
