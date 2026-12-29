@@ -97,6 +97,37 @@ def comfy_status(data: ComfyStatusRequest, authorization: str | None = Header(de
     except requests.RequestException as exc:
         raise HTTPException(502, "ComfyUI status request failed: " + str(exc)[:300])
 
+class ComfyResultRequest(OwnerRequest):
+    filename: str = Field(min_length=1, max_length=255)
+    subfolder: str = Field(default="", max_length=255)
+    file_type: str = Field(default="output", pattern="^(output|input|temp)$")
+
+@app.post("/comfyui/result")
+def comfy_result(data: ComfyResultRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not COMFY_URL: raise HTTPException(503, "COMFYUI_URL is not configured")
+    if "/" in data.filename or "\\" in data.filename or data.filename in {".", ".."}: raise HTTPException(400, "Invalid ComfyUI output filename")
+    if any(part in {".", ".."} for part in data.subfolder.replace("\\\\", "/").split("/")): raise HTTPException(400, "Invalid ComfyUI output subfolder")
+    try:
+        response = requests.get(COMFY_URL + "/view", params={"filename": data.filename, "subfolder": data.subfolder, "type": data.file_type}, timeout=60, stream=True)
+        response.raise_for_status()
+        content_type = response.headers.get("content-type", "").split(";")[0].lower()
+        if content_type not in {"image/png", "image/jpeg", "image/webp"}: raise HTTPException(415, "ComfyUI output is not a supported image")
+        chunks = []
+        size = 0
+        for chunk in response.iter_content(1024 * 256):
+            if chunk:
+                size += len(chunk)
+                if size > 15_000_000: raise HTTPException(413, "ComfyUI output exceeds 15MB")
+                chunks.append(chunk)
+        raw = b"".join(chunks)
+        if not raw: raise HTTPException(502, "ComfyUI returned an empty output")
+        return {"ok": True, "filename": data.filename, "mime_type": content_type, "size_bytes": len(raw), "image_base64": __import__("base64").b64encode(raw).decode("ascii")}
+    except HTTPException:
+        raise
+    except requests.RequestException as exc:
+        raise HTTPException(502, "ComfyUI output fetch failed: " + str(exc)[:300])
+
 @app.post("/comfyui/queue")
 def comfy_queue(data: ComfyRequest, authorization: str | None = Header(default=None)):
     auth(authorization)
