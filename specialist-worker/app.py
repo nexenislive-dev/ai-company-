@@ -1,4 +1,4 @@
-import os, re
+import os, re, ipaddress, socket
 from typing import Any
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -17,6 +17,8 @@ YOUTUBE_CLIENT_ID = os.getenv("YOUTUBE_CLIENT_ID", "")
 YOUTUBE_CLIENT_SECRET = os.getenv("YOUTUBE_CLIENT_SECRET", "")
 YOUTUBE_REFRESH_TOKEN = os.getenv("YOUTUBE_REFRESH_TOKEN", "")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
+BLOOD_BROWSER_URL = os.getenv("BLOOD_BROWSER_URL", "").rstrip("/")
+BLOOD_BROWSER_TOKEN = os.getenv("BLOOD_BROWSER_TOKEN", "")
 
 def auth(authorization: str | None):
     if not TOKEN or authorization != "Bearer " + TOKEN:
@@ -188,3 +190,43 @@ def telegram_send(data: TelegramRequest, authorization: str | None = Header(defa
         return {"ok": True, "message_id": message.message_id, "chat_id": message.chat_id}
     except HTTPException: raise
     except Exception as exc: raise HTTPException(502, "Telegram send failed: " + str(exc)[:300])
+
+class BrowserRequest(OwnerRequest):
+    url: str = Field(min_length=8, max_length=2048)
+
+
+def assert_public_browser_url(value: str):
+    from urllib.parse import urlparse
+    parsed = urlparse(value)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        raise HTTPException(400, "Blood Browser accepts HTTPS public URLs only")
+    if re.search(r"(?:^|[?&])(token|access_token|api[_-]?key|secret|password|session|signature|auth)=", parsed.query, re.I):
+        raise HTTPException(400, "URLs containing credential-like query parameters are blocked")
+    host = parsed.hostname.lower()
+    if host == "localhost" or host.endswith((".local", ".internal", ".localhost")):
+        raise HTTPException(400, "Private hostnames are blocked")
+    try:
+        addresses = {item[4][0] for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
+        if not addresses or any(not ipaddress.ip_address(addr).is_global for addr in addresses):
+            raise HTTPException(400, "Private or reserved destination address blocked")
+    except socket.gaierror:
+        raise HTTPException(400, "Destination hostname could not be resolved")
+
+
+@app.post("/blood-browser/html")
+def blood_browser_html(data: BrowserRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not BLOOD_BROWSER_URL or not BLOOD_BROWSER_TOKEN:
+        raise HTTPException(503, "BLOOD_BROWSER_URL and BLOOD_BROWSER_TOKEN are not configured")
+    assert_public_browser_url(data.url)
+    try:
+        response = requests.post(BLOOD_BROWSER_URL + "/v1/html",
+                                 headers={"Authorization": "Bearer " + BLOOD_BROWSER_TOKEN, "Accept": "application/json"},
+                                 json={"url": data.url}, timeout=(10, 45), allow_redirects=False)
+        response.raise_for_status()
+        body = response.json()
+        html = str(body.get("html") or body.get("content") or "")
+        return {"ok": True, "url": data.url, "html": html[:2_000_000], "engine": "context-dot-dev/blood-browser"}
+    except requests.RequestException as exc:
+        raise HTTPException(502, "Blood Browser request failed: " + str(exc)[:300])
+
