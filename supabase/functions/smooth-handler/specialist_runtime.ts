@@ -63,6 +63,15 @@ export function runtimeBindingsForTask(task: string): RuntimeBinding[] {
     "comfyanonymous/ComfyUI": ["comfyui", "diffusion workflow", "image generation"],
     "rany2/edge-tts": ["edge tts", "text to speech", "tts", "synthesize voice"],
     "openai/whisper": ["whisper", "transcribe", "transcription", "speech to text", "subtitles"],
+    "jdepoix/youtube-transcript-api": ["youtube transcript", "video transcript", "transcript"],
+    "yt-dlp/yt-dlp": ["yt-dlp", "youtube metadata", "youtube video info"],
+    "googleapis/google-api-python-client": ["youtube upload", "youtube publish", "youtube data api"],
+    "comfyanonymous/ComfyUI": ["comfyui", "diffusion workflow", "image generation"],
+    "mem0ai/mem0": ["mem0", "vector memory", "long term memory"],
+    "praw-dev/praw": ["reddit", "praw", "reddit research"],
+    "googlemaps/google-maps-services-python": ["google maps", "maps api", "geocode"],
+    "python-telegram-bot/python-telegram-bot": ["telegram", "telegram bot", "telegram message"],
+    "semgrep/semgrep": ["semgrep", "sast", "static analysis", "security scan"],
   };
   return BINDINGS.filter((binding) =>
     (terms[binding.repository] ?? []).some((term) => value.includes(term))
