@@ -150,6 +150,30 @@ jobs:
           print('Generated APK workflow path validation shell syntax passed')
           PY
 
+  specialist-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate specialist worker Python syntax
+        run: |
+          python -m py_compile specialist-worker/app.py
+          python - <<'PY'
+          from pathlib import Path
+          source = Path('specialist-worker/app.py').read_text()
+          required = ['/youtube/transcript', '/youtube/metadata', '/youtube/upload', '/comfyui/queue', '/memory/add', '/memory/search', '/reddit/search', '/maps/geocode', '/telegram/send']
+          missing = [route for route in required if route not in source]
+          if missing:
+              raise SystemExit('Missing specialist worker routes: ' + ', '.join(missing))
+          deps = Path('specialist-worker/requirements.txt').read_text()
+          for package in ['yt-dlp', 'youtube-transcript-api', 'mem0ai', 'praw', 'googlemaps', 'google-api-python-client', 'python-telegram-bot']:
+              if package not in deps:
+                  raise SystemExit('Missing worker dependency: ' + package)
+          print('Specialist worker routes and dependency manifest validated')
+          PY
+
   sql-migration:
     runs-on: ubuntu-latest
     steps:
