@@ -110,7 +110,7 @@ def comfy_result(data: ComfyResultRequest, authorization: str | None = Header(de
     normalized_subfolder = data.subfolder.replace("\\", "/")
     if normalized_subfolder.startswith("/") or ":" in normalized_subfolder or any(part in {".", ".."} for part in normalized_subfolder.split("/")): raise HTTPException(400, "Invalid ComfyUI output subfolder")
     try:
-        response = requests.get(COMFY_URL + "/view", params={"filename": data.filename, "subfolder": data.subfolder, "type": data.file_type}, timeout=60, stream=True)
+        response = requests.get(COMFY_URL + "/view", params={"filename": data.filename, "subfolder": normalized_subfolder, "type": data.file_type}, timeout=60, stream=True)
         response.raise_for_status()
         content_type = response.headers.get("content-type", "").split(";")[0].lower()
         if content_type not in {"image/png", "image/jpeg", "image/webp"}: raise HTTPException(415, "ComfyUI output is not a supported image")
