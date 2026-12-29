@@ -2,9 +2,14 @@ FROM pytorch/pytorch:2.1.0-cuda11.8-cudnn8-runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 RUN apt-get update && apt-get install -y --no-install-recommends git ffmpeg libsndfile1 espeak-ng build-essential && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt
-RUN git clone --depth 1 https://github.com/myshell-ai/OpenVoice.git /opt/OpenVoice \
+ARG OPENVOICE_REF=74a1d147b17a8c3092dd5430504bd83ef6c7eb23
+ARG MELOTTS_REF=209145371cff8fc3bd60d7be902ea69cbdb7965a
+RUN git init /opt/OpenVoice \
+    && git -C /opt/OpenVoice remote add origin https://github.com/myshell-ai/OpenVoice.git \
+    && git -C /opt/OpenVoice fetch --depth 1 origin "$OPENVOICE_REF" \
+    && git -C /opt/OpenVoice checkout FETCH_HEAD \
     && python -m pip install --no-cache-dir -e /opt/OpenVoice \
-    && python -m pip install --no-cache-dir git+https://github.com/myshell-ai/MeloTTS.git \
+    && python -m pip install --no-cache-dir "git+https://github.com/myshell-ai/MeloTTS.git@$MELOTTS_REF" \
     && python -m unidic download
 WORKDIR /app
 COPY requirements.txt .
