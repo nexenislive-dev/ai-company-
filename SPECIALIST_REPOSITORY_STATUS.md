@@ -1,63 +1,44 @@
 # Specialist Repository Integration Status
 
 Last implementation update: 2026-12-29
-Registry: `supabase/functions/smooth-handler/specialist_adapters.ts`
 
-## Registry count
+## What the counts mean
+
+The registry currently contains 49 repository references. These are **49 code paths/contracts/policies**, not 49 deployed upstream services. The table below separates code present in this repository from external services that still need infrastructure or credentials.
 
 | Measure | Count |
 |---|---:|
-| Total references | 49 |
-| Integrated adapter/runtime or guarded-policy paths | 49 |
-| Reference-only | 0 |
-| TTS repositories excluded from active work count | 5 |
-| Active non-TTS repositories | 44 |
-| Active non-TTS with adapter/policy path | 44 |
-| Active non-TTS pending adapter path | 0 |
+| Repository references | 49 |
+| Entries with an adapter, workflow, skill loader, or guarded policy | 49 |
+| Entries with no application path | 0 |
+| TTS model engines with endpoint contracts only | 5 |
+| Entries requiring separately deployed services or credentials | Multiple; see limitations below |
 
-The 49 entries now have an application adapter, external-service contract, or guarded policy path. This is not a claim that all upstream source code is installed, inference services are deployed, or secrets are configured. Pentagi is represented only by an unavailable-state guard because upstream returned 404.
+## Actual implementations in this repository
 
-## Added in the latest implementation pass
+- Coding agents: Claude Code, Codex, OpenHands and Aider have a worker invocation path. The worker must be deployed and configured with provider credentials, a fine-grained GitHub token and repository allowlist.
+- Browser: Blood Browser has a worker adapter and deployment files. The separate upstream browser service must be deployed; it is pre-alpha and should remain private.
+- Voice: Edge TTS and faster-whisper have local worker implementations. Kokoro, F5-TTS, Coqui TTS, OpenVoice and Chatterbox have remote HTTPS engine routing only; no model weights or inference runtime are bundled.
+- Realtime voice: Pipecat has a separate session gateway contract. A Pipecat service, WebRTC/audio transport and TURN infrastructure are not bundled.
+- Security: Decepticon, IP Changer and Blackbird have fail-closed policy/catalog paths only. Offensive execution, IP evasion and bulk third-party enumeration are not exposed.
+- PentAGI: the upstream repository is available at https://github.com/vxcontrol/pentagi. A standalone deployment installer is provided at deploy/pentagi/install.sh. PentAGI is not embedded into the main worker or exposed as an autonomous target-execution API; deploy it separately, keep it private, and use it only for owner-controlled or explicitly authorized security assessments. It requires Docker Compose, at least 2 vCPU, 4 GB RAM and 20 GB disk. The install script has not been executed against a cloud host from this repository-editing session.
 
-### Coding agent runtimes
-- `anthropics/claude-code` — Claude Code CLI, using the Anthropic provider key from Supabase.
-- `openai/codex` — Codex CLI with an OpenRouter custom provider, because no OpenAI API key is configured.
-- `All-Hands-AI/OpenHands` — OpenHands headless CLI.
-- `Aider-AI/aider` — Aider non-interactive repository editor.
+## Known code-level fixes in this pass
 
-Worker implementation:
-- `coding-agent-worker/app.py`
-- `coding-agent-worker/Dockerfile`
-- `coding-agent-worker/requirements.txt`
-- `coding-agent-worker/.env.example`
+- specialist-worker/Dockerfile now copies guarded_security.py. Without this, importing specialist-worker/app.py fails at startup.
+- smooth-handler no longer requires SPECIALIST_WORKER_URL/TOKEN for voice.session, because Pipecat uses its own PIPECAT_SESSION_URL/TOKEN endpoint.
+- voice.session endpoint URL trimming uses a slash-safe expression.
+- The obsolete historical pending list has been removed; it contradicted the current registry state.
 
-The `task.run` path invokes the selected agent when the user explicitly names Claude Code, Codex, OpenHands or Aider. The worker checks an exact `AI_AGENT_ALLOWED_REPOS` allowlist, clones a temporary repository checkout, runs the chosen CLI in a separate non-root container, and pushes changes only to a new `ai-company-agent/*` branch. The Edge Function then opens a review PR; it does not push directly to the base branch. Configure a fine-grained GitHub token with Contents read/write limited to the intended repository. No Docker socket or host filesystem should be mounted into this worker.
+## External deployment/configuration still required
 
-### Browser runtime
-- `context-dot-dev/blood-browser` — separate lightweight rendered-page browser service.
-- `blood-browser-worker/Dockerfile` and README provide the upstream service deployment.
-- `specialist-worker/app.py` exposes `/blood-browser/html`, with HTTPS-only URL validation and private/reserved DNS rejection.
-- Edge Function operation: `specialist.call` / `blood-browser.html`.
+- Deploy specialist-worker, voice-worker, coding-agent-worker and Blood Browser, then configure their URLs and tokens in Supabase Edge Function secrets.
+- Deploy separate private inference endpoints for the five optional TTS engines and configure their URL/token pairs.
+- Deploy a Pipecat session gateway and TURN/WebRTC transport.
+- Deploy ComfyUI on suitable GPU infrastructure if image generation through that adapter is required.
+- Deploy PentAGI separately using deploy/pentagi/install.sh. The installer needs a supported provider key supplied by the operator at deployment time; it does not extract secrets from Supabase.
+- Configure the required third-party OAuth/API credentials for YouTube, Telegram, Reddit, Maps and Mem0 features.
 
-Blood Browser is pre-alpha and its TLS implementation is unaudited. Keep it private, use a bearer token, and do not send sensitive authenticated sessions.
+## Verification status
 
-## Remaining repository adapters added (guarded / secret-gated)
-
-- Kokoro, F5-TTS, Coqui TTS, OpenVoice and Chatterbox now have an engine selector contract in `voice-worker/engine_router.py`. The model engines are **not bundled**: each requires its own private HTTPS inference endpoint and token. `voice-worker/app.py` routes `engine` requests to those endpoints; Edge TTS remains the default.
-- Pipecat has an explicit realtime session deployment contract in `voice-worker/PIPECAT_INTEGRATION.md`; it still requires a separately deployed Pipecat/WebRTC service and TURN/audio transport.
-- Decepticon, Pentagi, IP Changer and Blackbird have a fail-closed security catalog at `specialist-worker/guarded_security.py` and `/security/catalog`. Offensive execution, IP evasion and bulk username enumeration remain disabled. Blackbird catalog access requires owner authorization.
-- Pentagi remains unavailable upstream (previous GitHub lookup returned 404); only its unavailable-state guard is integrated, not Pentagi itself.
-
-## Still not integrated: none of the above upstream model/runtime services are bundled or deployed. The guarded adapters are code paths, not proof of live service availability.
-
-## Historical pending list (now represented by guarded adapters)
-
-## Still not integrated: 5 active non-TTS references
-
-| Repository | Reason |
-|---|---|
-| `BitterSecurity/Decepticon` | Offensive Active Directory/red-team tooling. Not enabled in the general production app. |
-| `vxc0ntrol/pentagi` | Upstream GitHub lookup previously returned 404; source cannot be verified or installed. |
-| `gr33n37/gr33n37-ip-changer` | Network identity switching/evasion capability is not enabled. |
-| `antoniaci/blackbird` | Broad username OSINT is privacy-sensitive; no target-authorization model exists in this app. |
-| `pipecat-ai/pipecat` | Deferred voice-session orchestration. The owner previously asked to stop voice-specific expansion; current one-shot voice worker remains separate. |
+No manual tests or cloud deployments were run in this pass. A GitHub commit proves that source files were changed, not that external workers are live or that every integration works end to end.
