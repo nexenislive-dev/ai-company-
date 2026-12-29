@@ -162,9 +162,10 @@ async function ensureAgents(db:any,ownerId:string){
   if(ownerError)throw ownerError;
  }
  const members=current.filter((x:any)=>x.is_owner!==true);
+ const currentLeader=members.slice(0,5).find((x:any)=>x.is_leader===true&&x.status!=="fired");
  for(let i=0;i<5;i++){
   const seed=defaults[i+1],member=members[i];
-  const values={name:seed.name,role:seed.role,sector:seed.sector,personality:seed.personality,is_owner:false,is_leader:i===0,score:seed.score,status:"active"};
+  const values={name:seed.name,role:seed.role,sector:seed.sector,personality:seed.personality,is_owner:false,is_leader:currentLeader?member?.id===currentLeader.id:i===0,score:seed.score,status:"active"};
   if(member){
    const {error:e}=await db.from("agents").update(values).eq("id",member.id).eq("owner_id",ownerId);
    if(e)throw e;
