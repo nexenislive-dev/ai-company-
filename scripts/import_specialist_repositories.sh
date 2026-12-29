@@ -116,7 +116,7 @@ if ! git submodule update --init --depth 1; then
   echo "One or more submodules could not be checked out." >&2
   failed=$((failed + 1))
 fi
-git submodule status --recursive
+git submodule status
 
 if (( failed > 0 )); then
   echo "$failed of ${#repos[@]} upstream imports/checkouts failed." >&2
