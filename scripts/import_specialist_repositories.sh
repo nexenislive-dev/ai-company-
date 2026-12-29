@@ -61,11 +61,25 @@ for repo in "${repos[@]}"; do
   url="https://github.com/$repo.git"
   if [[ -e "$path/.git" || -f "$path" ]]; then
     echo "Already present: $repo"
+    sha="$(git -C "$path" rev-parse HEAD)"
+    printf 'PRESENT\t%s\t%s\t%s\n' "$repo" "$sha" "$path" >> third_party/REPOSITORY_IMPORT_MANIFEST.tsv
     continue
   fi
-  echo "Importing $repo"
-  git submodule add --depth 1 "$url" "$path" || {
-    echo "FAILED"$'\t'"$repo" >> third_party/REPOSITORY_IMPORT_MANIFEST.tsv
+  echo "Importing complete repository history: $repo"
+  git submodule add "$url" "$path" || {
+    echo "FAILED"
+done
+
+git submodule sync --recursive
+git submodule update --init --recursive
+git submodule status --recursive
+
+failed="$(grep -c '^FAILED\t' third_party/REPOSITORY_IMPORT_MANIFEST.tsv || true)"
+if [[ "$failed" -ne 0 ]]; then
+  echo "$failed upstream repositories failed to import."
+  exit 1
+fi
+\t'"$repo" >> third_party/REPOSITORY_IMPORT_MANIFEST.tsv
     continue
   }
   sha="$(git -C "$path" rev-parse HEAD)"
