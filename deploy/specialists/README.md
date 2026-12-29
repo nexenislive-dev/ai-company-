@@ -2,7 +2,9 @@
 
 This Compose stack builds and runs the private specialist, voice, realtime, browser and coding-agent services implemented in this repository:
 
-- `specialist-worker`: YouTube transcript/metadata/upload, ComfyUI queue/status bridge, Mem0, Reddit, Maps, Telegram, Blood Browser bridge and guarded security catalog.
+- `specialist-worker`: YouTube transcript/metadata/upload, ComfyUI queue/status bridge, Mem0, Reddit, Maps, Telegram, Blood Browser bridge, upstream Blackbird self-audit proxy, Tor privacy-rotation proxy and passive HTTP security-header audit.
+- `blackbird-worker`: pinned upstream Blackbird CLI for a single owner-consented username search with JSON output; email, bulk lists, permutations, AI profiling, proxying and HTML dumps are disabled.
+- `tor-worker`: isolated Tor SOCKS5 egress and authenticated circuit-rotation API. The SOCKS and control services are internal Compose-network only; no host ports are published. Rotation requires owner confirmation and has a 10-minute cooldown.
 - `comfyui` (optional `gpu` profile): pinned upstream ComfyUI backend on the private Docker network with persistent model, custom-node and output volumes.
 - `framepack-worker` (optional `gpu` profile): pinned official FramePack inference behind an authenticated API, persistent Hugging Face model cache, owner-scoped queue/status and private Supabase MP4 upload. First startup downloads 30GB+ of model weights; upstream documents RTX 30/40/50-series GPUs and at least 6GB VRAM.
 - `ltx-worker` (separate `deploy/ltx` stack): pinned LTX-Video 2B distilled inference, private job API, persistent model cache and owner-scoped Supabase output upload. It is built and published by the same image workflow; deploy it separately on a CUDA GPU host.
@@ -18,7 +20,7 @@ This Compose stack builds and runs the private specialist, voice, realtime, brow
 
 ## Start
 
-1. Copy `.env.example` to `.env` and fill the required tokens.
+1. Copy `.env.example` to `.env` and fill the required tokens, including `BLACKBIRD_WORKER_TOKEN`, `IP_ROTATION_TOKEN` and `TOR_CONTROL_PASSWORD`.
 2. Set `GITHUB_TOKEN` to a fine-grained token with access only to the repositories the coding agents may edit. Do not use a broad personal token.
 3. Set `AI_AGENT_ALLOWED_REPOS` to exact `owner/repo` values.
 4. Start the CPU-capable stack with `docker compose up -d --build`. To start the optional ComfyUI, F5-TTS, Coqui XTTS, Chatterbox and OpenVoice GPU services on an NVIDIA host, use `docker compose --profile gpu up -d --build`.
@@ -33,6 +35,10 @@ This Compose stack builds and runs the private specialist, voice, realtime, brow
 The FramePack and LTX worker images are also published to GHCR as `ghcr.io/nexenislive-dev/ai-company-framepack-worker:latest` and `ghcr.io/nexenislive-dev/ai-company-ltx-worker:latest`. Set `GHCR_OWNER` and the matching image tag variables in the respective `.env` files, authenticate to GHCR on the deployment host, then run `docker compose pull` before `docker compose up -d` to deploy the published images instead of building them locally. The Compose files retain their build definitions for local builds.
 
 The ports bind to loopback by default. For Pipecat, set `PIPECAT_PUBLIC_URL` to the HTTPS reverse-proxy URL and configure `PIPECAT_ICE_SERVERS_JSON` with TURN credentials for restrictive NATs. If Supabase Edge Functions run on a separate host, expose them only through a private network/VPN or an authenticated HTTPS reverse proxy; do not publish these worker ports directly to the public internet.
+
+## Blackbird and privacy egress operations
+
+After deployment, the authenticated `specialist.call` operation names are `blackbird.self_audit`, `ip.rotation.public_ip` and `ip.rotation.rotate`. Blackbird requires `username` and `owner_authorized: true`; it searches one username at a time through the pinned upstream CLI. Tor rotation requires `owner_confirmed: true`; the Tor SOCKS endpoint is available to trusted containers as `socks5h://tor-worker:9050`. Do not use Tor rotation to evade service bans, rate limits or access controls.
 
 ## Capability-specific credentials
 
