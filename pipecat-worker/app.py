@@ -36,7 +36,7 @@ PUBLIC_URL = os.getenv("PIPECAT_PUBLIC_URL", "").rstrip("/")
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = os.getenv("PIPECAT_MODEL", "openai/gpt-4o-mini")
 DEFAULT_VOICE = os.getenv("PIPECAT_VOICE", "af_heart")
-MAX_SESSIONS = int(os.getenv("PIPECAT_MAX_SESSIONS", "50"))
+MAX_SESSIONS = int(os.getenv("PIPECAT_MAX_SESSIONS", "4"))
 SESSION_TTL = int(os.getenv("PIPECAT_SESSION_TTL_SECONDS", "1200"))
 app = FastAPI(title="AI Company Pipecat Voice Session Service", version="1.0.0")
 
