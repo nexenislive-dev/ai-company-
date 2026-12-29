@@ -61,9 +61,9 @@ jobs:
               raise SystemExit('Duplicate adapter repository entry')
           integrated = len(re.findall(r'status:"integrated"', adapters))
           reference_only = len(re.findall(r'status:"reference_only"', adapters))
-          if (integrated, reference_only) != (49, 2):
+          if (integrated, reference_only) != (50, 1):
               raise SystemExit(f'Unexpected adapter status split: {integrated} integrated, {reference_only} reference-only')
-          print('51 repository entries match across importer, routing, adapter and runtime registries (49 executable paths, 2 restricted standalone paths).')
+          print('51 repository entries match across importer, routing, adapter and runtime registries (50 executable paths, 1 restricted network-evasion path).')
           PY
   worker-source:
     runs-on: ubuntu-latest
