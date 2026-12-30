@@ -1,0 +1,75 @@
+name: Publish Remaining Specialist Images (Separate Run)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/publish-remaining-specialist-images.yml
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: publish-remaining-specialist-images-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - image: kokoro-engine
+            context: ./voice-engines/kokoro
+            dockerfile: Dockerfile
+          - image: f5-tts-engine
+            context: ./voice-engines/f5-tts
+            dockerfile: Dockerfile
+          - image: openvoice-engine
+            context: ./voice-engines/openvoice
+            dockerfile: Dockerfile
+          - image: pipecat-worker
+            context: ./pipecat-worker
+            dockerfile: Dockerfile
+          - image: coding-agent-worker
+            context: ./coding-agent-worker
+            dockerfile: Dockerfile
+          - image: specialist-worker
+            context: ./specialist-worker
+            dockerfile: Dockerfile
+          - image: blackbird-worker
+            context: ./blackbird-worker
+            dockerfile: Dockerfile
+          - image: tor-worker
+            context: ./ip-rotation-worker
+            dockerfile: Dockerfile
+          - image: blood-browser-worker
+            context: ./blood-browser-worker
+            dockerfile: Dockerfile
+          - image: comfyui-worker
+            context: ./comfyui-worker
+            dockerfile: Dockerfile
+          - image: framepack-worker
+            context: .
+            dockerfile: framepack-worker/Dockerfile
+          - image: ltx-worker
+            context: .
+            dockerfile: ltx-worker/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and publish
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.context == '.' && matrix.dockerfile || format('{0}/{1}', matrix.context, matrix.dockerfile) }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/ai-company-${{ matrix.image }}:latest
+            ghcr.io/${{ github.repository_owner }}/ai-company-${{ matrix.image }}:${{ github.sha }}
