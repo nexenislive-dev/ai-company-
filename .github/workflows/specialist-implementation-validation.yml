@@ -195,7 +195,7 @@ jobs:
           if ltx_service.get('image', '').startswith('ai-company-ltx-worker:local'):
               raise SystemExit('Standalone LTX deployment overrides the published GHCR image')
           workflow = yaml.safe_load(Path('.github/workflows/specialist-implementation-validation.yml').read_text())
-          matrix = workflow['jobs']['publish']['strategy']['matrix']['include']
+          matrix = workflow['jobs']['publish-worker-images']['strategy']['matrix']['include']
           names = {x['image'] for x in matrix}
           required_images = {'framepack-worker', 'ltx-worker', 'specialist-worker', 'blackbird-worker', 'tor-worker', 'voice-worker', 'pipecat-worker', 'comfyui-worker'}
           if not required_images <= names:
