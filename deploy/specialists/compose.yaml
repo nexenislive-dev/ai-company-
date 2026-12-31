@@ -55,7 +55,7 @@ services:
       retries: 3
 
   specialist-worker:
-    networks: [default, hpc]
+    networks: [default]
     build:
       context: ../../specialist-worker
       dockerfile: Dockerfile
@@ -106,7 +106,7 @@ services:
       start_period: 180s
 
   voice-worker:
-    networks: [default, hpc]
+    networks: [default]
     build:
       context: ../..
       dockerfile: voice-worker/Dockerfile
@@ -184,10 +184,6 @@ services:
       retries: 3
       start_period: 180s
 
-networks:
-  hpc:
-    external: true
-    name: ai-company-hpc
 volumes:
   specialist-data:
   blackbird-data:

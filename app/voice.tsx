@@ -158,7 +158,11 @@ export default function Voice({inline=false,onClose}:{inline?:boolean;onClose?:(
    const closeUrl=String(session.signaling_url).replace(/\/offer\/?$/,'');
    pipecatSession.current={...session,close_url:closeUrl};
    const stream=await mediaDevices.getUserMedia({audio:true,video:false});localStream.current=stream;
-   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});peer.current=pc;
+   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}) as RTCPeerConnection & {
+    onicecandidate: ((event:any)=>void) | null;
+    ontrack: ((event:any)=>void) | null;
+    onconnectionstatechange: (()=>void) | null;
+   };peer.current=pc;
    stream.getTracks().forEach((track:any)=>pc.addTrack(track,stream));
    let pcId:string|null=null;
    const sendCandidates=async(candidates:any[])=>{
