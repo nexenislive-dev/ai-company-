@@ -132,12 +132,7 @@ jobs:
           script: |
             adb start-server
             adb wait-for-device
-            for attempt in $(seq 1 120); do
-              state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
-              if [ "$state" = "1" ]; then break; fi
-              sleep 5
-            done
-            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            adb shell 'i=0; while [ "$(getprop sys.boot_completed)" != "1" ] && [ "$i" -lt 120 ]; do i=$((i+1)); sleep 5; done; test "$(getprop sys.boot_completed)" = "1"'
             adb install -r artifacts/AI-Company-Ultimate.apk
             adb logcat -c
             adb shell monkey -p com.nexenislive.aicompanyultimate 1
