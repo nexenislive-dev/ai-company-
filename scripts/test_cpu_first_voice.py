@@ -24,10 +24,18 @@ class CpuFirstVoiceTests(unittest.TestCase):
         source = (ROOT / "deploy/specialists/compose.yaml").read_text(encoding="utf-8")
         self.assertIn('VOICE_ENABLE_GPU_ENGINES: ${VOICE_ENABLE_GPU_ENGINES:-false}', source)
 
+    def test_default_specialist_stack_does_not_require_gpu_network(self):
+        source = (ROOT / "deploy/specialists/compose.yaml").read_text(encoding="utf-8")
+        self.assertNotIn("networks: [default, hpc]", source)
+        self.assertNotIn("external: true", source)
+
     def test_hpc_services_remain_in_gpu_profile(self):
         source = (ROOT / "deploy/hpc/compose.yaml").read_text(encoding="utf-8")
         self.assertGreaterEqual(source.count('profiles: ["gpu"]'), 6)
         self.assertIn('gpus: all', source)
+        overlay = (ROOT / "deploy/hpc/gpu-overlay.yaml").read_text(encoding="utf-8")
+        self.assertIn("specialist-worker:", overlay)
+        self.assertIn("voice-worker:", overlay)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
