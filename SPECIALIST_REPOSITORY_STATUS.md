@@ -1,6 +1,6 @@
 # Specialist Repository Integration Status
 
-Last implementation update: 2026-12-29
+Last implementation update: 2027-01-01
 
 ## What the counts mean
 
@@ -33,12 +33,9 @@ The registry currently contains 51 repository references/contracts/policies, not
 - Static source comparison confirms 51 unique upstream repositories in the repository index, adapter registry, runtime registry and import script, with no missing or extra entries between those lists. This confirms routing/reference parity only; it does not mean all upstream projects have been imported, deployed or executed.
 - The import script, routing registry, adapter registry and runtime registry each contain the same 51 unique upstream repositories. This is source-list parity only. GitHub Actions import run `52583130838` completed successfully; the imported submodule set was committed in `f2c134571e2f7f40d50da7dc5693311554bc5e14`. This confirms the import workflow completed, not that every upstream project is built or deployed as a service.
 
-## Shared five-provider chat
+## Scope boundary
 
-- The owner chat now provisions five named provider-backed teammates (Grok, OpenRouter, Gemini, NVIDIA and Claude), each using its own configured Supabase Edge Function provider key.
-- Every message is answered in an independent first round; all available first-round contributions are passed to a second cross-review round so agents can address one another by name.
-- Individual agent messages are persisted in the same owner-scoped `company` room and displayed in the mobile chat; the response reports actual first-round and cross-review counts, including provider failures.
-- Existing custom agents are preserved, and committee-fired provider agents are not silently reactivated. The elected leader is preserved across roster initialization.
+- Five-agent shared chat and Self Repair are outside the current specialist-repository integration scope. This document tracks specialist repository execution paths and their deployment/test requirements only.
 
 ## Known code-level fixes in this pass
 
@@ -51,7 +48,7 @@ The registry currently contains 51 repository references/contracts/policies, not
 - The source-validation workflow now includes FramePack worker syntax/deployment-contract checks and verifies the ComfyUI upload route used by ControlNet.
 - LTX worker runtime fixes: the inference runner now lives in the writable per-job data directory (not the read-only upstream checkout), subprocesses use the active Python interpreter, the frame count rounds up to the model's `8n+1` requirement, configured `LTX_MAX_SECONDS` is enforced, and interrupted in-process jobs are marked failed after worker restart. The persistent model cache and job/output directories are owned by the non-root worker. `/health` now requires the worker bearer token and the Compose health check supplies it.
 - LTX source is pinned to upstream commit `4b2d053057623ddd4d0a1d3e9cd28890e9ef487f`, preserving the compatible 2B distilled pipeline instead of cloning a moving default branch. The upstream LTX-Video default branch has since been marked legacy; this worker is explicitly the legacy 2B path, not the newer LTX-2.5 model.
-- GitHub Actions is configured to publish the specialist, coding-agent, Blood Browser, Pipecat, ComfyUI, FramePack, LTX and all five neural TTS inference images; the latest image-publish run is pending, so successful publication has not yet been verified.
+- GitHub Actions run `53011222225` on commit `f7d2a14571f153fe323e8d36f07ff2a23883455c` completed successfully: all 13 active worker-image publish jobs passed, together with registry/Edge Function and worker-source validation. OpenVoice and Coding Agent image builds were deliberately held out of this matrix pending separate root-cause-safe verification; they were not run in this pass.
 - The specialist registry and runtime resolver now use the actual upstream `hexgrad/kokoro` repository name.
 - smooth-handler no longer requires SPECIALIST_WORKER_URL/TOKEN for voice.session, because Pipecat uses its own PIPECAT_SESSION_URL/TOKEN endpoint.
 - voice.session endpoint URL trimming uses a slash-safe expression.
@@ -71,11 +68,11 @@ The registry currently contains 51 repository references/contracts/policies, not
 ## Verification status
 
 - GitHub Actions run `52594872628` on commit `5040a1193e80d20207b54e60c76929c10a7202ff`: `registry-and-edge` and `worker-source` jobs both completed successfully.
-- Edge Function verification: Deno type-check passed; specialist adapter tests passed (12); specialist runtime tests passed (2); security catalog tests passed (3). Total: 17 Deno tests, 0 failures.
-- Worker verification: Python source compilation and shell syntax checks passed; 8 CPU-safe HPC worker contract tests passed; Compose/workflow YAML validation and GPU-plane isolation assertions passed.
-- Registry parity verification: 51 unique repository entries match across importer, routing, adapter and runtime registries; adapter status is 50 integrated and 1 reference-only.
-- Worker image publishing in run `52594872628` is not complete: at the last inspected status, 5 of 15 image jobs had passed, 1 was running and 9 were queued. No image-job failure was reported at that snapshot. Do not describe the image matrix as fully passed until all 15 jobs complete successfully.
+- Edge Function verification in run `53011222225`: Deno type-check, specialist adapter routing/repository coverage, Blackbird/Tor runtime routing, defensive security catalog boundaries and exact repository-list parity all passed.
+- Worker verification in run `53011222225`: Python compilation, FramePack/ControlNet/LTX wiring, 8 CPU-safe HPC worker contract tests, deployment YAML and worker image matrix validation all passed.
+- Registry parity verification: 51 unique repository entries match across importer, routing, adapter and runtime registries; parity proves source-list consistency, not deployment or live operation.
+- Worker image publishing in run `53011222225` is complete for the active matrix: 13 of 13 image jobs passed. This does not include the deliberately held OpenVoice and Coding Agent images.
 - The CPU-safe HPC tests use mocked CUDA availability and deliberately do not prove NVIDIA driver compatibility, real model loading, VRAM fit or generated media. Actual GPU inference remains unverified.
-- The Expo app has not been built after adding the WebRTC native module in this validation run. APK/EAS build and emulator verification are separate outstanding checks.
-- Live five-provider chat replies, Pipecat public WebRTC reachability, neural TTS end-to-end synthesis, specialist service deployment and external API integrations have not been proven by these source/contract tests. Each still requires its service credentials and deployment/runtime checks.
+- The Android native APK workflow previously passed on commit `6ebd12bafe1ce9eb6bc2ca6e8422f4ec14738984` (run `52985721488`), including bundle verification, APK integrity/checksum and emulator install/launch. The app source had no changes in the eight subsequent commits up to `f7d2a14571f153fe323e8d36f07ff2a23883455c`; a fresh versionCode 3 build is being run separately after the 2027-01-01 version bump.
+- Live worker deployment and authenticated specialist route execution have not been proven by source/contract tests. Pipecat public WebRTC reachability, neural TTS end-to-end synthesis, specialist service deployment and external API integrations still require host infrastructure, service credentials and runtime checks. The configured Supabase `smooth-handler` was deployed as version 83 and all seven deployed function files were verified byte-for-byte against commit `f7d2a14571f153fe323e8d36f07ff2a23883455c`; this verifies the Edge Function deployment only, not worker availability.
 - A successful source commit or CI contract test proves only the checked code paths; it does not prove every external service is deployed or operational.
