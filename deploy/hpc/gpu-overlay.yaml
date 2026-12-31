@@ -1,0 +1,11 @@
+# Optional networking overlay. Apply only after starting deploy/hpc/compose.yaml.
+# This is not part of the default CPU-first specialist stack.
+services:
+  specialist-worker:
+    networks: [default, hpc]
+  voice-worker:
+    networks: [default, hpc]
+networks:
+  hpc:
+    external: true
+    name: ai-company-hpc
