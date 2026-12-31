@@ -1,0 +1,5 @@
+# Keep the shared API stack on a known compatible version while resolving optional coding-agent CLI dependencies.
+fastapi==0.115.12
+pydantic==2.11.5
+uvicorn==0.34.2
+requests==2.32.3
