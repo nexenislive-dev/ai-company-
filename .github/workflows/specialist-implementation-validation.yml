@@ -197,8 +197,12 @@ jobs:
           workflow = yaml.safe_load(Path('.github/workflows/publish-specialist-worker-images.yml').read_text())
           matrix = workflow['jobs']['publish']['strategy']['matrix']['include']
           names = {x['image'] for x in matrix}
-          if not {'framepack-worker', 'ltx-worker', 'specialist-worker', 'blackbird-worker', 'tor-worker', 'voice-worker', 'pipecat-worker', 'coding-agent-worker', 'comfyui-worker'} <= names:
+          required_images = {'framepack-worker', 'ltx-worker', 'specialist-worker', 'blackbird-worker', 'tor-worker', 'voice-worker', 'pipecat-worker', 'comfyui-worker'}
+          if not required_images <= names:
               raise SystemExit('GPU/specialist worker image matrix is incomplete')
+          intentionally_held = {'openvoice-engine', 'coding-agent-worker'}
+          if names & intentionally_held:
+              raise SystemExit('OpenVoice and Coding Agent image publishing must remain held pending manual review')
           print('Specialist deployment YAML and worker image matrix validated.')
           PY
 
@@ -227,14 +231,8 @@ jobs:
           - image: chatterbox-engine
             context: ./voice-engines/chatterbox
             dockerfile: Dockerfile
-          - image: openvoice-engine
-            context: ./voice-engines/openvoice
-            dockerfile: Dockerfile
           - image: pipecat-worker
             context: ./pipecat-worker
-            dockerfile: Dockerfile
-          - image: coding-agent-worker
-            context: ./coding-agent-worker
             dockerfile: Dockerfile
           - image: specialist-worker
             context: ./specialist-worker
