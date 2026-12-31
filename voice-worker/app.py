@@ -10,17 +10,19 @@ from faster_whisper import WhisperModel
 from pydantic import BaseModel, Field
 from engine_router import synthesize_remote
 
-app = FastAPI(title="AI Company Voice Worker", version="1.0.0")
+app = FastAPI(title="AI Company Voice Worker", version="1.1.0")
 TOKEN = os.environ.get("VOICE_WORKER_TOKEN", "")
 MODEL_SIZE = os.environ.get("WHISPER_MODEL", "base")
+GPU_ENGINES_ENABLED = os.environ.get("VOICE_ENABLE_GPU_ENGINES", "false").strip().lower() in {"1", "true", "yes", "on"}
+GPU_ENGINES = {"f5-tts", "coqui", "openvoice", "chatterbox"}
 whisper_model = None
 
 class SynthesisRequest(BaseModel):
     engine: str = Field(default="auto", pattern=r"^(auto|edge|kokoro|f5-tts|coqui|openvoice|chatterbox)$")
     text: str = Field(min_length=1, max_length=5000)
     voice: str = Field(default="en-US-AriaNeural", max_length=100)
-    rate: str = Field(default="+0%", pattern=r"^[+-]\d{1,3}%$")
-    volume: str = Field(default="+0%", pattern=r"^[+-]\d{1,3}%$")
+    rate: str = Field(default="+0%", pattern=r"^[+-]\\d{1,3}%$")
+    volume: str = Field(default="+0%", pattern=r"^[+-]\\d{1,3}%$")
     language: str = Field(default="en", min_length=2, max_length=12)
     reference_audio_base64: str | None = Field(default=None, max_length=25_000_000)
     reference_text: str | None = Field(default=None, max_length=1000)
@@ -38,24 +40,26 @@ def authorize(authorization: str | None):
 @app.get("/health")
 def health(authorization: str | None = Header(default=None)):
     authorize(authorization)
-    return {"ok": True, "service": "voice-worker", "tts": "edge-tts", "stt": "faster-whisper", "whisper_model": MODEL_SIZE}
+    return {"ok": True, "service": "voice-worker", "tts": "kokoro+edge-tts", "stt": "faster-whisper", "whisper_model": MODEL_SIZE, "gpu_engines_enabled": GPU_ENGINES_ENABLED}
 
 @app.post("/synthesize")
 async def synthesize(body: SynthesisRequest, authorization: str | None = Header(default=None)):
     authorize(authorization)
+    if body.engine in GPU_ENGINES and not GPU_ENGINES_ENABLED:
+        raise HTTPException(503, "This GPU TTS engine is isolated and disabled in the CPU-first runtime")
     if body.engine == "f5-tts" and (not body.reference_audio_base64 or not body.reference_text):
         raise HTTPException(400, "F5-TTS requires user-authorized reference_audio_base64 and reference_text")
     request_payload = body.model_dump(exclude={"engine"})
     if body.engine == "auto":
         candidates = []
-        if body.reference_audio_base64 and body.reference_text:
-            candidates.append("f5-tts")
-        if body.reference_audio_base64:
-            candidates.extend(["openvoice", "coqui"])
-        if body.language.lower().startswith(("hi", "bn", "ta", "te", "mr")):
-            candidates.extend(["chatterbox", "kokoro"])
-        else:
-            candidates.extend(["kokoro", "chatterbox"])
+        if GPU_ENGINES_ENABLED:
+            if body.reference_audio_base64 and body.reference_text:
+                candidates.append("f5-tts")
+            if body.reference_audio_base64:
+                candidates.extend(["openvoice", "coqui"])
+            if body.language.lower().startswith(("hi", "bn", "ta", "te", "mr")):
+                candidates.append("chatterbox")
+        candidates.append("kokoro")
         failures = []
         for candidate in candidates:
             try:
@@ -63,9 +67,8 @@ async def synthesize(body: SynthesisRequest, authorization: str | None = Header(
                 return {"ok": True, "engine": candidate, **result}
             except Exception as exc:
                 failures.append(candidate + ": " + str(exc)[:160])
-        # Edge TTS is the network fallback when no configured neural engine is reachable.
         fallback_reason = "; ".join(failures[-3:])
-    elif body.engine != "edge":
+    elif body.engine not in {"edge"}:
         try:
             result = synthesize_remote(body.engine, request_payload)
             return {"ok": True, "engine": body.engine, **result}
@@ -98,5 +101,5 @@ def transcribe(body: TranscriptionRequest, authorization: str | None = Header(de
         source = Path(folder) / "input-audio"
         source.write_bytes(raw)
         segments, info = whisper_model.transcribe(str(source), language=body.language, vad_filter=True)
-        text = " ".join(segment.text.strip() for segment in segments).strip()
-        return {"ok": True, "text": text, "language": info.language, "language_probability": info.language_probability, "model": MODEL_SIZE}
+        transcript = " ".join(segment.text.strip() for segment in segments).strip()
+        return {"ok": True, "text": transcript, "language": info.language, "language_probability": info.language_probability, "model": MODEL_SIZE}
