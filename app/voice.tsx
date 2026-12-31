@@ -158,7 +158,11 @@ export default function Voice({inline=false,onClose}:{inline?:boolean;onClose?:(
    const closeUrl=String(session.signaling_url).replace(/\/offer\/?$/,'');
    pipecatSession.current={...session,close_url:closeUrl};
    const stream=await mediaDevices.getUserMedia({audio:true,video:false});localStream.current=stream;
-   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});peer.current=pc;
+   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}) as RTCPeerConnection & {
+    onicecandidate: ((event:any)=>void) | null;
+    ontrack: ((event:any)=>void) | null;
+    onconnectionstatechange: (()=>void) | null;
+   };peer.current=pc;
    stream.getTracks().forEach((track:any)=>pc.addTrack(track,stream));
    let pcId:string|null=null;
    const sendCandidates=async(candidates:any[])=>{
@@ -166,18 +170,18 @@ export default function Voice({inline=false,onClose}:{inline?:boolean;onClose?:(
     const response=await fetch(session.ice_url,{method:'POST',headers:{Authorization:'Bearer '+session.session_token,'Content-Type':'application/json'},body:JSON.stringify({pc_id:pcId,candidates:candidates.map((candidate:any)=>({candidate:String(candidate.candidate??''),sdp_mid:candidate.sdpMid??candidate.sdp_mid??'',sdp_mline_index:candidate.sdpMLineIndex??candidate.sdp_mline_index??0}))})});
     if(!response.ok)throw new Error('Pipecat ICE negotiation failed: HTTP '+response.status);
    };
-   pc.addEventListener('icecandidate',(event:any)=>{
+   pc.onicecandidate=(event:any)=>{
     if(!event.candidate)return;
     const candidate=event.candidate.toJSON?.()??event.candidate;
     if(pcId)void sendCandidates([candidate]).catch((error:any)=>setStatus(String(error)));
     else pendingIce.current.push(candidate);
-   });
-   pc.addEventListener('track',()=>setStatus('Live · Pipecat open-source voice'));
-   pc.addEventListener('connectionstatechange',()=>{
+   };
+   pc.ontrack=()=>setStatus('Live · Pipecat open-source voice');
+   pc.onconnectionstatechange=()=>{
     const state=pc.connectionState;
     if(state==='connected')setStatus('Live · Pipecat open-source voice');
     else if(state==='failed'||state==='disconnected')setStatus('Pipecat connection '+state);
-   });
+   };
    setStatus('Requesting WebRTC audio connection...');
    const offer=await pc.createOffer();await pc.setLocalDescription(offer);
    const response=await fetch(session.signaling_url,{method:'POST',headers:{Authorization:'Bearer '+session.session_token,'Content-Type':'application/json'},body:JSON.stringify({sdp:offer.sdp,type:offer.type})});
