@@ -169,10 +169,17 @@ jobs:
           specialist_compose = yaml.safe_load(Path('deploy/specialists/compose.yaml').read_text())
           if 'comfyui' in specialist_compose['services'] or 'framepack-worker' in specialist_compose['services']:
               raise SystemExit('GPU services must stay isolated in deploy/hpc')
-          if not {'default', 'hpc'} <= set(specialist_compose['services']['specialist-worker']['networks']):
-              raise SystemExit('Specialist worker must connect to both core and HPC networks')
-          if not {'default', 'hpc'} <= set(specialist_compose['services']['voice-worker']['networks']):
-              raise SystemExit('Voice worker must connect to both core and HPC networks')
+          # CPU-first core deployment must not require the optional GPU network.
+          for service_name in ('specialist-worker', 'voice-worker'):
+              networks = set(specialist_compose['services'][service_name].get('networks', []))
+              if networks != {'default'}:
+                  raise SystemExit(f'{service_name} must stay on the default CPU network unless the GPU overlay is applied')
+          overlay = yaml.safe_load(Path('deploy/hpc/gpu-overlay.yaml').read_text())
+          for service_name in ('specialist-worker', 'voice-worker'):
+              if not {'default', 'hpc'} <= set(overlay['services'][service_name]['networks']):
+                  raise SystemExit(f'Optional GPU overlay does not connect {service_name} to HPC')
+          if overlay['networks']['hpc']['name'] != 'ai-company-hpc':
+              raise SystemExit('Optional GPU overlay network name mismatch')
           # HPC is a separate GPU plane: every model service requires GPU access,
           # persists model/job data, and must not bind a public host interface.
           for service_name, service in hpc['services'].items():
