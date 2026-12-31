@@ -3,7 +3,7 @@
     "name": "AI Company Ultimate",
     "slug": "ai-company-ultimate",
     "scheme": "aicompanyultimate",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
@@ -47,7 +47,7 @@
     ],
     "android": {
       "package": "com.nexenislive.aicompanyultimate",
-      "versionCode": 2,
+      "versionCode": 3,
       "permissions": [
         "INTERNET",
         "MODIFY_AUDIO_SETTINGS",
