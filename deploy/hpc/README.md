@@ -18,12 +18,12 @@ A free CPU-only cloud instance cannot validate CUDA inference. GitHub-hosted sta
 3. From this directory run `docker compose --profile gpu config` to validate the resolved Compose model.
 4. Build/start only after source/registry tests pass: `docker compose --profile gpu up -d --build`.
 5. Configure Supabase Edge Function secrets `FRAMEPACK_WORKER_URL/TOKEN` and `LTX_WORKER_URL/TOKEN` with private authenticated HTTPS endpoints. The local host ports are loopback-only.
-6. Start the core specialist stack after the HPC network exists. Its specialist and voice workers join both the core and HPC networks.
+6. Start the core specialist stack normally. It remains on its own default network and does not require the HPC network. Only when intentionally enabling GPU-backed ComfyUI or GPU TTS access, apply `gpu-overlay.yaml` with the core Compose file.
 
 ## Service separation
 
-- Core stack: API proxies, Blackbird, Tor, browser and non-GPU services.
-- HPC stack: ComfyUI, FramePack, LTX and CUDA voice engines.
+- Core stack: API proxies, Blackbird, Tor, browser, Kokoro, Edge TTS, CPU Whisper and non-GPU services. It does not join the HPC network by default.
+- HPC stack: ComfyUI, FramePack, LTX and CUDA voice engines. The optional `gpu-overlay.yaml` connects only the specialist and voice workers to this private network.
 - HPC services use a separate Compose project and persistent model volumes. They are not started by the mobile app or by core-stack startup.
 
 ## Validation limits
