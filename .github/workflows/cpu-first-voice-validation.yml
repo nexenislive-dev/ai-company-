@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - "voice-worker/**"
+      - "app/**"
+      - "package.json"
+      - "package-lock.json"
       - "deploy/specialists/compose.yaml"
       - "deploy/hpc/compose.yaml"
       - "scripts/test_cpu_first_voice.py"
@@ -30,6 +33,13 @@ jobs:
         run: python -m pip install --disable-pip-version-check pyyaml
       - name: Run CPU-first regression tests
         run: python scripts/test_cpu_first_voice.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install app dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript validation
+        run: npm run typecheck
       - name: Validate Compose YAML
         run: |
           python - <<'PY'
