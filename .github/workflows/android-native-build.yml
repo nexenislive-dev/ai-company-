@@ -126,11 +126,19 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 1200
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          disable-animations: true
+          emulator-boot-timeout: 1800
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 4
+          disable-animations: false
           script: |
-            adb install artifacts/AI-Company-Ultimate.apk
+            adb start-server
+            adb wait-for-device
+            for attempt in $(seq 1 120); do
+              state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+              if [ "$state" = "1" ]; then break; fi
+              sleep 5
+            done
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            adb install -r artifacts/AI-Company-Ultimate.apk
             adb logcat -c
             adb shell monkey -p com.nexenislive.aicompanyultimate 1
             sleep 25
