@@ -498,8 +498,7 @@ Deno.serve(async(req)=>{
    if(claimError)throw claimError;
    if(!claimed)return json({ok:false,error:"Task could not be claimed; refresh its status"},409);
    try{
-    const agents=await ensureAgents(db,ownerId);
-    const specialists=(agents??[]).filter((a:any)=>a.status==="active"&&!a.is_owner).map((a:any)=>({name:a.name,role:a.role,sector:a.sector,personality:a.personality}));
+     const specialists=(agents??[]).filter((a:any)=>a.status==="active"&&!a.is_owner).map((a:any)=>({name:a.name,role:a.role,sector:a.sector,personality:a.personality}));
     const taskNeedsRepos=/\b(code|coding|program|app|android|web|backend|frontend|api|repo|library|package|framework|blender|3d|render|animation|video|model|machine learning|automation|build|debug|implement|integrat)\b/i.test(String(task.title)+" "+String(task.description));
     const publicRepos=taskNeedsRepos?await searchPublicGitHub(String(task.title)+" "+String(task.description).slice(0,180)):"Not needed for this task.";
     const specialistAdapters=specialistAdaptersForTask(String(task.title)+" "+String(task.description));
