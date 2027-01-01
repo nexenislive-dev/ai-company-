@@ -185,8 +185,8 @@ async function ensureAgents(db:any,ownerId:string){
  if(finalError)throw finalError;
  return agents??[];
 }
-async function storeAgentMessage(db:any,ownerId:string,name:string,content:string){
- const {error}=await db.from("messages").insert({owner_id:ownerId,room_id:"company",sender_id:null,sender_name:name,sender_role:"agent",role:"assistant",content,kind:"agent"});
+async function storeAgentMessage(db:any,ownerId:string,_source:string,content:string){
+ const {error}=await db.from("messages").insert({owner_id:ownerId,room_id:"company",sender_id:null,sender_name:"AI Assistant",sender_role:"assistant",role:"assistant",content,kind:"agent"});
  if(error)throw error;
 }
 async function githubWrite(url:string,token:string,method:string,payload?:unknown){
