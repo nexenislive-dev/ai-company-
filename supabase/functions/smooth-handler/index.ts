@@ -236,7 +236,6 @@ Deno.serve(async(req)=>{
    }
    if(assistantReply){
     discussion.push({name:"AI Assistant",role:"assistant",provider:assistantReply.provider,content:assistantReply.content});
-    await storeAgentMessage(db,ownerId,"AI Assistant",assistantReply.content);
    }
    let autoExecution:any=null;
    const bareCreativeRequest=/^(?:please\s+)?(?:(?:make|create|generate|render|banao|bana(?:\s+do)?)\s+)?(?:a\s+)?(?:3d\s+)?(?:video|animation|clip)(?:\s+(?:banao|bana(?:\s+do)?|please))?[.! ]*$/i.test(message)||(/\b(?:video|animation|clip)\b/i.test(message)&&/\b(?:make|create|generate|render|banao|bana|bana\s+do)\b/i.test(message)&&message.trim().length<100&&!/(?:\bof\b|\babout\b|\bshowing\b|\bfeaturing\b|\bwith\b|\bjisme\b|\bjahan\b|\bke\s+baare?\s+me\b)/i.test(message));
@@ -416,7 +415,7 @@ Deno.serve(async(req)=>{
      finalProvider="single-agent";
     }
     const final={content:finalContent,provider:finalProvider};
-    await storeAgentMessage(db,ownerId,"AI Company",final.content);
+    await storeAgentMessage(db,ownerId,"AI Assistant",final.content);
    const memoryWork=(async()=>{
     try{
      const extraction=await askAI([{role:"system",content:"Extract at most three durable project facts, explicit owner preferences, ongoing decisions, or unresolved project constraints from this conversation. Do not save secrets, credentials, personal sensitive data, temporary status, or guesses. Return ONLY JSON {memories:[{content:string,importance:1-5}]}. Use concise, standalone facts. If nothing durable, return an empty array."},{role:"user",content:"Owner message: "+message+"\nCompany response: "+final.content+"\nProject context: "+discussion.map((x:any)=>x.content).join("\n").slice(0,12000)}]);
