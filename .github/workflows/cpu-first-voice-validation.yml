@@ -10,6 +10,7 @@ on:
       - "deploy/specialists/compose.yaml"
       - "deploy/hpc/compose.yaml"
       - "scripts/test_cpu_first_voice.py"
+      - "supabase/functions/smooth-handler/**"
       - ".github/workflows/cpu-first-voice-validation.yml"
   push:
     branches: [main]
@@ -40,6 +41,11 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: TypeScript validation
         run: npm run typecheck
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check smooth-handler Edge Function
+        run: deno check --config supabase/functions/smooth-handler/deno.json supabase/functions/smooth-handler/index.ts
       - name: Validate Compose YAML
         run: |
           python - <<'PY'

@@ -254,13 +254,13 @@ export default function Chat(){
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
   <View style={{paddingBottom:10,borderBottomWidth:1,borderBottomColor:palette.line,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
    <View><Text style={{color:palette.text,fontSize:23,fontWeight:'800'}}>AI Company</Text>
-   <Text style={{color:palette.muted,fontSize:12}}>One shared chat · five equal AI teammates</Text></View>
+   <Text style={{color:palette.muted,fontSize:12}}>One AI assistant · specialist tools in the background</Text></View>
   </View>
-  <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>You + five independent AI teammates · one shared conversation</Text>
+  <Text style={{color:palette.muted,fontSize:11,textAlign:'center'}}>One assistant · one conversation · background tasks continue</Text>
   <ScrollView ref={scrollRef} style={{flex:1}} contentContainerStyle={{gap:12,paddingVertical:8,flexGrow:1}} keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} keyboardShouldPersistTaps="handled" onContentSizeChange={()=>scrollRef.current?.scrollToEnd({animated:true})}>
   {visible.length===0&&!chatBusy&&!repairBusy?<View style={{minHeight:300,justifyContent:'center',alignItems:'center',paddingHorizontal:18}}>
    <Text style={{fontSize:30,fontWeight:'800',color:palette.text,textAlign:'center'}}>What can we build today?</Text>
-   <Text style={{color:palette.muted,textAlign:'center',marginTop:10,lineHeight:22}}>Ask anything, build something, or repair code. The agents respond together in this conversation.</Text>
+   <Text style={{color:palette.muted,textAlign:'center',marginTop:10,lineHeight:22}}>Ask anything, build something, or repair code. The assistant replies here and routes supported tasks to specialist workers.</Text>
   </View>:null}
   {visible.map(m=>{
    const user=m.kind==='user';const label=roleLabel(m.sender_name??'',m.kind);
