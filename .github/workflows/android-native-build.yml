@@ -136,11 +136,19 @@ jobs:
             adb install -r artifacts/AI-Company-Ultimate.apk
             adb logcat -c
             adb shell monkey -p com.nexenislive.aicompanyultimate 1
-            sleep 25
-            test -n "$(adb shell pidof com.nexenislive.aicompanyultimate)"
-            adb shell pm grant com.nexenislive.aicompanyultimate android.permission.RECORD_AUDIO
+            adb shell pm grant com.nexenislive.aicompanyultimate android.permission.RECORD_AUDIO || true
             adb shell pm grant com.nexenislive.aicompanyultimate android.permission.POST_NOTIFICATIONS || true
+            sleep 25
             adb logcat -d -v threadtime AndroidRuntime:E ReactNativeJS:E ExpoModulesCore:E > /tmp/android-runtime.log
-            if grep -q "FATAL EXCEPTION" /tmp/android-runtime.log; then cat /tmp/android-runtime.log; exit 1; fi
-            ! grep -q "FATAL EXCEPTION" /tmp/android-runtime.log
+            if ! adb shell pidof com.nexenislive.aicompanyultimate >/tmp/android-app-pid.txt; then
+              echo "Android app process is not alive after launch. Captured runtime logs:"
+              cat /tmp/android-runtime.log
+              exit 1
+            fi
+            if grep -q "FATAL EXCEPTION\|Fatal signal" /tmp/android-runtime.log; then
+              echo "Android runtime reported a fatal error:"
+              cat /tmp/android-runtime.log
+              exit 1
+            fi
             echo "Android app remained alive for 25 seconds with no fatal native exception."
+            cat /tmp/android-app-pid.txt
